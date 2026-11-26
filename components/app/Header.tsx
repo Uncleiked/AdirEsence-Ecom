@@ -1,96 +1,310 @@
 "use client";
-
 import Link from "next/link";
-import { Package, ShoppingBag, Sparkles, User } from "lucide-react";
+import { useState, useRef } from "react";
+import { usePathname } from "next/navigation";
+import {
+  Heart,
+  Menu,
+  Package,
+  Search,
+  ShoppingBag,
+  Sparkles,
+  User,
+} from "lucide-react";
 import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
-import { Button } from "@/components/ui/button";
+import { useGSAP } from "@gsap/react";
+import gsap from "gsap";
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+  SheetDescription,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { useCartActions, useTotalItems } from "@/lib/store/cart-store-provider";
 import { useChatActions, useIsChatOpen } from "@/lib/store/chat-store-provider";
+import { MotionLink, MotionButton } from "@/components/storefront/MotionLink";
+import { DyeMark } from "@/components/storefront/DyeMark";
+import { ThemeToggle } from "@/components/storefront/ThemeToggle";
+import { brandName } from "@/lib/storefront";
+import type {
+  ALL_CATEGORIES_QUERYResult,
+  SITE_SETTINGS_QUERYResult,
+} from "@/sanity.types";
+gsap.registerPlugin(useGSAP);
 
-export function Header() {
+function MenuLinks({
+  close,
+  categories,
+}: {
+  close: () => void;
+  categories: ALL_CATEGORIES_QUERYResult;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const { openChat } = useChatActions();
+  useGSAP(
+    () => {
+      const media = gsap.matchMedia();
+      media.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.from(".sf-menu-links>a", {
+          x: 24,
+          autoAlpha: 0,
+          duration: 0.5,
+          stagger: 0.06,
+          ease: "power3.out",
+        });
+      });
+      return () => media.revert();
+    },
+    { scope: root },
+  );
+  return (
+    <div ref={root}>
+      <div className="sf-menu-links">
+        <MotionLink href="/shop" onClick={close}>
+          Shop all
+        </MotionLink>
+        <MotionLink href="/about" onClick={close}>
+          Our story
+        </MotionLink>
+        <MotionLink href="/wishlist" onClick={close}>
+          Saved pieces
+        </MotionLink>
+        <MotionLink href="/contact" onClick={close}>
+          Get in touch
+        </MotionLink>
+      </div>
+      <p className="mb-4 text-sm font-medium">Find your next piece</p>
+      <div className="grid grid-cols-2 gap-4 text-sm">
+        {categories
+          .filter((c) => c.slug)
+          .map((c) => (
+            <MotionLink
+              key={c._id}
+              href={`/shop?category=${c.slug}`}
+              onClick={close}
+            >
+              {c.title ?? "Collection"}
+            </MotionLink>
+          ))}
+      </div>
+      <div className="mt-9 flex flex-wrap gap-5 text-sm">
+        <Link
+          href="/shop/orders"
+          prefetch={false}
+          onClick={close}
+          className="sf-link"
+        >
+          My orders
+        </Link>
+        <Link href="/size-guide" onClick={close} className="sf-link">
+          Size guide
+        </Link>
+        <MotionButton
+          className="sf-link"
+          onClick={() => {
+            close();
+            openChat();
+          }}
+        >
+          Shopping assistant
+        </MotionButton>
+      </div>
+    </div>
+  );
+}
+
+export function Header({
+  settings = null,
+  categories = [],
+}: {
+  settings?: SITE_SETTINGS_QUERYResult;
+  categories?: ALL_CATEGORIES_QUERYResult;
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
   const { openCart } = useCartActions();
   const { openChat } = useChatActions();
   const isChatOpen = useIsChatOpen();
-  const totalItems = useTotalItems();
-
+  const count = useTotalItems();
+  const siteName = brandName(settings?.siteName);
   return (
-    <header className="sticky top-0 z-50 border-b border-zinc-200 bg-white/80 backdrop-blur-md shadow-xl dark:border-zinc-800 dark:bg-zinc-950/80">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Logo */}
-        <Link href="/" className="flex items-center gap-2 shrink-0">
-          <span className="text-lg sm:text-xl font-bold text-amber-700 dark:text-amber-700 hover:from-amber-600 hover:to-orange-600">
-            AdirEssence
-          </span>
-        </Link>
-
-        {/* Actions */}
-        <div className="flex items-center gap-2">
-          {/* My Orders - Only when signed in */}
-          <SignedIn>
-            <Button asChild className="flex">
-              <Link href="/shop/orders" className="flex items-center gap-2 px-3 sm:px-4">
-                <Package className="h-5 w-5" />
-                <span className="hidden md:inline-block text-sm font-medium">My Orders</span>
-              </Link>
-            </Button>
-          </SignedIn>
-
-          {/* AI Shopping Assistant */}
-          {!isChatOpen && (
-            <Button
-              onClick={openChat}
-              className="gap-1.5 sm:gap-2 px-3 sm:px-4 bg-linear-to-r from-amber-500 to-orange-500 text-white shadow-md shadow-amber-200/50 transition-all hover:from-amber-600 hover:to-orange-600 hover:shadow-lg hover:shadow-amber-300/50 dark:shadow-amber-900/30 dark:hover:shadow-amber-800/40"
-            >
-              <Sparkles className="h-4 w-4" />
-              <span className="hidden sm:inline-block text-sm font-medium">Ask AI</span>
-            </Button>
-          )}
-
-          {/* Cart Button */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="relative"
-            onClick={openCart}
-          >
-            <ShoppingBag className="h-5 w-5" />
-            {totalItems > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-zinc-900 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
-                {totalItems > 99 ? "99+" : totalItems}
-              </span>
-            )}
-            <span className="sr-only">Open cart ({totalItems} items)</span>
-          </Button>
-
-          {/* User */}
-          <SignedIn>
-            <UserButton
-              afterSwitchSessionUrl="/"
-              appearance={{
-                elements: {
-                  avatarBox: "h-9 w-9",
-                },
-              }}
-            >
-              <UserButton.MenuItems>
-                <UserButton.Link
-                  label="My Orders"
-                  labelIcon={<Package className="h-4 w-4" />}
-                  href="/shop/orders"
-                />
-              </UserButton.MenuItems>
-            </UserButton>
-          </SignedIn>
-          <SignedOut>
-            <SignInButton mode="modal">
-              <Button variant="ghost" size="icon">
-                <User className="h-5 w-5" />
-                <span className="sr-only">Sign in</span>
-              </Button>
-            </SignInButton>
-          </SignedOut>
-        </div>
+    <>
+      <a href="#main-content" className="sf-skip">
+        Skip to content
+      </a>
+      <div className="sf-announcement">
+        {settings?.announcement || "Culture fusion. Wear your culture."}
       </div>
-    </header>
+      <header className="sf-header">
+        <nav className="sf-width sf-nav" aria-label="Main navigation">
+          <Link href="/" className="sf-logo" aria-label={`${siteName} home`}>
+            <DyeMark />
+            <span className="sf-logo-text">{siteName}</span>
+          </Link>
+          <div className="sf-nav-links">
+            <MotionLink
+              href="/shop"
+              aria-current={pathname.startsWith("/shop") ? "page" : undefined}
+            >
+              The collection
+            </MotionLink>
+            <MotionLink
+              href="/about"
+              aria-current={pathname === "/about" ? "page" : undefined}
+            >
+              Our story
+            </MotionLink>
+            <MotionLink
+              href="/faq"
+              aria-current={pathname === "/faq" ? "page" : undefined}
+            >
+              Customer care
+            </MotionLink>
+          </div>
+          <div className="sf-nav-actions">
+            <Dialog>
+              <DialogTrigger asChild>
+                <button
+                  type="button"
+                  className="sf-icon-button sf-nav-hide-mobile"
+                  aria-label="Search the collection"
+                >
+                  <Search />
+                </button>
+              </DialogTrigger>
+              <DialogContent className="sf-modal">
+                <DialogTitle>Find your next piece</DialogTitle>
+                <DialogDescription>
+                  Search the AdirEssence collection by name.
+                </DialogDescription>
+                <form
+                  action="/shop"
+                  method="get"
+                  className="mt-3 flex flex-col gap-4"
+                >
+                  <label htmlFor="header-search" className="sr-only">
+                    Search products
+                  </label>
+                  <input
+                    id="header-search"
+                    name="q"
+                    type="search"
+                    placeholder="Shirts, jorts, matching sets…"
+                    className="min-h-12 rounded border border-border bg-transparent px-4 text-base"
+                    required
+                  />
+                  <MotionButton type="submit" className="sf-button">
+                    Search the collection
+                  </MotionButton>
+                </form>
+              </DialogContent>
+            </Dialog>
+            <Link
+              href="/wishlist"
+              className="sf-icon-button sf-nav-hide-mobile"
+              aria-label="Your saved pieces"
+            >
+              <Heart />
+            </Link>
+            <ThemeToggle />
+            {!isChatOpen && (
+              <button
+                type="button"
+                onClick={openChat}
+                className="sf-icon-button sf-nav-hide-mobile"
+                aria-label="Open shopping assistant"
+              >
+                <Sparkles />
+              </button>
+            )}
+            <button
+              type="button"
+              className="sf-icon-button relative"
+              onClick={openCart}
+              aria-label={`Open bag (${count} ${count === 1 ? "item" : "items"})`}
+            >
+              <ShoppingBag />
+              {count > 0 && (
+                <span className="sf-cart-count" aria-hidden="true">
+                  {count > 99 ? "99+" : count}
+                </span>
+              )}
+            </button>
+            <span className="sf-nav-hide-mobile inline-flex items-center">
+              <SignedIn>
+                <UserButton
+                  afterSwitchSessionUrl="/"
+                  appearance={{ elements: { avatarBox: "h-8 w-8" } }}
+                >
+                  <UserButton.MenuItems>
+                    <UserButton.Link
+                      label="My orders"
+                      labelIcon={<Package className="h-4 w-4" />}
+                      href="/shop/orders"
+                    />
+                  </UserButton.MenuItems>
+                </UserButton>
+              </SignedIn>
+              <SignedOut>
+                <SignInButton mode="modal">
+                  <button
+                    type="button"
+                    className="sf-icon-button"
+                    aria-label="Sign in"
+                  >
+                    <User />
+                  </button>
+                </SignInButton>
+              </SignedOut>
+            </span>
+            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+              <SheetTrigger asChild>
+                <button
+                  type="button"
+                  className="sf-icon-button"
+                  aria-label="Open navigation menu"
+                >
+                  <Menu />
+                </button>
+              </SheetTrigger>
+              <SheetContent className="sf-menu data-[state=open]:animate-none data-[state=closed]:animate-none">
+                <SheetTitle className="sf-logo-text">Make it yours.</SheetTitle>
+                <SheetDescription className="sr-only">
+                  Explore collections, your account and customer care.
+                </SheetDescription>
+                <MenuLinks
+                  close={() => setMenuOpen(false)}
+                  categories={categories}
+                />
+                <div className="mt-8 flex gap-3">
+                  <SignedOut>
+                    <SignInButton mode="modal">
+                      <button
+                        type="button"
+                        className="sf-button sf-button--outline"
+                        onClick={() => setMenuOpen(false)}
+                      >
+                        Sign in
+                      </button>
+                    </SignInButton>
+                  </SignedOut>
+                  <SignedIn>
+                    <UserButton />
+                  </SignedIn>
+                </div>
+              </SheetContent>
+            </Sheet>
+          </div>
+        </nav>
+      </header>
+    </>
   );
 }

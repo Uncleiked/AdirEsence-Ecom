@@ -1,8 +1,7 @@
 "use client";
-
+import { useCallback, useId, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useState, useMemo, useEffect } from "react";
-import { X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import {
   Select,
@@ -11,338 +10,188 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
-import { Badge } from "@/components/ui/badge";
 import { COLORS, MATERIALS, SORT_OPTIONS } from "@/lib/constants/filters";
 import type { ALL_CATEGORIES_QUERYResult } from "@/sanity.types";
-import { FilterLabel } from "./FilterLabel";
 
-interface ProductFiltersProps {
-  categories: ALL_CATEGORIES_QUERYResult;
-}
-
-// Max price constant
-const MAX_PRICE = 1000000;
-
-export function ProductFilters({ categories }: ProductFiltersProps) {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  // Memoize URL param values to prevent unnecessary re-renders
-  const urlParams = useMemo(
-    () => ({
-      search: searchParams.get("q") ?? "",
-      category: searchParams.get("category") ?? "",
-      color: searchParams.get("color") ?? "",
-      material: searchParams.get("material") ?? "",
-      sort: searchParams.get("sort") ?? "name",
-      minPrice: Number(searchParams.get("minPrice")) || 0,
-      maxPrice: Number(searchParams.get("maxPrice")) || MAX_PRICE,
-      inStock: searchParams.get("inStock") === "true",
-    }),
-    [searchParams],
-  );
-
-  const currentSearch = urlParams.search;
-  const currentCategory = urlParams.category;
-  const currentColor = urlParams.color;
-  const currentMaterial = urlParams.material;
-  const currentSort = urlParams.sort;
-  const urlMinPrice = urlParams.minPrice;
-  const urlMaxPrice = urlParams.maxPrice;
-  const currentInStock = urlParams.inStock;
-
-  // Local state for price range (for smooth slider dragging)
-  const [priceRange, setPriceRange] = useState<[number, number]>([
-    urlMinPrice,
-    urlMaxPrice,
-  ]);
-
-  // Sync state with URL params
-  useEffect(() => {
-    setPriceRange([urlMinPrice, urlMaxPrice]);
-  }, [urlMinPrice, urlMaxPrice]);
-
-  // Check which filters are active
-  const isSearchActive = !!currentSearch;
-  const isCategoryActive = !!currentCategory;
-  const isColorActive = !!currentColor;
-  const isMaterialActive = !!currentMaterial;
-  const isPriceActive = urlMinPrice > 0 || urlMaxPrice < MAX_PRICE;
-  const isInStockActive = currentInStock;
-
-  const hasActiveFilters =
-    isSearchActive ||
-    isCategoryActive ||
-    isColorActive ||
-    isMaterialActive ||
-    isPriceActive ||
-    isInStockActive;
-
-  // Count active filters
-  const activeFilterCount = [
-    isSearchActive,
-    isCategoryActive,
-    isColorActive,
-    isMaterialActive,
-    isPriceActive,
-    isInStockActive,
-  ].filter(Boolean).length;
-
-  const updateParams = useCallback(
-    (updates: Record<string, string | number | null>) => {
-      const params = new URLSearchParams(searchParams.toString());
-
-      Object.entries(updates).forEach(([key, value]) => {
-        if (value === null || value === "" || value === 0) {
-          params.delete(key);
-        } else {
-          params.set(key, String(value));
-        }
-      });
-
-      router.push(`?${params.toString()}`, { scroll: false });
-    },
-    [router, searchParams],
-  );
-
-  const handleSearchSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    const searchQuery = formData.get("search") as string;
-    updateParams({ q: searchQuery || null });
-  };
-
-  const handleClearFilters = () => {
-    router.push("/shop", { scroll: false });
-  };
-
-  const clearSingleFilter = (key: string) => {
-    if (key === "price") {
-      updateParams({ minPrice: null, maxPrice: null });
-    } else {
-      updateParams({ [key]: null });
-    }
-  };
-
+const MAX_PRICE = 1_000_000;
+function PriceRange({
+  min,
+  max,
+  onCommit,
+}: {
+  min: number;
+  max: number;
+  onCommit: (value: number[]) => void;
+}) {
+  const [value, setValue] = useState([min, max]);
   return (
-    <div className="space-y-6 rounded-lg border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950">
-      {/* Clear Filters - Show at top when active */}
-      {hasActiveFilters && (
-        <div className="rounded-lg border-2 border-amber-300 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-950">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-sm font-medium text-amber-800 dark:text-amber-200">
-              {activeFilterCount}{" "}
-              {activeFilterCount === 1 ? "filter" : "filters"} applied
-            </span>
-          </div>
-          <Button
-            size="sm"
-            onClick={handleClearFilters}
-            className="w-full bg-amber-500 text-white hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-700"
+    <div>
+      <p className="mb-4 text-sm font-medium">Price range</p>
+      <Slider
+        min={0}
+        max={MAX_PRICE}
+        step={100}
+        value={value}
+        onValueChange={setValue}
+        onValueCommit={onCommit}
+        aria-label="Price range"
+      />
+      <p className="mt-3 text-xs text-muted-foreground">
+        {formatPrice(value[0])} – {formatPrice(value[1])}
+      </p>
+    </div>
+  );
+}
+export function ProductFilters({
+  categories,
+}: {
+  categories: ALL_CATEGORIES_QUERYResult;
+}) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const id = useId();
+  const search = params.get("q") || "",
+    category = params.get("category") || "",
+    color = params.get("color") || "",
+    material = params.get("material") || "",
+    sort = params.get("sort") || "name";
+  const min = Number(params.get("minPrice")) || 0,
+    max = Number(params.get("maxPrice")) || MAX_PRICE,
+    inStock = params.get("inStock") === "true";
+  const active = [
+    !!search,
+    !!category,
+    !!color,
+    !!material,
+    min > 0 || max < MAX_PRICE,
+    inStock,
+  ].filter(Boolean).length;
+  const update = useCallback(
+    (updates: Record<string, string | number | null>) => {
+      const next = new URLSearchParams(params.toString());
+      Object.entries(updates).forEach(([key, value]) => {
+        if (value === null || value === "" || value === 0) next.delete(key);
+        else next.set(key, String(value));
+      });
+      router.push(`/shop${next.size ? "?" + next.toString() : ""}`, {
+        scroll: false,
+      });
+    },
+    [params, router],
+  );
+  const select = (
+    label: string,
+    key: string,
+    value: string,
+    options: ReadonlyArray<{ value: string; label: string }>,
+  ) => (
+    <div>
+      <p className="mb-2 text-sm font-medium">{label}</p>
+      <Select
+        value={value || "all"}
+        onValueChange={(v) => update({ [key]: v === "all" ? null : v })}
+      >
+        <SelectTrigger aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">
+            All{" "}
+            {label === "Category" ? "categories" : label.toLowerCase() + "s"}
+          </SelectItem>
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+  return (
+    <div className="sf-filter-panel space-y-6">
+      {active > 0 && (
+        <div className="flex items-center justify-between gap-2 text-sm">
+          <span>
+            {active} {active === 1 ? "filter" : "filters"} applied
+          </span>
+          <button
+            type="button"
+            className="sf-link"
+            onClick={() => router.push("/shop", { scroll: false })}
           >
-            <X className="mr-2 h-4 w-4" />
-            Clear All Filters
-          </Button>
+            <X className="h-3.5 w-3.5" />
+            Clear all
+          </button>
         </div>
       )}
-
-      {/* Search */}
       <div>
-        <FilterLabel
-          isActive={isSearchActive}
-          filterKey="q"
-          onClear={clearSingleFilter}
+        <label htmlFor={id} className="mb-2 block text-sm font-medium">
+          Find a piece
+        </label>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            update({ q: new FormData(event.currentTarget).get("q") as string });
+          }}
+          className="flex gap-2"
         >
-          Search
-        </FilterLabel>
-        <form onSubmit={handleSearchSubmit} className="flex gap-2">
-          <Input
-            name="search"
-            placeholder="Search products..."
-            defaultValue={currentSearch}
-            className={`flex-1 ${
-              isSearchActive
-                ? "border-amber-500 ring-1 ring-amber-500 dark:border-amber-400 dark:ring-amber-400"
-                : ""
-            }`}
+          <input
+            id={id}
+            type="search"
+            name="q"
+            key={search}
+            defaultValue={search}
+            placeholder="Search the collection"
+            className="rounded border border-border bg-transparent px-3 text-sm"
           />
-          <Button type="submit" size="sm">
+          <button
+            type="submit"
+            className="inline-flex min-h-10 items-center gap-2 text-sm"
+          >
+            <Search className="h-4 w-4" />
             Search
-          </Button>
+          </button>
         </form>
       </div>
-
-      {/* Category */}
+      {select(
+        "Category",
+        "category",
+        category,
+        categories
+          .filter((c) => c.slug)
+          .map((c) => ({ value: c.slug!, label: c.title || "Collection" })),
+      )}
+      {select("Colour", "color", color, COLORS)}
+      {select("Material", "material", material, MATERIALS)}
+      <PriceRange
+        key={`${min}-${max}`}
+        min={min}
+        max={max}
+        onCommit={([low, high]) =>
+          update({
+            minPrice: low > 0 ? low : null,
+            maxPrice: high < MAX_PRICE ? high : null,
+          })
+        }
+      />
       <div>
-        <FilterLabel
-          isActive={isCategoryActive}
-          filterKey="category"
-          onClear={clearSingleFilter}
-        >
-          Category
-        </FilterLabel>
-        <Select
-          value={currentCategory || "all"}
-          onValueChange={(value) =>
-            updateParams({ category: value === "all" ? null : value })
-          }
-        >
-          <SelectTrigger
-            className={
-              isCategoryActive
-                ? "border-amber-500 ring-1 ring-amber-500 dark:border-amber-400 dark:ring-amber-400"
-                : ""
-            }
-          >
-            <SelectValue placeholder="All Categories" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Categories</SelectItem>
-            {categories.map((category) => (
-              <SelectItem key={category._id} value={category.slug ?? ""}>
-                {category.title}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Color */}
-      <div>
-        <FilterLabel
-          isActive={isColorActive}
-          filterKey="color"
-          onClear={clearSingleFilter}
-        >
-          Color
-        </FilterLabel>
-        <Select
-          value={currentColor || "all"}
-          onValueChange={(value) =>
-            updateParams({ color: value === "all" ? null : value })
-          }
-        >
-          <SelectTrigger
-            className={
-              isColorActive
-                ? "border-amber-500 ring-1 ring-amber-500 dark:border-amber-400 dark:ring-amber-400"
-                : ""
-            }
-          >
-            <SelectValue placeholder="All Colors" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Colors</SelectItem>
-            {COLORS.map((color) => (
-              <SelectItem key={color.value} value={color.value}>
-                {color.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Material */}
-      <div>
-        <FilterLabel
-          isActive={isMaterialActive}
-          filterKey="material"
-          onClear={clearSingleFilter}
-        >
-          Material
-        </FilterLabel>
-        <Select
-          value={currentMaterial || "all"}
-          onValueChange={(value) =>
-            updateParams({ material: value === "all" ? null : value })
-          }
-        >
-          <SelectTrigger
-            className={
-              isMaterialActive
-                ? "border-amber-500 ring-1 ring-amber-500 dark:border-amber-400 dark:ring-amber-400"
-                : ""
-            }
-          >
-            <SelectValue placeholder="All Materials" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Materials</SelectItem>
-            {MATERIALS.map((material) => (
-              <SelectItem key={material.value} value={material.value}>
-                {material.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Price Range */}
-      <div>
-        <FilterLabel
-          isActive={isPriceActive}
-          filterKey="price"
-          onClear={clearSingleFilter}
-        >
-          Price Range: {formatPrice(priceRange[0])} - {formatPrice(priceRange[1])}
-        </FilterLabel>
-        <Slider
-          min={0}
-          max={MAX_PRICE}
-          step={100}
-          value={priceRange}
-          onValueChange={(value) => setPriceRange(value as [number, number])}
-          onValueCommit={([min, max]) =>
-            updateParams({
-              minPrice: min > 0 ? min : null,
-              maxPrice: max < MAX_PRICE ? max : null,
-            })
-          }
-          className={`mt-4 ${isPriceActive ? "[&_[role=slider]]:border-amber-500 [&_[role=slider]]:ring-amber-500" : ""}`}
-        />
-      </div>
-
-      {/* In Stock Only */}
-      <div>
-        <label className="flex cursor-pointer items-center gap-3">
+        <label className="flex items-center gap-3 text-sm">
           <input
             type="checkbox"
-            checked={currentInStock}
-            onChange={(e) =>
-              updateParams({ inStock: e.target.checked ? "true" : null })
+            checked={inStock}
+            onChange={(event) =>
+              update({ inStock: event.target.checked ? "true" : null })
             }
-            className="h-5 w-5 rounded border-zinc-300 text-amber-500 focus:ring-amber-500 dark:border-zinc-600 dark:bg-zinc-800"
           />
-          <span
-            className={`text-sm font-medium ${
-              isInStockActive
-                ? "text-zinc-900 dark:text-zinc-100"
-                : "text-zinc-700 dark:text-zinc-300"
-            }`}
-          >
-            Show only in-stock
-            {isInStockActive && (
-              <Badge className="ml-2 h-5 bg-amber-500 px-1.5 text-xs text-white hover:bg-amber-500">
-                Active
-              </Badge>
-            )}
-          </span>
+          In-stock pieces only
         </label>
       </div>
-
-      {/* Sort */}
       <div>
-        <span className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
-          Sort By
-        </span>
-        <Select
-          value={currentSort}
-          onValueChange={(value) => updateParams({ sort: value })}
-        >
-          <SelectTrigger>
+        <p className="mb-2 text-sm font-medium">Sort by</p>
+        <Select value={sort} onValueChange={(value) => update({ sort: value })}>
+          <SelectTrigger aria-label="Sort by">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

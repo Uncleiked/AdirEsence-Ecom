@@ -12,8 +12,19 @@ export const FIT_PROFILES = ["men", "women", "unisex"] as const;
 export const MEASUREMENT_UNITS = ["in", "cm"] as const;
 export const ALPHA_SIZES = ["S", "M", "L", "XL", "2XL", "3XL", "4XL"] as const;
 
+export function getAvailableAlphaSizes(
+  sizes?: readonly string[] | null,
+): readonly AlphaSize[] {
+  return sizes == null
+    ? ALPHA_SIZES
+    : ALPHA_SIZES.filter((size) => sizes.includes(size));
+}
+
 export type GarmentSizingMode = (typeof GARMENT_SIZING_MODES)[number];
-export type RequiredGarmentSizingMode = Exclude<GarmentSizingMode, "none" | "alpha">;
+export type RequiredGarmentSizingMode = Exclude<
+  GarmentSizingMode,
+  "none" | "alpha"
+>;
 export type AlphaSize = (typeof ALPHA_SIZES)[number];
 export type FitProfile = (typeof FIT_PROFILES)[number];
 export type MeasurementUnit = (typeof MEASUREMENT_UNITS)[number];
@@ -42,7 +53,10 @@ interface MeasurementRange {
 
 const INCH_TO_CM = 2.54;
 
-const SLUG_MODE_FALLBACKS: Record<string, Exclude<GarmentSizingMode, "none">> = {
+const SLUG_MODE_FALLBACKS: Record<
+  string,
+  Exclude<GarmentSizingMode, "none">
+> = {
   shirt: "alpha",
   shirts: "alpha",
   "t-shirt": "alpha",
@@ -94,9 +108,7 @@ export function resolveGarmentSizingMode(
 
   if (
     category.sizingMode &&
-    GARMENT_SIZING_MODES.includes(
-      category.sizingMode as GarmentSizingMode,
-    )
+    GARMENT_SIZING_MODES.includes(category.sizingMode as GarmentSizingMode)
   ) {
     return category.sizingMode as GarmentSizingMode;
   }
@@ -139,7 +151,12 @@ export function getMeasurementSuggestions(
         : measurement === "skirtLength"
           ? [10, 12, 14, 17.5, 20, 21.5, 25, 30, 35, 40, 45, 50]
           : Array.from(
-              { length: INCH_RANGES[measurement].max - INCH_RANGES[measurement].min + 1 },
+              {
+                length:
+                  INCH_RANGES[measurement].max -
+                  INCH_RANGES[measurement].min +
+                  1,
+              },
               (_, index) => INCH_RANGES[measurement].min + index,
             );
 
@@ -189,7 +206,9 @@ export function validateGarmentSizing(
 
   for (const [label, value, range] of measurements) {
     if (!Number.isFinite(value) || value < range.min || value > range.max) {
-      errors.push(`${label} must be between ${range.min} and ${range.max} ${sizing.unit}`);
+      errors.push(
+        `${label} must be between ${range.min} and ${range.max} ${sizing.unit}`,
+      );
     }
   }
 
@@ -200,6 +219,7 @@ export function validateProductSizing(
   sizing: GarmentSizing | undefined,
   alphaSize: AlphaSize | undefined,
   requiredMode: GarmentSizingMode,
+  availableSizes?: readonly string[] | null,
 ): string[] {
   if (requiredMode === "alpha") {
     const errors: string[] = [];
@@ -207,7 +227,14 @@ export function validateProductSizing(
     if (alphaSize && !ALPHA_SIZES.includes(alphaSize)) {
       errors.push("Choose a valid shirt size");
     }
-    if (sizing) errors.push("Body measurements are not accepted for this product");
+    if (
+      alphaSize &&
+      !getAvailableAlphaSizes(availableSizes).includes(alphaSize)
+    ) {
+      errors.push("This size is not available for this product");
+    }
+    if (sizing)
+      errors.push("Body measurements are not accepted for this product");
     return errors;
   }
 

@@ -1,23 +1,40 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
+import "./storefront.css";
 import { ThemeProvider } from "@/components/theme-provider";
+import { SITE_DESCRIPTION, SITE_NAME, siteUrl } from "@/lib/seo";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
+const bodyFont = localFont({
+  src: "../public/fonts/DMSans-Variable.ttf",
+  variable: "--font-body",
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const displayFont = localFont({
+  src: "../public/fonts/BarlowCondensed-ExtraBold.ttf",
+  variable: "--font-display",
+  weight: "800",
+  display: "swap",
 });
 
 import { ClerkProvider } from "@clerk/nextjs";
 
 export const metadata: Metadata = {
-  title: "AdirEssence",
-  description: "Culture Fusion, Wear Your Culture",
+  metadataBase: new URL(siteUrl()),
+  title: {
+    default: `${SITE_NAME} | Wear your culture`,
+    template: `%s | ${SITE_NAME}`,
+  },
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    type: "website",
+    locale: "en_NG",
+    siteName: SITE_NAME,
+    title: `${SITE_NAME} | Wear your culture`,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({
@@ -29,7 +46,7 @@ export default function RootLayout({
     <ClerkProvider>
       <html lang="en" suppressHydrationWarning>
         <body
-          className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+          className={`${bodyFont.variable} ${displayFont.variable} font-sans antialiased`}
         >
           <ThemeProvider
             attribute="class"

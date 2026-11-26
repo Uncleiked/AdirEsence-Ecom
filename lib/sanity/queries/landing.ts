@@ -35,6 +35,9 @@ export const FEATURES_QUERY = defineQuery(`
 export const SITE_SETTINGS_QUERY = defineQuery(`
   *[_type == "siteSettings"] | order(_updatedAt desc)[0] {
     siteName,
+    announcement,
+    contactEmail,
+    whatsappUrl,
     headerCtaText,
     headerCtaLink,
     socialLinks {
@@ -55,4 +58,3 @@ export const SITE_SETTINGS_QUERY = defineQuery(`
     shippingInternational
   }
 `);
-

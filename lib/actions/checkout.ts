@@ -39,6 +39,7 @@ interface CheckoutProduct {
   name?: string | null;
   price?: number | null;
   stock?: number | null;
+  availableSizes?: string[] | null;
   category?: {
     slug?: string | null;
     sizingMode?: string | null;
@@ -203,6 +204,7 @@ export async function createCheckoutSession(
         item.sizing,
         item.alphaSize,
         sizingMode,
+        product.availableSizes,
       );
       if (sizingErrors.length > 0) {
         validationErrors.push(
@@ -333,9 +335,8 @@ export async function getCheckoutSession(sessionId: string) {
     // same idempotent fulfillment path before rendering the confirmation.
     if (!order) {
       const verification = await verifyPaystackTransaction(sessionId);
-      const verifiedTransaction = paystackSuccessfulTransactionSchema.safeParse(
-        verification,
-      );
+      const verifiedTransaction =
+        paystackSuccessfulTransactionSchema.safeParse(verification);
 
       if (
         !verifiedTransaction.success ||
@@ -385,9 +386,7 @@ export async function getCheckoutSession(sessionId: string) {
         customerEmail: order.email,
         customerName: order.address?.name || "",
         amountTotal: Math.round((order.total ?? 0) * 100),
-        paymentStatus: paidStatuses.has(order.status ?? "")
-          ? "paid"
-          : "unpaid",
+        paymentStatus: paidStatuses.has(order.status ?? "") ? "paid" : "unpaid",
         shippingAddress: {
           name: order.address?.name || "",
           line1: order.address?.line1 || "",

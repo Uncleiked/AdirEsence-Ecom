@@ -9,7 +9,8 @@ import { formatPrice, formatDate, formatOrderNumber } from "@/lib/utils";
 import { StackedProductImages } from "@/components/app/StackedProductImages";
 
 export const metadata = {
-  title: "Your Orders | Furniture Shop",
+  title: "Your orders",
+  robots: { index: false, follow: false },
   description: "View your order history",
 };
 

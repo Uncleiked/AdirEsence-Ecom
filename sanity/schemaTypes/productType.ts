@@ -1,6 +1,10 @@
 import { PackageIcon } from "@sanity/icons";
 import { defineField, defineType } from "sanity";
-import { MATERIALS_SANITY_LIST, COLORS_SANITY_LIST } from "@/lib/constants/filters";
+import {
+  MATERIALS_SANITY_LIST,
+  COLORS_SANITY_LIST,
+} from "@/lib/constants/filters";
+import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
 
 export const productType = defineType({
   name: "product",
@@ -10,17 +14,22 @@ export const productType = defineType({
   groups: [
     { name: "details", title: "Details", default: true },
     { name: "media", title: "Media" },
+    { name: "fit", title: "Size & Fit" },
+    { name: "care", title: "Care & Delivery" },
     { name: "inventory", title: "Inventory" },
+    { name: "seo", title: "Search & Sharing" },
   ],
   fields: [
     defineField({
       name: "name",
+      title: "Product Name",
       type: "string",
       group: "details",
       validation: (rule) => [rule.required().error("Product name is required")],
     }),
     defineField({
       name: "slug",
+      title: "Product URL",
       type: "slug",
       group: "details",
       options: {
@@ -33,6 +42,7 @@ export const productType = defineType({
     }),
     defineField({
       name: "description",
+      title: "Description",
       type: "text",
       group: "details",
       rows: 4,
@@ -40,6 +50,7 @@ export const productType = defineType({
     }),
     defineField({
       name: "price",
+      title: "Price",
       type: "number",
       group: "details",
       description: "Price in Naira (e.g., 5000)",
@@ -50,6 +61,7 @@ export const productType = defineType({
     }),
     defineField({
       name: "category",
+      title: "Category",
       type: "reference",
       to: [{ type: "category" }],
       group: "details",
@@ -57,6 +69,7 @@ export const productType = defineType({
     }),
     defineField({
       name: "material",
+      title: "Material",
       type: "string",
       group: "details",
       options: {
@@ -66,6 +79,7 @@ export const productType = defineType({
     }),
     defineField({
       name: "color",
+      title: "Colour",
       type: "string",
       group: "details",
       options: {
@@ -75,17 +89,27 @@ export const productType = defineType({
     }),
     defineField({
       name: "dimensions",
+      title: "Garment Dimensions",
       type: "string",
       group: "details",
-      description: 'e.g., "120cm x 80cm x 75cm"',
+      description: "Optional finished garment dimensions, including units.",
     }),
     defineField({
       name: "images",
+      title: "Product Gallery",
       type: "array",
       group: "media",
       of: [
         {
           type: "image",
+          fields: [
+            defineField({
+              name: "alt",
+              title: "Alternative Text",
+              type: "string",
+              description: "Describe the garment and view for screen readers.",
+            }),
+          ],
           options: {
             hotspot: true,
           },
@@ -96,7 +120,133 @@ export const productType = defineType({
       ],
     }),
     defineField({
+      name: "details",
+      title: "Product Details",
+      type: "array",
+      group: "details",
+      description:
+        "Facts displayed in the Details panel, for example composition, fastening or finish. Only add verified information.",
+      of: [
+        {
+          type: "object",
+          name: "productDetail",
+          title: "Detail",
+          fields: [
+            defineField({
+              name: "label",
+              title: "Label",
+              type: "string",
+              validation: (rule) => rule.required(),
+            }),
+            defineField({
+              name: "value",
+              title: "Value",
+              type: "string",
+              validation: (rule) => rule.required(),
+            }),
+          ],
+          preview: { select: { title: "label", subtitle: "value" } },
+        },
+      ],
+    }),
+    defineField({
+      name: "colourVariants",
+      title: "Other Colourways",
+      type: "array",
+      group: "details",
+      of: [{ type: "reference", to: [{ type: "product" }] }],
+      validation: (rule) => rule.unique(),
+      description:
+        "Link only other colourways of this same garment. Each colourway has its own photos, price and stock.",
+    }),
+    defineField({
+      name: "availableSizes",
+      title: "Available Letter Sizes",
+      type: "array",
+      group: "fit",
+      description:
+        "For shirts, tops and other letter-sized categories. Leave unset to use the existing full size range. Bottom wear uses the category's measurement form.",
+      initialValue: ["S", "M", "L", "XL"],
+      of: [
+        {
+          type: "string",
+          options: {
+            list: ALPHA_SIZES.map((size) => ({ title: size, value: size })),
+          },
+        },
+      ],
+      validation: (rule) => rule.unique().min(1),
+    }),
+    defineField({
+      name: "sizeAndFit",
+      title: "Size & Fit Notes",
+      type: "text",
+      rows: 4,
+      group: "fit",
+      description:
+        "Garment-specific fit, model measurements, or a size guide. Do not invent measurements.",
+    }),
+    defineField({
+      name: "careInstructions",
+      title: "Material & Care Instructions",
+      type: "text",
+      rows: 4,
+      group: "care",
+    }),
+    defineField({
+      name: "shippingInformation",
+      title: "Shipping Information",
+      type: "text",
+      rows: 4,
+      group: "care",
+      description:
+        "Optional product-specific delivery information. Otherwise the store's shipping page is used.",
+    }),
+    defineField({
+      name: "returnsInformation",
+      title: "Returns Information",
+      type: "text",
+      rows: 4,
+      group: "care",
+      description:
+        "Optional product-specific returns terms. Otherwise the store's returns page is used.",
+    }),
+    defineField({
+      name: "sku",
+      title: "Product Code / SKU",
+      type: "string",
+      group: "inventory",
+    }),
+    defineField({
+      name: "seo",
+      title: "Search & Social Preview",
+      type: "object",
+      group: "seo",
+      fields: [
+        defineField({
+          name: "title",
+          title: "Page Title",
+          type: "string",
+          validation: (rule) =>
+            rule
+              .max(70)
+              .warning("Short titles are easier to read in search results."),
+        }),
+        defineField({
+          name: "description",
+          title: "Search Description",
+          type: "text",
+          rows: 3,
+          validation: (rule) =>
+            rule
+              .max(170)
+              .warning("Search engines may shorten this description."),
+        }),
+      ],
+    }),
+    defineField({
       name: "stock",
+      title: "Stock",
       type: "number",
       group: "inventory",
       initialValue: 0,
@@ -108,6 +258,7 @@ export const productType = defineType({
     }),
     defineField({
       name: "featured",
+      title: "Featured",
       type: "boolean",
       group: "inventory",
       initialValue: false,
@@ -115,6 +266,8 @@ export const productType = defineType({
     }),
     defineField({
       name: "assemblyRequired",
+      title: "Legacy Assembly Field",
+      hidden: true,
       type: "boolean",
       group: "inventory",
       initialValue: false,
@@ -128,12 +281,7 @@ export const productType = defineType({
       media: "images.0",
       price: "price",
     },
-    prepare({
-      title,
-      subtitle,
-      media,
-      price,
-    }) {
+    prepare({ title, subtitle, media, price }) {
       return {
         title,
         subtitle: `${subtitle ? subtitle + " • " : ""}₦${price ?? 0}`,

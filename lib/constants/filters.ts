@@ -6,6 +6,16 @@
 export const COLORS = [
   { value: "black", label: "Black" },
   { value: "white", label: "White" },
+  { value: "green", label: "Green" },
+  { value: "orange", label: "Orange" },
+  { value: "indigo", label: "Indigo" },
+  { value: "blue", label: "Blue" },
+  { value: "red", label: "Red" },
+  { value: "brown", label: "Brown" },
+  { value: "pink", label: "Pink" },
+  { value: "purple", label: "Purple" },
+  { value: "yellow", label: "Yellow" },
+  { value: "multicolour", label: "Multicolour" },
   { value: "oak", label: "Oak" },
   { value: "walnut", label: "Walnut" },
   { value: "grey", label: "Grey" },
@@ -13,6 +23,12 @@ export const COLORS = [
 ] as const;
 
 export const MATERIALS = [
+  { value: "cotton", label: "Cotton" },
+  { value: "cotton-blend", label: "Cotton blend" },
+  { value: "linen", label: "Linen" },
+  { value: "silk", label: "Silk" },
+  { value: "viscose", label: "Viscose" },
+  { value: "denim", label: "Denim" },
   { value: "wood", label: "Wood" },
   { value: "metal", label: "Metal" },
   { value: "fabric", label: "Fabric" },

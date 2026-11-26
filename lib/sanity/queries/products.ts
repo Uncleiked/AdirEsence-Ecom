@@ -25,6 +25,9 @@ const FILTERED_PRODUCT_PROJECTION = `{
   price,
   "images": images[0...4]{
     _key,
+    alt,
+    crop,
+    hotspot,
     asset->{
       _id,
       url
@@ -92,7 +95,7 @@ export const FEATURED_PRODUCTS_QUERY = defineQuery(`*[
   _type == "product"
   && featured == true
   && stock > 0
-] | order(name asc) [0...6] {
+] | order((name match "*adire*") desc, name asc) [0...6] {
   _id,
   name,
   "slug": slug.current,
@@ -156,9 +159,20 @@ export const PRODUCT_BY_SLUG_QUERY = defineQuery(`*[
   name,
   "slug": slug.current,
   description,
+  details[]{_key, label, value},
+  availableSizes,
+  sizeAndFit,
+  careInstructions,
+  shippingInformation,
+  returnsInformation,
+  sku,
+  seo{title, description},
+  colourVariants[]->{_id, name, "slug": slug.current, "image": images[0]{alt, crop, hotspot, asset->{_id, url}}},
   price,
   "images": images[]{
     _key,
+    alt,
+    crop,
     asset->{
       _id,
       url
@@ -226,7 +240,7 @@ export const SEARCH_PRODUCTS_QUERY = defineQuery(`*[
  * Returns up to 4 images for hover preview in product cards
  */
 export const FILTER_PRODUCTS_BY_NAME_QUERY = defineQuery(
-  `*[${PRODUCT_FILTER_CONDITIONS}] | order(name asc) ${FILTERED_PRODUCT_PROJECTION}`
+  `*[${PRODUCT_FILTER_CONDITIONS}] | order(name asc) ${FILTERED_PRODUCT_PROJECTION}`,
 );
 
 /**
@@ -234,7 +248,7 @@ export const FILTER_PRODUCTS_BY_NAME_QUERY = defineQuery(
  * Returns up to 4 images for hover preview in product cards
  */
 export const FILTER_PRODUCTS_BY_PRICE_ASC_QUERY = defineQuery(
-  `*[${PRODUCT_FILTER_CONDITIONS}] | order(price asc) ${FILTERED_PRODUCT_PROJECTION}`
+  `*[${PRODUCT_FILTER_CONDITIONS}] | order(price asc) ${FILTERED_PRODUCT_PROJECTION}`,
 );
 
 /**
@@ -242,7 +256,7 @@ export const FILTER_PRODUCTS_BY_PRICE_ASC_QUERY = defineQuery(
  * Returns up to 4 images for hover preview in product cards
  */
 export const FILTER_PRODUCTS_BY_PRICE_DESC_QUERY = defineQuery(
-  `*[${PRODUCT_FILTER_CONDITIONS}] | order(price desc) ${FILTERED_PRODUCT_PROJECTION}`
+  `*[${PRODUCT_FILTER_CONDITIONS}] | order(price desc) ${FILTERED_PRODUCT_PROJECTION}`,
 );
 
 /**
@@ -251,7 +265,7 @@ export const FILTER_PRODUCTS_BY_PRICE_DESC_QUERY = defineQuery(
  * Returns up to 4 images for hover preview in product cards
  */
 export const FILTER_PRODUCTS_BY_RELEVANCE_QUERY = defineQuery(
-  `*[${PRODUCT_FILTER_CONDITIONS}] | ${RELEVANCE_SCORE} | order(_score desc, name asc) ${FILTERED_PRODUCT_PROJECTION}`
+  `*[${PRODUCT_FILTER_CONDITIONS}] | ${RELEVANCE_SCORE} | order(_score desc, name asc) ${FILTERED_PRODUCT_PROJECTION}`,
 );
 
 /**
@@ -273,11 +287,20 @@ export const PRODUCTS_BY_IDS_QUERY = defineQuery(`*[
     hotspot
   },
   stock,
+  availableSizes,
   category->{
     "slug": slug.current,
     sizingMode
   }
 }`);
+
+export const RELATED_PRODUCTS_QUERY = defineQuery(
+  `*[_type == "product" && _id != $id && defined(slug.current) && ($adireOnly == false || name match "*adire*")] | order((category._ref == $categoryId) desc, featured desc, name asc)[0...4] ${FILTERED_PRODUCT_PROJECTION}`,
+);
+
+export const WISHLIST_PRODUCTS_QUERY = defineQuery(
+  `*[_type == "product" && _id in $ids && defined(slug.current)] ${FILTERED_PRODUCT_PROJECTION}`,
+);
 
 /**
  * Get low stock products (admin)

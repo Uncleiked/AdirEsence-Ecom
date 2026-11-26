@@ -1,33 +1,40 @@
-import type {StructureResolver} from 'sanity/structure'
+import type { StructureResolver } from "sanity/structure";
 
 // https://www.sanity.io/docs/structure-builder-cheat-sheet
 export const structure: StructureResolver = (S) =>
   S.list()
-    .title('Content')
+    .title("Content")
     .items([
       S.listItem()
-        .title('Hero Section')
-        .child(
-          S.document()
-            .schemaType('hero')
-            .documentId('hero')
-        ),
+        .title("Storefront & Homepage")
+        .child(S.document().schemaType("storefront").documentId("storefront")),
+      S.documentTypeListItem("product").title("Products & Sizing"),
+      S.documentTypeListItem("category").title("Categories & Size Modes"),
+      S.documentTypeListItem("customerCare").title("Customer Care & Policies"),
+      S.divider(),
       S.listItem()
-        .title('About Section')
-        .child(
-          S.document()
-            .schemaType('about')
-            .documentId('about')
-        ),
+        .title("Previous Hero & Sequence")
+        .child(S.document().schemaType("hero").documentId("hero")),
       S.listItem()
-        .title('Site Settings')
+        .title("About Page Story")
+        .child(S.document().schemaType("about").documentId("about")),
+      S.listItem()
+        .title("Site Settings")
         .child(
-          S.document()
-            .schemaType('siteSettings')
-            .documentId('siteSettings')
+          S.document().schemaType("siteSettings").documentId("siteSettings"),
         ),
       S.divider(),
       ...S.documentTypeListItems().filter(
-        (listItem) => !['siteSettings', 'hero', 'about', 'landingPage'].includes(listItem.getId() as string)
+        (listItem) =>
+          ![
+            "siteSettings",
+            "hero",
+            "about",
+            "landingPage",
+            "storefront",
+            "customerCare",
+            "product",
+            "category",
+          ].includes(listItem.getId() as string),
       ),
-    ])
+    ]);

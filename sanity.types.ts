@@ -13,6 +13,85 @@
  */
 
 // Source: schema.json
+export type CustomerCare = {
+  _id: string;
+  _type: "customerCare";
+  _createdAt: string;
+  _updatedAt: string;
+  _rev: string;
+  title?: string;
+  page?: "shipping-returns" | "faq" | "size-guide" | "privacy" | "terms";
+  introduction?: string;
+  sections?: Array<{
+    heading?: string;
+    body?: string;
+    _type: "careSection";
+    _key: string;
+  }>;
+  seoDescription?: string;
+};
+
+export type Storefront = {
+  _id: string;
+  _type: "storefront";
+  _createdAt: string;
+  _updatedAt: string;
+  _rev: string;
+  heroHeading?: string;
+  heroCopy?: string;
+  heroProduct?: {
+    _ref: string;
+    _type: "reference";
+    _weak?: boolean;
+    [internalGroqTypeReferenceTo]?: "product";
+  };
+  secondaryProduct?: {
+    _ref: string;
+    _type: "reference";
+    _weak?: boolean;
+    [internalGroqTypeReferenceTo]?: "product";
+  };
+  collectionHeading?: string;
+  featuredProducts?: Array<{
+    _ref: string;
+    _type: "reference";
+    _weak?: boolean;
+    _key: string;
+    [internalGroqTypeReferenceTo]?: "product";
+  }>;
+  storyHeading?: string;
+  storyCopy?: string;
+  storyImage?: {
+    asset?: {
+      _ref: string;
+      _type: "reference";
+      _weak?: boolean;
+      [internalGroqTypeReferenceTo]?: "sanity.imageAsset";
+    };
+    media?: unknown;
+    hotspot?: SanityImageHotspot;
+    crop?: SanityImageCrop;
+    alt?: string;
+    _type: "image";
+  };
+};
+
+export type SanityImageCrop = {
+  _type: "sanity.imageCrop";
+  top?: number;
+  bottom?: number;
+  left?: number;
+  right?: number;
+};
+
+export type SanityImageHotspot = {
+  _type: "sanity.imageHotspot";
+  x?: number;
+  y?: number;
+  height?: number;
+  width?: number;
+};
+
 export type Feature = {
   _id: string;
   _type: "feature";
@@ -90,22 +169,6 @@ export type About = {
   videoUrl?: string;
 };
 
-export type SanityImageCrop = {
-  _type: "sanity.imageCrop";
-  top?: number;
-  bottom?: number;
-  left?: number;
-  right?: number;
-};
-
-export type SanityImageHotspot = {
-  _type: "sanity.imageHotspot";
-  x?: number;
-  y?: number;
-  height?: number;
-  width?: number;
-};
-
 export type Sequence = {
   _id: string;
   _type: "sequence";
@@ -134,6 +197,9 @@ export type SiteSettings = {
   _createdAt: string;
   _updatedAt: string;
   _rev: string;
+  announcement?: string;
+  contactEmail?: string;
+  whatsappUrl?: string;
   siteName?: string;
   headerCtaText?: string;
   headerCtaLink?: string;
@@ -240,8 +306,8 @@ export type Product = {
     _weak?: boolean;
     [internalGroqTypeReferenceTo]?: "category";
   };
-  material?: "wood" | "metal" | "fabric" | "leather" | "glass";
-  color?: "black" | "white" | "oak" | "walnut" | "grey" | "natural";
+  material?: "cotton" | "cotton-blend" | "linen" | "silk" | "viscose" | "denim" | "wood" | "metal" | "fabric" | "leather" | "glass";
+  color?: "black" | "white" | "green" | "orange" | "indigo" | "blue" | "red" | "brown" | "pink" | "purple" | "yellow" | "multicolour" | "oak" | "walnut" | "grey" | "natural";
   dimensions?: string;
   images?: Array<{
     asset?: {
@@ -253,9 +319,33 @@ export type Product = {
     media?: unknown;
     hotspot?: SanityImageHotspot;
     crop?: SanityImageCrop;
+    alt?: string;
     _type: "image";
     _key: string;
   }>;
+  details?: Array<{
+    label?: string;
+    value?: string;
+    _type: "productDetail";
+    _key: string;
+  }>;
+  colourVariants?: Array<{
+    _ref: string;
+    _type: "reference";
+    _weak?: boolean;
+    _key: string;
+    [internalGroqTypeReferenceTo]?: "product";
+  }>;
+  availableSizes?: Array<"S" | "M" | "L" | "XL" | "2XL" | "3XL" | "4XL">;
+  sizeAndFit?: string;
+  careInstructions?: string;
+  shippingInformation?: string;
+  returnsInformation?: string;
+  sku?: string;
+  seo?: {
+    title?: string;
+    description?: string;
+  };
   stock?: number;
   featured?: boolean;
   assemblyRequired?: boolean;
@@ -399,7 +489,7 @@ export type Geopoint = {
   alt?: number;
 };
 
-export type AllSanitySchemaTypes = Feature | Hero | About | SanityImageCrop | SanityImageHotspot | Sequence | SiteSettings | Order | Product | Slug | Customer | Category | SanityImagePaletteSwatch | SanityImagePalette | SanityImageDimensions | SanityImageMetadata | SanityFileAsset | SanityAssetSourceData | SanityImageAsset | Geopoint;
+export type AllSanitySchemaTypes = CustomerCare | Storefront | SanityImageCrop | SanityImageHotspot | Feature | Hero | About | Sequence | SiteSettings | Order | Product | Slug | Customer | Category | SanityImagePaletteSwatch | SanityImagePalette | SanityImageDimensions | SanityImageMetadata | SanityFileAsset | SanityAssetSourceData | SanityImageAsset | Geopoint;
 export declare const internalGroqTypeReferenceTo: unique symbol;
 // Source: ./lib/sanity/queries/categories.ts
 // Variable: ALL_CATEGORIES_QUERY
@@ -497,9 +587,12 @@ export type FEATURES_QUERYResult = Array<{
   icon: string | null;
 }>;
 // Variable: SITE_SETTINGS_QUERY
-// Query: *[_type == "siteSettings"] | order(_updatedAt desc)[0] {    siteName,    headerCtaText,    headerCtaLink,    socialLinks {      facebook,      instagram,      x,      pinterest,      youtube,      tiktok    },    footerLinks[] {      title,      url    },    shippingLagos,    shippingRestOfNigeria,    shippingAfrica,    shippingInternational  }
+// Query: *[_type == "siteSettings"] | order(_updatedAt desc)[0] {    siteName,    announcement,    contactEmail,    whatsappUrl,    headerCtaText,    headerCtaLink,    socialLinks {      facebook,      instagram,      x,      pinterest,      youtube,      tiktok    },    footerLinks[] {      title,      url    },    shippingLagos,    shippingRestOfNigeria,    shippingAfrica,    shippingInternational  }
 export type SITE_SETTINGS_QUERYResult = {
   siteName: string | null;
+  announcement: string | null;
+  contactEmail: string | null;
+  whatsappUrl: string | null;
   headerCtaText: string | null;
   headerCtaLink: string | null;
   socialLinks: {
@@ -681,15 +774,15 @@ export type ALL_PRODUCTS_QUERYResult = Array<{
     slug: string | null;
     sizingMode: "alpha" | "none" | "shorts" | "skirt" | "trouser" | null;
   } | null;
-  material: "fabric" | "glass" | "leather" | "metal" | "wood" | null;
-  color: "black" | "grey" | "natural" | "oak" | "walnut" | "white" | null;
+  material: "cotton-blend" | "cotton" | "denim" | "fabric" | "glass" | "leather" | "linen" | "metal" | "silk" | "viscose" | "wood" | null;
+  color: "black" | "blue" | "brown" | "green" | "grey" | "indigo" | "multicolour" | "natural" | "oak" | "orange" | "pink" | "purple" | "red" | "walnut" | "white" | "yellow" | null;
   dimensions: string | null;
   stock: number | null;
   featured: boolean | null;
   assemblyRequired: boolean | null;
 }>;
 // Variable: FEATURED_PRODUCTS_QUERY
-// Query: *[  _type == "product"  && featured == true  && stock > 0] | order(name asc) [0...6] {  _id,  name,  "slug": slug.current,  description,  price,  "images": images[]{    _key,    asset->{      _id,      url    },    hotspot  },  category->{    _id,    title,    "slug": slug.current,    sizingMode  },  stock}
+// Query: *[  _type == "product"  && featured == true  && stock > 0] | order((name match "*adire*") desc, name asc) [0...6] {  _id,  name,  "slug": slug.current,  description,  price,  "images": images[]{    _key,    asset->{      _id,      url    },    hotspot  },  category->{    _id,    title,    "slug": slug.current,    sizingMode  },  stock}
 export type FEATURED_PRODUCTS_QUERYResult = Array<{
   _id: string;
   name: string | null;
@@ -732,20 +825,51 @@ export type PRODUCTS_BY_CATEGORY_QUERYResult = Array<{
     slug: string | null;
     sizingMode: "alpha" | "none" | "shorts" | "skirt" | "trouser" | null;
   } | null;
-  material: "fabric" | "glass" | "leather" | "metal" | "wood" | null;
-  color: "black" | "grey" | "natural" | "oak" | "walnut" | "white" | null;
+  material: "cotton-blend" | "cotton" | "denim" | "fabric" | "glass" | "leather" | "linen" | "metal" | "silk" | "viscose" | "wood" | null;
+  color: "black" | "blue" | "brown" | "green" | "grey" | "indigo" | "multicolour" | "natural" | "oak" | "orange" | "pink" | "purple" | "red" | "walnut" | "white" | "yellow" | null;
   stock: number | null;
 }>;
 // Variable: PRODUCT_BY_SLUG_QUERY
-// Query: *[  _type == "product"  && slug.current == $slug][0] {  _id,  name,  "slug": slug.current,  description,  price,  "images": images[]{    _key,    asset->{      _id,      url    },    hotspot  },  category->{    _id,    title,    "slug": slug.current,    sizingMode  },  material,  color,  dimensions,  stock,  featured,  assemblyRequired}
+// Query: *[  _type == "product"  && slug.current == $slug][0] {  _id,  name,  "slug": slug.current,  description,  details[]{_key, label, value},  availableSizes,  sizeAndFit,  careInstructions,  shippingInformation,  returnsInformation,  sku,  seo{title, description},  colourVariants[]->{_id, name, "slug": slug.current, "image": images[0]{alt, crop, hotspot, asset->{_id, url}}},  price,  "images": images[]{    _key,    alt,    crop,    asset->{      _id,      url    },    hotspot  },  category->{    _id,    title,    "slug": slug.current,    sizingMode  },  material,  color,  dimensions,  stock,  featured,  assemblyRequired}
 export type PRODUCT_BY_SLUG_QUERYResult = {
   _id: string;
   name: string | null;
   slug: string | null;
   description: string | null;
+  details: Array<{
+    _key: string;
+    label: string | null;
+    value: string | null;
+  }> | null;
+  availableSizes: Array<"2XL" | "3XL" | "4XL" | "L" | "M" | "S" | "XL"> | null;
+  sizeAndFit: string | null;
+  careInstructions: string | null;
+  shippingInformation: string | null;
+  returnsInformation: string | null;
+  sku: string | null;
+  seo: {
+    title: string | null;
+    description: string | null;
+  } | null;
+  colourVariants: Array<{
+    _id: string;
+    name: string | null;
+    slug: string | null;
+    image: {
+      alt: string | null;
+      crop: SanityImageCrop | null;
+      hotspot: SanityImageHotspot | null;
+      asset: {
+        _id: string;
+        url: string | null;
+      } | null;
+    } | null;
+  }> | null;
   price: number | null;
   images: Array<{
     _key: string;
+    alt: string | null;
+    crop: SanityImageCrop | null;
     asset: {
       _id: string;
       url: string | null;
@@ -758,8 +882,8 @@ export type PRODUCT_BY_SLUG_QUERYResult = {
     slug: string | null;
     sizingMode: "alpha" | "none" | "shorts" | "skirt" | "trouser" | null;
   } | null;
-  material: "fabric" | "glass" | "leather" | "metal" | "wood" | null;
-  color: "black" | "grey" | "natural" | "oak" | "walnut" | "white" | null;
+  material: "cotton-blend" | "cotton" | "denim" | "fabric" | "glass" | "leather" | "linen" | "metal" | "silk" | "viscose" | "wood" | null;
+  color: "black" | "blue" | "brown" | "green" | "grey" | "indigo" | "multicolour" | "natural" | "oak" | "orange" | "pink" | "purple" | "red" | "walnut" | "white" | "yellow" | null;
   dimensions: string | null;
   stock: number | null;
   featured: boolean | null;
@@ -785,12 +909,12 @@ export type SEARCH_PRODUCTS_QUERYResult = Array<{
     title: string | null;
     slug: string | null;
   } | null;
-  material: "fabric" | "glass" | "leather" | "metal" | "wood" | null;
-  color: "black" | "grey" | "natural" | "oak" | "walnut" | "white" | null;
+  material: "cotton-blend" | "cotton" | "denim" | "fabric" | "glass" | "leather" | "linen" | "metal" | "silk" | "viscose" | "wood" | null;
+  color: "black" | "blue" | "brown" | "green" | "grey" | "indigo" | "multicolour" | "natural" | "oak" | "orange" | "pink" | "purple" | "red" | "walnut" | "white" | "yellow" | null;
   stock: number | null;
 }>;
 // Variable: FILTER_PRODUCTS_BY_NAME_QUERY
-// Query: *[  _type == "product"  && ($categorySlug == "" || category->slug.current == $categorySlug)  && ($color == "" || color == $color)  && ($material == "" || material == $material)  && ($minPrice == 0 || price >= $minPrice)  && ($maxPrice == 0 || price <= $maxPrice)  && ($searchQuery == "" || name match $searchQuery + "*" || description match $searchQuery + "*")  && ($inStock == false || stock > 0)] | order(name asc) {  _id,  name,  "slug": slug.current,  price,  "images": images[0...4]{    _key,    asset->{      _id,      url    }  },  category->{    _id,    title,    "slug": slug.current,    sizingMode  },  material,  color,  stock}
+// Query: *[  _type == "product"  && ($categorySlug == "" || category->slug.current == $categorySlug)  && ($color == "" || color == $color)  && ($material == "" || material == $material)  && ($minPrice == 0 || price >= $minPrice)  && ($maxPrice == 0 || price <= $maxPrice)  && ($searchQuery == "" || name match $searchQuery + "*" || description match $searchQuery + "*")  && ($inStock == false || stock > 0)] | order(name asc) {  _id,  name,  "slug": slug.current,  price,  "images": images[0...4]{    _key,    alt,    crop,    hotspot,    asset->{      _id,      url    }  },  category->{    _id,    title,    "slug": slug.current,    sizingMode  },  material,  color,  stock}
 export type FILTER_PRODUCTS_BY_NAME_QUERYResult = Array<{
   _id: string;
   name: string | null;
@@ -798,6 +922,9 @@ export type FILTER_PRODUCTS_BY_NAME_QUERYResult = Array<{
   price: number | null;
   images: Array<{
     _key: string;
+    alt: string | null;
+    crop: SanityImageCrop | null;
+    hotspot: SanityImageHotspot | null;
     asset: {
       _id: string;
       url: string | null;
@@ -809,12 +936,12 @@ export type FILTER_PRODUCTS_BY_NAME_QUERYResult = Array<{
     slug: string | null;
     sizingMode: "alpha" | "none" | "shorts" | "skirt" | "trouser" | null;
   } | null;
-  material: "fabric" | "glass" | "leather" | "metal" | "wood" | null;
-  color: "black" | "grey" | "natural" | "oak" | "walnut" | "white" | null;
+  material: "cotton-blend" | "cotton" | "denim" | "fabric" | "glass" | "leather" | "linen" | "metal" | "silk" | "viscose" | "wood" | null;
+  color: "black" | "blue" | "brown" | "green" | "grey" | "indigo" | "multicolour" | "natural" | "oak" | "orange" | "pink" | "purple" | "red" | "walnut" | "white" | "yellow" | null;
   stock: number | null;
 }>;
 // Variable: FILTER_PRODUCTS_BY_PRICE_ASC_QUERY
-// Query: *[  _type == "product"  && ($categorySlug == "" || category->slug.current == $categorySlug)  && ($color == "" || color == $color)  && ($material == "" || material == $material)  && ($minPrice == 0 || price >= $minPrice)  && ($maxPrice == 0 || price <= $maxPrice)  && ($searchQuery == "" || name match $searchQuery + "*" || description match $searchQuery + "*")  && ($inStock == false || stock > 0)] | order(price asc) {  _id,  name,  "slug": slug.current,  price,  "images": images[0...4]{    _key,    asset->{      _id,      url    }  },  category->{    _id,    title,    "slug": slug.current,    sizingMode  },  material,  color,  stock}
+// Query: *[  _type == "product"  && ($categorySlug == "" || category->slug.current == $categorySlug)  && ($color == "" || color == $color)  && ($material == "" || material == $material)  && ($minPrice == 0 || price >= $minPrice)  && ($maxPrice == 0 || price <= $maxPrice)  && ($searchQuery == "" || name match $searchQuery + "*" || description match $searchQuery + "*")  && ($inStock == false || stock > 0)] | order(price asc) {  _id,  name,  "slug": slug.current,  price,  "images": images[0...4]{    _key,    alt,    crop,    hotspot,    asset->{      _id,      url    }  },  category->{    _id,    title,    "slug": slug.current,    sizingMode  },  material,  color,  stock}
 export type FILTER_PRODUCTS_BY_PRICE_ASC_QUERYResult = Array<{
   _id: string;
   name: string | null;
@@ -822,6 +949,9 @@ export type FILTER_PRODUCTS_BY_PRICE_ASC_QUERYResult = Array<{
   price: number | null;
   images: Array<{
     _key: string;
+    alt: string | null;
+    crop: SanityImageCrop | null;
+    hotspot: SanityImageHotspot | null;
     asset: {
       _id: string;
       url: string | null;
@@ -833,12 +963,12 @@ export type FILTER_PRODUCTS_BY_PRICE_ASC_QUERYResult = Array<{
     slug: string | null;
     sizingMode: "alpha" | "none" | "shorts" | "skirt" | "trouser" | null;
   } | null;
-  material: "fabric" | "glass" | "leather" | "metal" | "wood" | null;
-  color: "black" | "grey" | "natural" | "oak" | "walnut" | "white" | null;
+  material: "cotton-blend" | "cotton" | "denim" | "fabric" | "glass" | "leather" | "linen" | "metal" | "silk" | "viscose" | "wood" | null;
+  color: "black" | "blue" | "brown" | "green" | "grey" | "indigo" | "multicolour" | "natural" | "oak" | "orange" | "pink" | "purple" | "red" | "walnut" | "white" | "yellow" | null;
   stock: number | null;
 }>;
 // Variable: FILTER_PRODUCTS_BY_PRICE_DESC_QUERY
-// Query: *[  _type == "product"  && ($categorySlug == "" || category->slug.current == $categorySlug)  && ($color == "" || color == $color)  && ($material == "" || material == $material)  && ($minPrice == 0 || price >= $minPrice)  && ($maxPrice == 0 || price <= $maxPrice)  && ($searchQuery == "" || name match $searchQuery + "*" || description match $searchQuery + "*")  && ($inStock == false || stock > 0)] | order(price desc) {  _id,  name,  "slug": slug.current,  price,  "images": images[0...4]{    _key,    asset->{      _id,      url    }  },  category->{    _id,    title,    "slug": slug.current,    sizingMode  },  material,  color,  stock}
+// Query: *[  _type == "product"  && ($categorySlug == "" || category->slug.current == $categorySlug)  && ($color == "" || color == $color)  && ($material == "" || material == $material)  && ($minPrice == 0 || price >= $minPrice)  && ($maxPrice == 0 || price <= $maxPrice)  && ($searchQuery == "" || name match $searchQuery + "*" || description match $searchQuery + "*")  && ($inStock == false || stock > 0)] | order(price desc) {  _id,  name,  "slug": slug.current,  price,  "images": images[0...4]{    _key,    alt,    crop,    hotspot,    asset->{      _id,      url    }  },  category->{    _id,    title,    "slug": slug.current,    sizingMode  },  material,  color,  stock}
 export type FILTER_PRODUCTS_BY_PRICE_DESC_QUERYResult = Array<{
   _id: string;
   name: string | null;
@@ -846,6 +976,9 @@ export type FILTER_PRODUCTS_BY_PRICE_DESC_QUERYResult = Array<{
   price: number | null;
   images: Array<{
     _key: string;
+    alt: string | null;
+    crop: SanityImageCrop | null;
+    hotspot: SanityImageHotspot | null;
     asset: {
       _id: string;
       url: string | null;
@@ -857,12 +990,12 @@ export type FILTER_PRODUCTS_BY_PRICE_DESC_QUERYResult = Array<{
     slug: string | null;
     sizingMode: "alpha" | "none" | "shorts" | "skirt" | "trouser" | null;
   } | null;
-  material: "fabric" | "glass" | "leather" | "metal" | "wood" | null;
-  color: "black" | "grey" | "natural" | "oak" | "walnut" | "white" | null;
+  material: "cotton-blend" | "cotton" | "denim" | "fabric" | "glass" | "leather" | "linen" | "metal" | "silk" | "viscose" | "wood" | null;
+  color: "black" | "blue" | "brown" | "green" | "grey" | "indigo" | "multicolour" | "natural" | "oak" | "orange" | "pink" | "purple" | "red" | "walnut" | "white" | "yellow" | null;
   stock: number | null;
 }>;
 // Variable: FILTER_PRODUCTS_BY_RELEVANCE_QUERY
-// Query: *[  _type == "product"  && ($categorySlug == "" || category->slug.current == $categorySlug)  && ($color == "" || color == $color)  && ($material == "" || material == $material)  && ($minPrice == 0 || price >= $minPrice)  && ($maxPrice == 0 || price <= $maxPrice)  && ($searchQuery == "" || name match $searchQuery + "*" || description match $searchQuery + "*")  && ($inStock == false || stock > 0)] | score(  boost(name match $searchQuery + "*", 3),  boost(description match $searchQuery + "*", 1)) | order(_score desc, name asc) {  _id,  name,  "slug": slug.current,  price,  "images": images[0...4]{    _key,    asset->{      _id,      url    }  },  category->{    _id,    title,    "slug": slug.current,    sizingMode  },  material,  color,  stock}
+// Query: *[  _type == "product"  && ($categorySlug == "" || category->slug.current == $categorySlug)  && ($color == "" || color == $color)  && ($material == "" || material == $material)  && ($minPrice == 0 || price >= $minPrice)  && ($maxPrice == 0 || price <= $maxPrice)  && ($searchQuery == "" || name match $searchQuery + "*" || description match $searchQuery + "*")  && ($inStock == false || stock > 0)] | score(  boost(name match $searchQuery + "*", 3),  boost(description match $searchQuery + "*", 1)) | order(_score desc, name asc) {  _id,  name,  "slug": slug.current,  price,  "images": images[0...4]{    _key,    alt,    crop,    hotspot,    asset->{      _id,      url    }  },  category->{    _id,    title,    "slug": slug.current,    sizingMode  },  material,  color,  stock}
 export type FILTER_PRODUCTS_BY_RELEVANCE_QUERYResult = Array<{
   _id: string;
   name: string | null;
@@ -870,6 +1003,9 @@ export type FILTER_PRODUCTS_BY_RELEVANCE_QUERYResult = Array<{
   price: number | null;
   images: Array<{
     _key: string;
+    alt: string | null;
+    crop: SanityImageCrop | null;
+    hotspot: SanityImageHotspot | null;
     asset: {
       _id: string;
       url: string | null;
@@ -881,12 +1017,12 @@ export type FILTER_PRODUCTS_BY_RELEVANCE_QUERYResult = Array<{
     slug: string | null;
     sizingMode: "alpha" | "none" | "shorts" | "skirt" | "trouser" | null;
   } | null;
-  material: "fabric" | "glass" | "leather" | "metal" | "wood" | null;
-  color: "black" | "grey" | "natural" | "oak" | "walnut" | "white" | null;
+  material: "cotton-blend" | "cotton" | "denim" | "fabric" | "glass" | "leather" | "linen" | "metal" | "silk" | "viscose" | "wood" | null;
+  color: "black" | "blue" | "brown" | "green" | "grey" | "indigo" | "multicolour" | "natural" | "oak" | "orange" | "pink" | "purple" | "red" | "walnut" | "white" | "yellow" | null;
   stock: number | null;
 }>;
 // Variable: PRODUCTS_BY_IDS_QUERY
-// Query: *[  _type == "product"  && _id in $ids] {  _id,  name,  "slug": slug.current,  price,  "image": images[0]{    asset->{      _id,      url    },    hotspot  },  stock,  category->{    "slug": slug.current,    sizingMode  }}
+// Query: *[  _type == "product"  && _id in $ids] {  _id,  name,  "slug": slug.current,  price,  "image": images[0]{    asset->{      _id,      url    },    hotspot  },  stock,  availableSizes,  category->{    "slug": slug.current,    sizingMode  }}
 export type PRODUCTS_BY_IDS_QUERYResult = Array<{
   _id: string;
   name: string | null;
@@ -900,10 +1036,65 @@ export type PRODUCTS_BY_IDS_QUERYResult = Array<{
     hotspot: SanityImageHotspot | null;
   } | null;
   stock: number | null;
+  availableSizes: Array<"2XL" | "3XL" | "4XL" | "L" | "M" | "S" | "XL"> | null;
   category: {
     slug: string | null;
     sizingMode: "alpha" | "none" | "shorts" | "skirt" | "trouser" | null;
   } | null;
+}>;
+// Variable: RELATED_PRODUCTS_QUERY
+// Query: *[_type == "product" && _id != $id && defined(slug.current) && ($adireOnly == false || name match "*adire*")] | order((category._ref == $categoryId) desc, featured desc, name asc)[0...4] {  _id,  name,  "slug": slug.current,  price,  "images": images[0...4]{    _key,    alt,    crop,    hotspot,    asset->{      _id,      url    }  },  category->{    _id,    title,    "slug": slug.current,    sizingMode  },  material,  color,  stock}
+export type RELATED_PRODUCTS_QUERYResult = Array<{
+  _id: string;
+  name: string | null;
+  slug: string | null;
+  price: number | null;
+  images: Array<{
+    _key: string;
+    alt: string | null;
+    crop: SanityImageCrop | null;
+    hotspot: SanityImageHotspot | null;
+    asset: {
+      _id: string;
+      url: string | null;
+    } | null;
+  }> | null;
+  category: {
+    _id: string;
+    title: string | null;
+    slug: string | null;
+    sizingMode: "alpha" | "none" | "shorts" | "skirt" | "trouser" | null;
+  } | null;
+  material: "cotton-blend" | "cotton" | "denim" | "fabric" | "glass" | "leather" | "linen" | "metal" | "silk" | "viscose" | "wood" | null;
+  color: "black" | "blue" | "brown" | "green" | "grey" | "indigo" | "multicolour" | "natural" | "oak" | "orange" | "pink" | "purple" | "red" | "walnut" | "white" | "yellow" | null;
+  stock: number | null;
+}>;
+// Variable: WISHLIST_PRODUCTS_QUERY
+// Query: *[_type == "product" && _id in $ids && defined(slug.current)] {  _id,  name,  "slug": slug.current,  price,  "images": images[0...4]{    _key,    alt,    crop,    hotspot,    asset->{      _id,      url    }  },  category->{    _id,    title,    "slug": slug.current,    sizingMode  },  material,  color,  stock}
+export type WISHLIST_PRODUCTS_QUERYResult = Array<{
+  _id: string;
+  name: string | null;
+  slug: string | null;
+  price: number | null;
+  images: Array<{
+    _key: string;
+    alt: string | null;
+    crop: SanityImageCrop | null;
+    hotspot: SanityImageHotspot | null;
+    asset: {
+      _id: string;
+      url: string | null;
+    } | null;
+  }> | null;
+  category: {
+    _id: string;
+    title: string | null;
+    slug: string | null;
+    sizingMode: "alpha" | "none" | "shorts" | "skirt" | "trouser" | null;
+  } | null;
+  material: "cotton-blend" | "cotton" | "denim" | "fabric" | "glass" | "leather" | "linen" | "metal" | "silk" | "viscose" | "wood" | null;
+  color: "black" | "blue" | "brown" | "green" | "grey" | "indigo" | "multicolour" | "natural" | "oak" | "orange" | "pink" | "purple" | "red" | "walnut" | "white" | "yellow" | null;
+  stock: number | null;
 }>;
 // Variable: LOW_STOCK_PRODUCTS_QUERY
 // Query: *[  _type == "product"  && stock > 0  && stock <= 5] | order(stock asc) {  _id,  name,  "slug": slug.current,  stock,  "image": images[0]{    asset->{      _id,      url    }  }}
@@ -951,8 +1142,8 @@ export type AI_SEARCH_PRODUCTS_QUERYResult = Array<{
     title: string | null;
     slug: string | null;
   } | null;
-  material: "fabric" | "glass" | "leather" | "metal" | "wood" | null;
-  color: "black" | "grey" | "natural" | "oak" | "walnut" | "white" | null;
+  material: "cotton-blend" | "cotton" | "denim" | "fabric" | "glass" | "leather" | "linen" | "metal" | "silk" | "viscose" | "wood" | null;
+  color: "black" | "blue" | "brown" | "green" | "grey" | "indigo" | "multicolour" | "natural" | "oak" | "orange" | "pink" | "purple" | "red" | "walnut" | "white" | "yellow" | null;
   dimensions: string | null;
   stock: number | null;
   featured: boolean | null;
@@ -1030,6 +1221,142 @@ export type REVENUE_BY_PERIOD_QUERYResult = {
   previousOrderCount: number;
 };
 
+// Source: ./lib/sanity/queries/storefront.ts
+// Variable: STOREFRONT_QUERY
+// Query: {  "content": *[_type == "storefront"] | order(_updatedAt desc)[0] {    heroHeading, heroCopy, collectionHeading, storyHeading, storyCopy,    "storyImage": storyImage{alt, crop, hotspot, asset->{_id, url}},    heroProduct->{_id, name, "slug": slug.current, "image": images[0]{alt, crop, hotspot, asset->{_id, url}}},    secondaryProduct->{_id, name, "slug": slug.current, "image": images[0]{alt, crop, hotspot, asset->{_id, url}}},    featuredProducts[]->{      _id, name, "slug": slug.current, price, stock, material, color,      "images": images[0...4]{_key, alt, crop, hotspot, asset->{_id, url}},      category->{_id, title, "slug": slug.current, sizingMode}    }  },  "products": *[_type == "product" && defined(slug.current) && name match "*adire*"] | order(featured desc, name asc)[0...8] {    _id, name, "slug": slug.current, price, stock, material, color,    "images": images[0...4]{_key, alt, crop, hotspot, asset->{_id, url}},    category->{_id, title, "slug": slug.current, sizingMode}  },  "categories": *[_type == "category"] | order(title asc) {    _id, title, "slug": slug.current, "image": image{crop, hotspot, asset->{_id, url}}  },  "about": *[_type == "about"] | order(_updatedAt desc)[0] {title, description, "image": image.asset->url}}
+export type STOREFRONT_QUERYResult = {
+  content: {
+    heroHeading: string | null;
+    heroCopy: string | null;
+    collectionHeading: string | null;
+    storyHeading: string | null;
+    storyCopy: string | null;
+    storyImage: {
+      alt: string | null;
+      crop: SanityImageCrop | null;
+      hotspot: SanityImageHotspot | null;
+      asset: {
+        _id: string;
+        url: string | null;
+      } | null;
+    } | null;
+    heroProduct: {
+      _id: string;
+      name: string | null;
+      slug: string | null;
+      image: {
+        alt: string | null;
+        crop: SanityImageCrop | null;
+        hotspot: SanityImageHotspot | null;
+        asset: {
+          _id: string;
+          url: string | null;
+        } | null;
+      } | null;
+    } | null;
+    secondaryProduct: {
+      _id: string;
+      name: string | null;
+      slug: string | null;
+      image: {
+        alt: string | null;
+        crop: SanityImageCrop | null;
+        hotspot: SanityImageHotspot | null;
+        asset: {
+          _id: string;
+          url: string | null;
+        } | null;
+      } | null;
+    } | null;
+    featuredProducts: Array<{
+      _id: string;
+      name: string | null;
+      slug: string | null;
+      price: number | null;
+      stock: number | null;
+      material: "cotton-blend" | "cotton" | "denim" | "fabric" | "glass" | "leather" | "linen" | "metal" | "silk" | "viscose" | "wood" | null;
+      color: "black" | "blue" | "brown" | "green" | "grey" | "indigo" | "multicolour" | "natural" | "oak" | "orange" | "pink" | "purple" | "red" | "walnut" | "white" | "yellow" | null;
+      images: Array<{
+        _key: string;
+        alt: string | null;
+        crop: SanityImageCrop | null;
+        hotspot: SanityImageHotspot | null;
+        asset: {
+          _id: string;
+          url: string | null;
+        } | null;
+      }> | null;
+      category: {
+        _id: string;
+        title: string | null;
+        slug: string | null;
+        sizingMode: "alpha" | "none" | "shorts" | "skirt" | "trouser" | null;
+      } | null;
+    }> | null;
+  } | null;
+  products: Array<{
+    _id: string;
+    name: string | null;
+    slug: string | null;
+    price: number | null;
+    stock: number | null;
+    material: "cotton-blend" | "cotton" | "denim" | "fabric" | "glass" | "leather" | "linen" | "metal" | "silk" | "viscose" | "wood" | null;
+    color: "black" | "blue" | "brown" | "green" | "grey" | "indigo" | "multicolour" | "natural" | "oak" | "orange" | "pink" | "purple" | "red" | "walnut" | "white" | "yellow" | null;
+    images: Array<{
+      _key: string;
+      alt: string | null;
+      crop: SanityImageCrop | null;
+      hotspot: SanityImageHotspot | null;
+      asset: {
+        _id: string;
+        url: string | null;
+      } | null;
+    }> | null;
+    category: {
+      _id: string;
+      title: string | null;
+      slug: string | null;
+      sizingMode: "alpha" | "none" | "shorts" | "skirt" | "trouser" | null;
+    } | null;
+  }>;
+  categories: Array<{
+    _id: string;
+    title: string | null;
+    slug: string | null;
+    image: {
+      crop: SanityImageCrop | null;
+      hotspot: SanityImageHotspot | null;
+      asset: {
+        _id: string;
+        url: string | null;
+      } | null;
+    } | null;
+  }>;
+  about: {
+    title: string | null;
+    description: string | null;
+    image: string | null;
+  } | null;
+};
+// Variable: CUSTOMER_CARE_PAGE_QUERY
+// Query: *[_type == "customerCare" && page == $page] | order(_updatedAt desc)[0] {  title, introduction, sections[]{_key, heading, body}, seoDescription}
+export type CUSTOMER_CARE_PAGE_QUERYResult = {
+  title: string | null;
+  introduction: string | null;
+  sections: Array<{
+    _key: string;
+    heading: string | null;
+    body: string | null;
+  }> | null;
+  seoDescription: string | null;
+} | null;
+// Variable: SITEMAP_PRODUCTS_QUERY
+// Query: *[_type == "product" && defined(slug.current)] {  "slug": slug.current, _updatedAt}
+export type SITEMAP_PRODUCTS_QUERYResult = Array<{
+  slug: string | null;
+  _updatedAt: string;
+}>;
+
 // Query TypeMap
 import "@sanity/client";
 declare module "@sanity/client" {
@@ -1041,22 +1368,24 @@ declare module "@sanity/client" {
     "\n  *[_type == \"hero\"] | order(_updatedAt desc)[0] {\n    beatA,\n    beatB,\n    beatC,\n    beatD,\n    animationSequence->{\n      title,\n      \"images\": images[].asset->url\n    }\n  }\n": HERO_QUERYResult;
     "\n  *[_type == \"about\"] | order(_updatedAt desc)[0] {\n    title,\n    description,\n    assetType,\n    \"image\": image.asset->url,\n    \"video\": video.asset->url,\n    videoUrl\n  }\n": ABOUT_QUERYResult;
     "\n  *[_type == \"feature\"] | order(order asc) {\n    title,\n    description,\n    icon\n  }\n": FEATURES_QUERYResult;
-    "\n  *[_type == \"siteSettings\"] | order(_updatedAt desc)[0] {\n    siteName,\n    headerCtaText,\n    headerCtaLink,\n    socialLinks {\n      facebook,\n      instagram,\n      x,\n      pinterest,\n      youtube,\n      tiktok\n    },\n    footerLinks[] {\n      title,\n      url\n    },\n    shippingLagos,\n    shippingRestOfNigeria,\n    shippingAfrica,\n    shippingInternational\n  }\n": SITE_SETTINGS_QUERYResult;
+    "\n  *[_type == \"siteSettings\"] | order(_updatedAt desc)[0] {\n    siteName,\n    announcement,\n    contactEmail,\n    whatsappUrl,\n    headerCtaText,\n    headerCtaLink,\n    socialLinks {\n      facebook,\n      instagram,\n      x,\n      pinterest,\n      youtube,\n      tiktok\n    },\n    footerLinks[] {\n      title,\n      url\n    },\n    shippingLagos,\n    shippingRestOfNigeria,\n    shippingAfrica,\n    shippingInternational\n  }\n": SITE_SETTINGS_QUERYResult;
     "*[\n  _type == \"order\"\n  && clerkUserId == $clerkUserId\n] | order(createdAt desc) {\n  _id,\n  orderNumber,\n  total,\n  status,\n  createdAt,\n  \"itemCount\": count(items),\n  \"itemNames\": items[].product->name,\n  \"itemImages\": items[].product->images[0].asset->url\n}": ORDERS_BY_USER_QUERYResult;
     "*[\n  _type == \"order\"\n  && _id == $id\n][0] {\n  _id,\n  orderNumber,\n  clerkUserId,\n  email,\n  items[]{\n    _key,\n    quantity,\n    priceAtPurchase,\n    sizing{\n      version,\n      mode,\n      fitProfile,\n      unit,\n      waist,\n      hip,\n      length,\n      lengthType\n    },\n    alphaSize,\n    product->{\n      _id,\n      name,\n      \"slug\": slug.current,\n      \"image\": images[0]{\n        asset->{\n          _id,\n          url\n        }\n      }\n    }\n  },\n  total,\n  status,\n  address{\n    name,\n    line1,\n    line2,\n    city,\n    state,\n    postcode,\n    country,\n    email,\n    phone\n  },\n  paymentId,\n  paymentProvider,\n  shippingFee,\n  serviceCharge,\n  createdAt\n}": ORDER_BY_ID_QUERYResult;
     "*[\n  _type == \"order\"\n] | order(createdAt desc) [0...$limit] {\n  _id,\n  orderNumber,\n  email,\n  total,\n  status,\n  createdAt\n}": RECENT_ORDERS_QUERYResult;
     "*[\n  _type == \"order\"\n  && paymentId == $paymentId\n][0]{\n  _id,\n  orderNumber,\n  status,\n  clerkUserId\n}": ORDER_BY_PAYMENT_ID_QUERYResult;
     "*[\n  _type == \"order\"\n  && paymentId == $paymentId\n][0] {\n  _id,\n  orderNumber,\n  clerkUserId,\n  email,\n  items[]{\n    _key,\n    quantity,\n    priceAtPurchase,\n    sizing{\n      version,\n      mode,\n      fitProfile,\n      unit,\n      waist,\n      hip,\n      length,\n      lengthType\n    },\n    alphaSize,\n    product->{\n      _id,\n      name,\n      \"slug\": slug.current,\n      \"image\": images[0]{\n        asset->{\n          _id,\n          url\n        }\n      }\n    }\n  },\n  total,\n  status,\n  address{\n    name,\n    line1,\n    line2,\n    city,\n    state,\n    postcode,\n    country,\n    email,\n    phone\n  },\n  paymentId,\n  paymentProvider,\n  shippingFee,\n  serviceCharge,\n  createdAt\n}": ORDER_DETAILS_BY_PAYMENT_ID_QUERYResult;
     "*[\n  _type == \"product\"\n] | order(name asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  description,\n  price,\n  \"images\": images[]{\n    _key,\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  dimensions,\n  stock,\n  featured,\n  assemblyRequired\n}": ALL_PRODUCTS_QUERYResult;
-    "*[\n  _type == \"product\"\n  && featured == true\n  && stock > 0\n] | order(name asc) [0...6] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  description,\n  price,\n  \"images\": images[]{\n    _key,\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  stock\n}": FEATURED_PRODUCTS_QUERYResult;
+    "*[\n  _type == \"product\"\n  && featured == true\n  && stock > 0\n] | order((name match \"*adire*\") desc, name asc) [0...6] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  description,\n  price,\n  \"images\": images[]{\n    _key,\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  stock\n}": FEATURED_PRODUCTS_QUERYResult;
     "*[\n  _type == \"product\"\n  && category->slug.current == $categorySlug\n] | order(name asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"image\": images[0]{\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock\n}": PRODUCTS_BY_CATEGORY_QUERYResult;
-    "*[\n  _type == \"product\"\n  && slug.current == $slug\n][0] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  description,\n  price,\n  \"images\": images[]{\n    _key,\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  dimensions,\n  stock,\n  featured,\n  assemblyRequired\n}": PRODUCT_BY_SLUG_QUERYResult;
+    "*[\n  _type == \"product\"\n  && slug.current == $slug\n][0] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  description,\n  details[]{_key, label, value},\n  availableSizes,\n  sizeAndFit,\n  careInstructions,\n  shippingInformation,\n  returnsInformation,\n  sku,\n  seo{title, description},\n  colourVariants[]->{_id, name, \"slug\": slug.current, \"image\": images[0]{alt, crop, hotspot, asset->{_id, url}}},\n  price,\n  \"images\": images[]{\n    _key,\n    alt,\n    crop,\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  dimensions,\n  stock,\n  featured,\n  assemblyRequired\n}": PRODUCT_BY_SLUG_QUERYResult;
     "*[\n  _type == \"product\"\n  && (\n    name match $searchQuery + \"*\"\n    || description match $searchQuery + \"*\"\n  )\n] | score(\n  boost(name match $searchQuery + \"*\", 3),\n  boost(description match $searchQuery + \"*\", 1)\n) | order(_score desc) {\n  _id,\n  _score,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"image\": images[0]{\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current\n  },\n  material,\n  color,\n  stock\n}": SEARCH_PRODUCTS_QUERYResult;
-    "*[\n  _type == \"product\"\n  && ($categorySlug == \"\" || category->slug.current == $categorySlug)\n  && ($color == \"\" || color == $color)\n  && ($material == \"\" || material == $material)\n  && ($minPrice == 0 || price >= $minPrice)\n  && ($maxPrice == 0 || price <= $maxPrice)\n  && ($searchQuery == \"\" || name match $searchQuery + \"*\" || description match $searchQuery + \"*\")\n  && ($inStock == false || stock > 0)\n] | order(name asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock\n}": FILTER_PRODUCTS_BY_NAME_QUERYResult;
-    "*[\n  _type == \"product\"\n  && ($categorySlug == \"\" || category->slug.current == $categorySlug)\n  && ($color == \"\" || color == $color)\n  && ($material == \"\" || material == $material)\n  && ($minPrice == 0 || price >= $minPrice)\n  && ($maxPrice == 0 || price <= $maxPrice)\n  && ($searchQuery == \"\" || name match $searchQuery + \"*\" || description match $searchQuery + \"*\")\n  && ($inStock == false || stock > 0)\n] | order(price asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock\n}": FILTER_PRODUCTS_BY_PRICE_ASC_QUERYResult;
-    "*[\n  _type == \"product\"\n  && ($categorySlug == \"\" || category->slug.current == $categorySlug)\n  && ($color == \"\" || color == $color)\n  && ($material == \"\" || material == $material)\n  && ($minPrice == 0 || price >= $minPrice)\n  && ($maxPrice == 0 || price <= $maxPrice)\n  && ($searchQuery == \"\" || name match $searchQuery + \"*\" || description match $searchQuery + \"*\")\n  && ($inStock == false || stock > 0)\n] | order(price desc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock\n}": FILTER_PRODUCTS_BY_PRICE_DESC_QUERYResult;
-    "*[\n  _type == \"product\"\n  && ($categorySlug == \"\" || category->slug.current == $categorySlug)\n  && ($color == \"\" || color == $color)\n  && ($material == \"\" || material == $material)\n  && ($minPrice == 0 || price >= $minPrice)\n  && ($maxPrice == 0 || price <= $maxPrice)\n  && ($searchQuery == \"\" || name match $searchQuery + \"*\" || description match $searchQuery + \"*\")\n  && ($inStock == false || stock > 0)\n] | score(\n  boost(name match $searchQuery + \"*\", 3),\n  boost(description match $searchQuery + \"*\", 1)\n) | order(_score desc, name asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock\n}": FILTER_PRODUCTS_BY_RELEVANCE_QUERYResult;
-    "*[\n  _type == \"product\"\n  && _id in $ids\n] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"image\": images[0]{\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  stock,\n  category->{\n    \"slug\": slug.current,\n    sizingMode\n  }\n}": PRODUCTS_BY_IDS_QUERYResult;
+    "*[\n  _type == \"product\"\n  && ($categorySlug == \"\" || category->slug.current == $categorySlug)\n  && ($color == \"\" || color == $color)\n  && ($material == \"\" || material == $material)\n  && ($minPrice == 0 || price >= $minPrice)\n  && ($maxPrice == 0 || price <= $maxPrice)\n  && ($searchQuery == \"\" || name match $searchQuery + \"*\" || description match $searchQuery + \"*\")\n  && ($inStock == false || stock > 0)\n] | order(name asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock\n}": FILTER_PRODUCTS_BY_NAME_QUERYResult;
+    "*[\n  _type == \"product\"\n  && ($categorySlug == \"\" || category->slug.current == $categorySlug)\n  && ($color == \"\" || color == $color)\n  && ($material == \"\" || material == $material)\n  && ($minPrice == 0 || price >= $minPrice)\n  && ($maxPrice == 0 || price <= $maxPrice)\n  && ($searchQuery == \"\" || name match $searchQuery + \"*\" || description match $searchQuery + \"*\")\n  && ($inStock == false || stock > 0)\n] | order(price asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock\n}": FILTER_PRODUCTS_BY_PRICE_ASC_QUERYResult;
+    "*[\n  _type == \"product\"\n  && ($categorySlug == \"\" || category->slug.current == $categorySlug)\n  && ($color == \"\" || color == $color)\n  && ($material == \"\" || material == $material)\n  && ($minPrice == 0 || price >= $minPrice)\n  && ($maxPrice == 0 || price <= $maxPrice)\n  && ($searchQuery == \"\" || name match $searchQuery + \"*\" || description match $searchQuery + \"*\")\n  && ($inStock == false || stock > 0)\n] | order(price desc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock\n}": FILTER_PRODUCTS_BY_PRICE_DESC_QUERYResult;
+    "*[\n  _type == \"product\"\n  && ($categorySlug == \"\" || category->slug.current == $categorySlug)\n  && ($color == \"\" || color == $color)\n  && ($material == \"\" || material == $material)\n  && ($minPrice == 0 || price >= $minPrice)\n  && ($maxPrice == 0 || price <= $maxPrice)\n  && ($searchQuery == \"\" || name match $searchQuery + \"*\" || description match $searchQuery + \"*\")\n  && ($inStock == false || stock > 0)\n] | score(\n  boost(name match $searchQuery + \"*\", 3),\n  boost(description match $searchQuery + \"*\", 1)\n) | order(_score desc, name asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock\n}": FILTER_PRODUCTS_BY_RELEVANCE_QUERYResult;
+    "*[\n  _type == \"product\"\n  && _id in $ids\n] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"image\": images[0]{\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  stock,\n  availableSizes,\n  category->{\n    \"slug\": slug.current,\n    sizingMode\n  }\n}": PRODUCTS_BY_IDS_QUERYResult;
+    "*[_type == \"product\" && _id != $id && defined(slug.current) && ($adireOnly == false || name match \"*adire*\")] | order((category._ref == $categoryId) desc, featured desc, name asc)[0...4] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock\n}": RELATED_PRODUCTS_QUERYResult;
+    "*[_type == \"product\" && _id in $ids && defined(slug.current)] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock\n}": WISHLIST_PRODUCTS_QUERYResult;
     "*[\n  _type == \"product\"\n  && stock > 0\n  && stock <= 5\n] | order(stock asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  stock,\n  \"image\": images[0]{\n    asset->{\n      _id,\n      url\n    }\n  }\n}": LOW_STOCK_PRODUCTS_QUERYResult;
     "*[\n  _type == \"product\"\n  && stock == 0\n] | order(name asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  \"image\": images[0]{\n    asset->{\n      _id,\n      url\n    }\n  }\n}": OUT_OF_STOCK_PRODUCTS_QUERYResult;
     "*[\n  _type == \"product\"\n  && (\n    $searchQuery == \"\"\n    || name match $searchQuery + \"*\"\n    || description match $searchQuery + \"*\"\n    || category->title match $searchQuery + \"*\"\n  )\n  && ($categorySlug == \"\" || category->slug.current == $categorySlug)\n  && ($material == \"\" || material == $material)\n  && ($color == \"\" || color == $color)\n  && ($minPrice == 0 || price >= $minPrice)\n  && ($maxPrice == 0 || price <= $maxPrice)\n] | order(name asc) [0...20] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  description,\n  price,\n  \"image\": images[0]{\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current\n  },\n  material,\n  color,\n  dimensions,\n  stock,\n  featured,\n  assemblyRequired\n}": AI_SEARCH_PRODUCTS_QUERYResult;
@@ -1069,5 +1398,8 @@ declare module "@sanity/client" {
     "*[_type == \"product\"] {\n  _id,\n  name,\n  price,\n  stock,\n  \"category\": category->title\n}": PRODUCTS_INVENTORY_QUERYResult;
     "*[\n  _type == \"order\"\n  && status == \"paid\"\n  && !(_id in path(\"drafts.**\"))\n] | order(createdAt asc) {\n  _id,\n  orderNumber,\n  total,\n  createdAt,\n  email,\n  \"itemCount\": count(items)\n}": UNFULFILLED_ORDERS_QUERYResult;
     "{\n  \"currentPeriod\": math::sum(*[\n    _type == \"order\"\n    && status in [\"paid\", \"shipped\", \"delivered\"]\n    && createdAt >= $currentStart\n    && !(_id in path(\"drafts.**\"))\n  ].total),\n  \"previousPeriod\": math::sum(*[\n    _type == \"order\"\n    && status in [\"paid\", \"shipped\", \"delivered\"]\n    && createdAt >= $previousStart\n    && createdAt < $currentStart\n    && !(_id in path(\"drafts.**\"))\n  ].total),\n  \"currentOrderCount\": count(*[\n    _type == \"order\"\n    && createdAt >= $currentStart\n    && !(_id in path(\"drafts.**\"))\n  ]),\n  \"previousOrderCount\": count(*[\n    _type == \"order\"\n    && createdAt >= $previousStart\n    && createdAt < $currentStart\n    && !(_id in path(\"drafts.**\"))\n  ])\n}": REVENUE_BY_PERIOD_QUERYResult;
+    "{\n  \"content\": *[_type == \"storefront\"] | order(_updatedAt desc)[0] {\n    heroHeading, heroCopy, collectionHeading, storyHeading, storyCopy,\n    \"storyImage\": storyImage{alt, crop, hotspot, asset->{_id, url}},\n    heroProduct->{_id, name, \"slug\": slug.current, \"image\": images[0]{alt, crop, hotspot, asset->{_id, url}}},\n    secondaryProduct->{_id, name, \"slug\": slug.current, \"image\": images[0]{alt, crop, hotspot, asset->{_id, url}}},\n    featuredProducts[]->{\n      _id, name, \"slug\": slug.current, price, stock, material, color,\n      \"images\": images[0...4]{_key, alt, crop, hotspot, asset->{_id, url}},\n      category->{_id, title, \"slug\": slug.current, sizingMode}\n    }\n  },\n  \"products\": *[_type == \"product\" && defined(slug.current) && name match \"*adire*\"] | order(featured desc, name asc)[0...8] {\n    _id, name, \"slug\": slug.current, price, stock, material, color,\n    \"images\": images[0...4]{_key, alt, crop, hotspot, asset->{_id, url}},\n    category->{_id, title, \"slug\": slug.current, sizingMode}\n  },\n  \"categories\": *[_type == \"category\"] | order(title asc) {\n    _id, title, \"slug\": slug.current, \"image\": image{crop, hotspot, asset->{_id, url}}\n  },\n  \"about\": *[_type == \"about\"] | order(_updatedAt desc)[0] {title, description, \"image\": image.asset->url}\n}": STOREFRONT_QUERYResult;
+    "*[_type == \"customerCare\" && page == $page] | order(_updatedAt desc)[0] {\n  title, introduction, sections[]{_key, heading, body}, seoDescription\n}": CUSTOMER_CARE_PAGE_QUERYResult;
+    "*[_type == \"product\" && defined(slug.current)] {\n  \"slug\": slug.current, _updatedAt\n}": SITEMAP_PRODUCTS_QUERYResult;
   }
 }

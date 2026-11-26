@@ -1,15 +1,11 @@
 "use client";
-
 import { useId, useState } from "react";
-import { Ruler, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   useCartActions,
   useProductQuantity,
 } from "@/lib/store/cart-store-provider";
+import { SizeGuide } from "@/components/storefront/SizeGuide";
 import {
   GARMENT_SIZING_VERSION,
   getLengthLabel,
@@ -23,7 +19,7 @@ import {
   type RequiredGarmentSizingMode,
 } from "@/lib/sizing/garment-sizing";
 
-interface GarmentPurchaseFormProps {
+interface Props {
   productId: string;
   name: string;
   price: number;
@@ -31,6 +27,7 @@ interface GarmentPurchaseFormProps {
   stock: number;
   slug: string;
   mode: RequiredGarmentSizingMode;
+  fitNotes?: string | null;
 }
 
 export function GarmentPurchaseForm({
@@ -41,188 +38,176 @@ export function GarmentPurchaseForm({
   stock,
   slug,
   mode,
-}: GarmentPurchaseFormProps) {
+  fitNotes,
+}: Props) {
   const id = useId().replaceAll(":", "");
   const { addItem, openCart } = useCartActions();
-  const productQuantity = useProductQuantity(productId);
-  const [fitProfile, setFitProfile] = useState<FitProfile | "">("");
+  const quantity = useProductQuantity(productId);
+  const [fit, setFit] = useState<FitProfile | "">("");
   const [unit, setUnit] = useState<MeasurementUnit>("in");
   const [waist, setWaist] = useState("");
   const [hip, setHip] = useState("");
   const [length, setLength] = useState("");
-
   const lengthType = getLengthType(mode);
-  const lengthLabel = getLengthLabel(lengthType);
-  const isOutOfStock = stock <= 0;
-  const isAtMax = productQuantity >= stock;
-
-  const changeUnit = (nextUnit: MeasurementUnit) => {
-    if (nextUnit === unit) return;
-    setUnit(nextUnit);
-    setWaist("");
-    setHip("");
-    setLength("");
-  };
-
-  const handleAdd = () => {
-    if (isOutOfStock || isAtMax) return;
-
-    if (!fitProfile) {
-      toast.error("Choose a gender / fit profile");
-      return;
-    }
-
-    const sizing: GarmentSizing = {
-      version: GARMENT_SIZING_VERSION,
-      mode,
-      fitProfile,
-      unit,
-      waist: Number(waist),
-      hip: Number(hip),
-      length: Number(length),
-      lengthType,
-    };
-    const errors = validateGarmentSizing(sizing, mode);
-
-    if (errors.length > 0) {
-      toast.error(errors[0]);
-      return;
-    }
-
-    addItem({ productId, name, price, image, slug, sizing }, 1);
-    openCart();
-    toast.success(`Added ${name} with your measurements`);
-  };
-
   const fields = [
     {
-      key: "waist",
-      label: "Natural waist circumference",
+      key: "waist" as const,
+      label: "Natural waist",
       value: waist,
-      setter: setWaist,
-      help: "Measure around your natural waist with the tape horizontal.",
+      set: setWaist,
+      help: "Around your natural waist.",
     },
     {
       key: "hip" as const,
-      label: "Hip / seat circumference",
+      label: "Hip / seat",
       value: hip,
-      setter: setHip,
-      help: "Measure around the fullest part of your hips and seat.",
+      set: setHip,
+      help: "Around the fullest part of your hips.",
     },
     {
       key: lengthType,
-      label: lengthLabel,
+      label: getLengthLabel(lengthType),
       value: length,
-      setter: setLength,
+      set: setLength,
       help:
-        lengthType === "insideLeg"
-          ? "Measure from the crotch down the inside leg to the ankle."
-          : lengthType === "shortInseam"
-            ? "Measure from the crotch down the inside seam to your desired shorts hem."
-            : "Measure from your natural waist down to your desired skirt hem.",
+        mode === "skirt"
+          ? "From waist to desired hem."
+          : mode === "shorts"
+            ? "From crotch to desired shorts hem."
+            : "From crotch to ankle, inside the leg.",
     },
-  ] as const;
-
+  ];
+  const atMax = quantity >= stock;
   return (
-    <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
-      <div className="flex items-start gap-3">
-        <div className="rounded-full bg-zinc-100 p-2 dark:bg-zinc-900">
-          <Ruler className="h-4 w-4" />
-        </div>
-        <div>
-          <h2 className="font-semibold">Your measurements are required</h2>
-          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            Choose a suggested value or type your exact measurement. Use body
-            measurements unless the length instruction says desired hem.
-          </p>
-        </div>
+    <form
+      className="sf-size-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (stock <= 0 || atMax) return;
+        if (!fit) {
+          toast.error("Choose a fit");
+          return;
+        }
+        const sizing: GarmentSizing = {
+          version: GARMENT_SIZING_VERSION,
+          mode,
+          fitProfile: fit,
+          unit,
+          waist: Number(waist),
+          hip: Number(hip),
+          length: Number(length),
+          lengthType,
+        };
+        const errors = validateGarmentSizing(sizing, mode);
+        if (errors.length) {
+          toast.error(errors[0]);
+          return;
+        }
+        addItem({ productId, name, price, image, slug, sizing }, 1);
+        openCart();
+        toast.success(`Added ${name} with your measurements`);
+      }}
+    >
+      <div className="sf-size-heading">
+        <h2>Make it your fit</h2>
+        <SizeGuide mode={mode} notes={fitNotes} />
       </div>
-
-      <div className="mt-5 grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor={`${id}-fit`}>Gender / fit profile</Label>
+      <p className="sf-size-help mb-4">
+        Choose a cut, then add your measurements. Need a hand? Open the size
+        guide.
+      </p>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label htmlFor={`${id}-fit`} className="mb-1.5 block">
+            Fit
+          </label>
           <select
             id={`${id}-fit`}
-            value={fitProfile}
-            onChange={(event) => setFitProfile(event.target.value as FitProfile | "")}
-            className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-950"
+            value={fit}
             required
+            onChange={(event) => setFit(event.target.value as FitProfile | "")}
+            className="px-3"
           >
-            <option value="">Select a fit profile</option>
-            <option value="men">Men&apos;s cut</option>
-            <option value="women">Women&apos;s cut</option>
-            <option value="unisex">Unisex / custom cut</option>
+            <option value="">Choose a fit</option>
+            <option value="men">Men’s cut</option>
+            <option value="women">Women’s cut</option>
+            <option value="unisex">Unisex / custom</option>
           </select>
-          <p className="text-xs text-zinc-500">
-            This selects the garment block and does not define your identity.
-          </p>
         </div>
-
-        <div className="space-y-2">
-          <Label htmlFor={`${id}-unit`}>Measurement unit</Label>
+        <div>
+          <label htmlFor={`${id}-unit`} className="mb-1.5 block">
+            Measure in
+          </label>
           <select
             id={`${id}-unit`}
             value={unit}
-            onChange={(event) => changeUnit(event.target.value as MeasurementUnit)}
-            className="flex h-10 w-full rounded-md border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-800 dark:bg-zinc-950"
+            onChange={(event) => {
+              const next = event.target.value as MeasurementUnit;
+              if (next !== unit) {
+                setUnit(next);
+                setWaist("");
+                setHip("");
+                setLength("");
+              }
+            }}
+            className="px-3"
           >
             <option value="in">Inches (in)</option>
             <option value="cm">Centimetres (cm)</option>
           </select>
-          <p className="text-xs text-zinc-500">
-            Changing the unit clears the values to prevent conversion mistakes.
-          </p>
         </div>
       </div>
-
-      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 min-[420px]:grid-cols-3">
         {fields.map((field) => {
           const range = getMeasurementRange(field.key, unit);
-          const suggestions = getMeasurementSuggestions(field.key, unit);
-          const listId = `${id}-${field.key}-values`;
-
+          const list = `${id}-${field.key}-suggestions`;
           return (
-            <div key={field.key} className="space-y-2">
-              <Label htmlFor={`${id}-${field.key}`}>
+            <div key={field.key}>
+              <label htmlFor={`${id}-${field.key}`} className="mb-1.5 block">
                 {field.label} ({unit})
-              </Label>
-              <Input
+              </label>
+              <input
                 id={`${id}-${field.key}`}
                 type="number"
                 inputMode="decimal"
-                list={listId}
+                required
                 min={range.min}
                 max={range.max}
-                step="0.1"
+                step=".1"
+                list={list}
                 value={field.value}
-                onChange={(event) => field.setter(event.target.value)}
+                onChange={(event) => field.set(event.target.value)}
                 placeholder={`${range.min}–${range.max}`}
-                required
+                aria-describedby={`${id}-${field.key}-help`}
+                className="px-3"
               />
-              <datalist id={listId}>
-                {suggestions.map((suggestion) => (
-                  <option key={suggestion} value={suggestion} />
+              <datalist id={list}>
+                {getMeasurementSuggestions(field.key, unit).map((value) => (
+                  <option key={value} value={value} />
                 ))}
               </datalist>
-              <p className="text-xs leading-4 text-zinc-500">{field.help}</p>
+              <p className="sf-size-help mt-1.5" id={`${id}-${field.key}-help`}>
+                {field.help}
+              </p>
             </div>
           );
         })}
       </div>
-
-      <Button
-        type="button"
-        onClick={handleAdd}
-        disabled={isOutOfStock || isAtMax}
-        className="mt-5 h-11 w-full"
+      <p className="sf-size-help mt-3">
+        Changing units clears the fields. Your chosen fit and measurements will
+        be saved with this item.
+      </p>
+      <button
+        type="submit"
+        className="sf-purchase mt-5"
+        disabled={stock <= 0 || atMax}
       >
-        <ShoppingBag className="mr-2 h-4 w-4" />
-        {isOutOfStock
-          ? "Out of stock"
-          : isAtMax
-            ? "Maximum available quantity in basket"
-            : "Add to basket with measurements"}
-      </Button>
-    </section>
+        {stock <= 0
+          ? "Sold out"
+          : atMax
+            ? "Maximum available quantity in bag"
+            : "Add to bag"}
+      </button>
+    </form>
   );
 }

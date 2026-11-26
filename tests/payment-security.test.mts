@@ -29,6 +29,17 @@ const validItem = {
   slug: "chair",
 };
 
+test("checkout rejects a letter size that is unavailable for the product", () => {
+  assert.deepEqual(validateProductSizing(undefined, "M", "alpha", ["S", "M"]), []);
+  assert.ok(validateProductSizing(undefined, "XL", "alpha", ["S", "M"]).includes("This size is not available for this product"));
+});
+
+test("legacy size ranges remain valid while an explicitly empty range is unavailable", () => {
+  assert.deepEqual(validateProductSizing(undefined, "4XL", "alpha", null), []);
+  assert.ok(validateProductSizing(undefined, "S", "alpha", []).length > 0);
+  assert.ok(validateProductSizing(undefined, "S", "alpha", ["INVALID"]).length > 0);
+});
+
 test("checkout accepts the complete persisted cart item shape", () => {
   const result = checkoutItemsSchema.safeParse([
     { ...validItem, image: "https://cdn.example.com/chair.jpg" },

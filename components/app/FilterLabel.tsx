@@ -8,7 +8,12 @@ interface FilterLabelProps {
   onClear: (key: string) => void;
 }
 
-export function FilterLabel({ children, isActive, filterKey, onClear }: FilterLabelProps) {
+export function FilterLabel({
+  children,
+  isActive,
+  filterKey,
+  onClear,
+}: FilterLabelProps) {
   return (
     <div className="mb-2 flex items-center justify-between">
       <span
@@ -20,7 +25,7 @@ export function FilterLabel({ children, isActive, filterKey, onClear }: FilterLa
       >
         {children}
         {isActive && (
-          <Badge className="ml-2 h-5 bg-amber-500 px-1.5 text-xs text-white hover:bg-amber-500">
+          <Badge className="ml-2 h-5 bg-orange-500 px-1.5 text-xs text-white hover:bg-orange-500">
             Active
           </Badge>
         )}

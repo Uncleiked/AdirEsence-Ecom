@@ -27,7 +27,7 @@ export function CartSummary({ hasStockIssues = false }: CartSummaryProps) {
         <span>{formatPrice(totalPrice)}</span>
       </div>
       <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-        Shipping and service charges calculated at checkout
+        Delivery is calculated at checkout
       </p>
       <div className="mt-4">
         {hasStockIssues ? (
@@ -36,7 +36,11 @@ export function CartSummary({ hasStockIssues = false }: CartSummaryProps) {
           </Button>
         ) : (
           <Button asChild className="w-full">
-            <Link href="/shop/checkout" onClick={() => closeCart()}>
+            <Link
+              href="/shop/checkout"
+              prefetch={false}
+              onClick={() => closeCart()}
+            >
               Checkout
             </Link>
           </Button>
@@ -45,9 +49,10 @@ export function CartSummary({ hasStockIssues = false }: CartSummaryProps) {
       <div className="mt-3 text-center">
         <Link
           href="/shop"
+          onClick={closeCart}
           className="text-sm text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"
         >
-          Continue Shopping →
+          Continue shopping
         </Link>
       </div>
     </div>

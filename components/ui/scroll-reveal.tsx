@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useRef } from "react";
@@ -34,6 +33,7 @@ export function ScrollReveal({
       const element = elementRef.current;
       if (!element) return;
 
+      const media = gsap.matchMedia();
       const animConfig = {
         "fade-up": { y: 50, opacity: 0 },
         "slide-left": { x: -50, opacity: 0 },
@@ -43,10 +43,8 @@ export function ScrollReveal({
 
       const fromVars = animConfig[animation];
 
-      gsap.fromTo(
-        element,
-        fromVars,
-        {
+      media.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.fromTo(element, fromVars, {
           y: 0,
           x: 0,
           scale: 1,
@@ -57,16 +55,21 @@ export function ScrollReveal({
           scrollTrigger: {
             trigger: element,
             start: "top 85%", // Trigger when top of element hits 85% of viewport height
-            toggleActions: "play none none reverse", // Play on enter, reverse on leave back up
+            once: true,
           },
-        }
-      );
+        });
+      });
+      return () => media.revert();
     },
-    { scope: elementRef }
+    {
+      scope: elementRef,
+      dependencies: [animation, delay, duration],
+      revertOnUpdate: true,
+    },
   );
 
   return (
-    <div ref={elementRef} className={cn("opacity-0", className)}>
+    <div ref={elementRef} className={cn(className)}>
       {children}
     </div>
   );

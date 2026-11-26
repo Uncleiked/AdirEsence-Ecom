@@ -1,0 +1,34 @@
+import { defineQuery } from "next-sanity";
+
+export const STOREFRONT_QUERY = defineQuery(`{
+  "content": *[_type == "storefront"] | order(_updatedAt desc)[0] {
+    heroHeading, heroCopy, collectionHeading, storyHeading, storyCopy,
+    "storyImage": storyImage{alt, crop, hotspot, asset->{_id, url}},
+    heroProduct->{_id, name, "slug": slug.current, "image": images[0]{alt, crop, hotspot, asset->{_id, url}}},
+    secondaryProduct->{_id, name, "slug": slug.current, "image": images[0]{alt, crop, hotspot, asset->{_id, url}}},
+    featuredProducts[]->{
+      _id, name, "slug": slug.current, price, stock, material, color,
+      "images": images[0...4]{_key, alt, crop, hotspot, asset->{_id, url}},
+      category->{_id, title, "slug": slug.current, sizingMode}
+    }
+  },
+  "products": *[_type == "product" && defined(slug.current) && name match "*adire*"] | order(featured desc, name asc)[0...8] {
+    _id, name, "slug": slug.current, price, stock, material, color,
+    "images": images[0...4]{_key, alt, crop, hotspot, asset->{_id, url}},
+    category->{_id, title, "slug": slug.current, sizingMode}
+  },
+  "categories": *[_type == "category"] | order(title asc) {
+    _id, title, "slug": slug.current, "image": image{crop, hotspot, asset->{_id, url}}
+  },
+  "about": *[_type == "about"] | order(_updatedAt desc)[0] {title, description, "image": image.asset->url}
+}`);
+
+export const CUSTOMER_CARE_PAGE_QUERY =
+  defineQuery(`*[_type == "customerCare" && page == $page] | order(_updatedAt desc)[0] {
+  title, introduction, sections[]{_key, heading, body}, seoDescription
+}`);
+
+export const SITEMAP_PRODUCTS_QUERY =
+  defineQuery(`*[_type == "product" && defined(slug.current)] {
+  "slug": slug.current, _updatedAt
+}`);

@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/storefront/SanityImage";
 import { ShoppingBag } from "lucide-react";
 
 interface StackedProductImagesProps {

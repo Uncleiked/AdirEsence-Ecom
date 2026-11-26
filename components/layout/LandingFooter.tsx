@@ -1,142 +1,103 @@
 import Link from "next/link";
-import { FacebookIcon, InstagramIcon, TwitterIcon, YoutubeIcon, PinIcon } from "lucide-react";
+import { MotionLink } from "@/components/storefront/MotionLink";
+import { DyeMark } from "@/components/storefront/DyeMark";
+import { brandName } from "@/lib/storefront";
 import type { SITE_SETTINGS_QUERYResult } from "@/sanity.types";
-
-const defaultFooterLinks = [
-  { title: "Terms & Conditions", url: "/terms" },
-  { title: "Privacy Policy", url: "/privacy" },
-];
-
 export function LandingFooter({
   settings,
 }: {
   settings: SITE_SETTINGS_QUERYResult;
 }) {
-  const siteName = settings?.siteName || "AdirEssence";
-  const links =
-    settings?.footerLinks?.flatMap((link) =>
-      link.title && link.url ? [{ title: link.title, url: link.url }] : [],
-    ) || defaultFooterLinks;
+  const name = brandName(settings?.siteName);
   const social = settings?.socialLinks;
-
+  const socialLinks = [
+    { name: "Instagram", url: social?.instagram },
+    { name: "TikTok", url: social?.tiktok },
+    { name: "Facebook", url: social?.facebook },
+    { name: "Pinterest", url: social?.pinterest },
+  ].filter((s) => s.url);
   return (
-    <footer className="bg-zinc-50 border-t border-zinc-200 dark:bg-zinc-950 dark:border-zinc-800 pt-16 pb-8">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-10">
-          {/* Brand */}
-          <div className="md:col-span-1">
-            <Link
-              href="/"
-              data-text={siteName}
-              className="text-fill-hover text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 uppercase px-1 py-0.5 rounded"
-            >
-              {siteName}
+    <footer className="sf-footer">
+      <div className="sf-width">
+        <div className="sf-footer-top">
+          <div className="sf-footer-brand">
+            <Link href="/" className="sf-logo">
+              <DyeMark />
+              <span className="sf-logo-text">{name}</span>
             </Link>
-            <p className="mt-4 text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              Culture Fusion. Wear Your Culture. Premium fashion to express your true self.
+            <p>
+              Rooted in heritage. Open to expression. Adire pieces for the way
+              you move through the world.
             </p>
           </div>
-
-          {/* Quick Links */}
-          <div className="md:col-span-1">
-            <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 mb-4">Quick Links</h3>
-            <ul className="space-y-3">
-              {[
-                { title: "Home", url: "/" },
-                { title: "About", url: "/#about" },
-                { title: "Categories", url: "/#categories" },
-                { title: "Shop", url: "/shop" },
-              ].map((link) => (
-                <li key={link.title}>
-                  <Link
-                    href={link.url}
-                    data-text={link.title}
-                    className="text-fill-hover text-sm text-zinc-600 dark:text-zinc-400 px-2 py-0.5 rounded transition-colors"
-                  >
-                    {link.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <div>
+            <h2 className="sf-footer-heading">Explore</h2>
+            <div className="sf-footer-links">
+              <MotionLink href="/shop">The collection</MotionLink>
+              <MotionLink href="/about">Our story</MotionLink>
+              <MotionLink href="/wishlist">Saved pieces</MotionLink>
+              <MotionLink href="/shop/orders">My orders</MotionLink>
+            </div>
           </div>
-
-          {/* Admin */}
-          <div className="md:col-span-1">
-            <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 mb-4">Admin</h3>
-            <ul className="space-y-3">
-              {[
-                { title: "Admin Dashboard", url: "/admin" },
-                { title: "Sanity Studio", url: "/studio" },
-              ].map((link) => (
-                <li key={link.title}>
-                  <Link
-                    href={link.url}
-                    prefetch={link.url === "/admin" ? false : undefined}
-                    data-text={link.title}
-                    className="text-fill-hover text-sm text-zinc-600 dark:text-zinc-400 px-2 py-0.5 rounded transition-colors"
-                  >
-                    {link.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
+          <div>
+            <h2 className="sf-footer-heading">Here to help</h2>
+            <div className="sf-footer-links">
+              <MotionLink href="/size-guide">Size guide</MotionLink>
+              <MotionLink href="/shipping-returns">
+                Shipping & returns
+              </MotionLink>
+              <MotionLink href="/faq">Your questions</MotionLink>
+              <MotionLink href="/contact">Contact us</MotionLink>
+            </div>
           </div>
-
-          {/* Legal */}
-          <div className="md:col-span-1">
-            <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 mb-4">Legal</h3>
-            <ul className="space-y-3">
-              {links.map((link) => (
-                <li key={`${link.title}-${link.url}`}>
-                  <Link
-                    href={link.url}
-                    data-text={link.title}
-                    className="text-fill-hover text-sm text-zinc-600 dark:text-zinc-400 px-2 py-0.5 rounded transition-colors"
-                  >
-                    {link.title}
-                  </Link>
-                </li>
+          <div className="sf-footer-social">
+            <h2 className="sf-footer-heading">Stay in the pattern</h2>
+            <div className="sf-footer-links">
+              {socialLinks.map((s) => (
+                <MotionLink
+                  key={s.name}
+                  href={s.url!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {s.name}
+                </MotionLink>
               ))}
-            </ul>
+              {settings?.contactEmail && (
+                <a
+                  href={`mailto:${settings.contactEmail}`}
+                  className="break-all"
+                >
+                  {settings.contactEmail}
+                </a>
+              )}
+              {socialLinks.length === 0 && (
+                <MotionLink href="/contact">Get in touch</MotionLink>
+              )}
+            </div>
           </div>
         </div>
-
-        {/* Bottom Bar */}
-        <div className="mt-12 pt-8 border-t border-zinc-200 dark:border-zinc-800 flex flex-col md:flex-row justify-between items-center gap-4">
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            © {new Date().getFullYear()} {siteName}. All rights reserved.
+        <div className="sf-footer-wordmark" aria-hidden="true">
+          AdirEssence
+        </div>
+        <div className="sf-footer-bottom">
+          <p>
+            © {new Date().getFullYear()} {name}
           </p>
-          <div className="flex space-x-5">
-            {social?.instagram && (
-              <a href={social.instagram} target="_blank" rel="noopener noreferrer"
-                className="water-hover p-1.5 rounded-full text-zinc-500 transition-colors">
-                <InstagramIcon className="w-5 h-5" />
-              </a>
-            )}
-            {social?.facebook && (
-              <a href={social.facebook} target="_blank" rel="noopener noreferrer"
-                className="water-hover p-1.5 rounded-full text-zinc-500 transition-colors">
-                <FacebookIcon className="w-5 h-5" />
-              </a>
-            )}
-            {social?.x && (
-              <a href={social.x} target="_blank" rel="noopener noreferrer"
-                className="water-hover p-1.5 rounded-full text-zinc-500 transition-colors">
-                <TwitterIcon className="w-5 h-5" />
-              </a>
-            )}
-            {social?.youtube && (
-              <a href={social.youtube} target="_blank" rel="noopener noreferrer"
-                className="water-hover p-1.5 rounded-full text-zinc-500 transition-colors">
-                <YoutubeIcon className="w-5 h-5" />
-              </a>
-            )}
-            {social?.pinterest && (
-              <a href={social.pinterest} target="_blank" rel="noopener noreferrer"
-                className="water-hover p-1.5 rounded-full text-zinc-500 transition-colors">
-                <PinIcon className="w-5 h-5" />
-              </a>
-            )}
+          <div className="flex flex-wrap gap-5">
+            <Link href="/privacy">Privacy</Link>
+            <Link href="/terms">Terms</Link>
+            {settings?.footerLinks
+              ?.filter(
+                (l) =>
+                  l.title && l.url && !["/privacy", "/terms"].includes(l.url),
+              )
+              .map((l) => (
+                <Link key={`${l.title}-${l.url}`} href={l.url!}>
+                  {l.title}
+                </Link>
+              ))}
+            <span>Nigeria · NGN ₦</span>
           </div>
         </div>
       </div>

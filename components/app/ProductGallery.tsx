@@ -1,82 +1,199 @@
 "use client";
-
-import { useState } from "react";
-import Image from "next/image";
-import { cn } from "@/lib/utils";
+import { useRef, useState, type TouchEvent } from "react";
+import Image from "@/components/storefront/SanityImage";
+import { ChevronLeft, ChevronRight, ZoomIn } from "lucide-react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { productImage } from "@/lib/storefront";
 import type { PRODUCT_BY_SLUG_QUERYResult } from "@/sanity.types";
 
-type ProductImages = NonNullable<
-  NonNullable<PRODUCT_BY_SLUG_QUERYResult>["images"]
->;
+gsap.registerPlugin(useGSAP);
+type Images = NonNullable<NonNullable<PRODUCT_BY_SLUG_QUERYResult>["images"]>;
 
-interface ProductGalleryProps {
-  images: ProductImages | null;
+export function ProductGallery({
+  images,
+  productName,
+}: {
+  images: Images | null;
   productName: string | null;
-}
-
-export function ProductGallery({ images, productName }: ProductGalleryProps) {
-  const [selectedIndex, setSelectedIndex] = useState(0);
-
-  if (!images || images.length === 0) {
+}) {
+  const gallery = (images ?? []).filter((image) => image.asset?.url);
+  const [index, setIndex] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const selected = gallery[index] || gallery[0];
+  const source = productImage(selected, 1600);
+  const select = (next: number) =>
+    setIndex((next + gallery.length) % gallery.length);
+  const onTouchEnd = (event: TouchEvent) => {
+    const start = touchStart.current;
+    const end = event.changedTouches[0];
+    if (
+      start &&
+      end &&
+      Math.abs(end.clientX - start.x) > 45 &&
+      Math.abs(end.clientX - start.x) > Math.abs(end.clientY - start.y)
+    )
+      select(index + (end.clientX < start.x ? 1 : -1));
+    touchStart.current = null;
+  };
+  useGSAP(
+    () => {
+      const media = gsap.matchMedia();
+      media.add("(prefers-reduced-motion: no-preference)", () => {
+        gsap.from(".sf-gallery-image", {
+          opacity: 0,
+          scale: 0.985,
+          duration: 0.4,
+          ease: "power2.out",
+        });
+      });
+      return () => media.revert();
+    },
+    { scope: root, dependencies: [index], revertOnUpdate: true },
+  );
+  if (!source)
     return (
-      <div className="flex aspect-square items-center justify-center rounded-lg bg-zinc-100 dark:bg-zinc-800">
-        <span className="text-zinc-400">No images available</span>
+      <div className="sf-gallery-main flex items-center justify-center">
+        <p className="text-sm text-muted-foreground">Photographs coming soon</p>
       </div>
     );
-  }
-
-  const selectedImage = images[selectedIndex];
-
   return (
-    <div className="space-y-4">
-      {/* Main Image */}
-      <div className="relative aspect-square overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-800">
-        {selectedImage?.asset?.url ? (
-          <Image
-            src={selectedImage.asset.url}
-            alt={productName ?? "Product image"}
-            fill
-            className="object-contain bg-[#e0e0e1]"
-            sizes="(max-width: 1024px) 100vw, 50vw"
-            priority
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center text-zinc-400">
-            No image
-          </div>
+    <div ref={root}>
+      <div
+        className="sf-gallery-main"
+        role="group"
+        aria-label="Product photographs"
+        onTouchStart={(event) => {
+          const p = event.touches[0];
+          touchStart.current = { x: p.clientX, y: p.clientY };
+        }}
+        onTouchEnd={onTouchEnd}
+      >
+        <Dialog>
+          <DialogTrigger asChild>
+            <button
+              type="button"
+              className="absolute inset-0 w-full cursor-zoom-in"
+              aria-label={`Zoom photograph of ${productName || "this piece"}`}
+            >
+              <Image
+                className="sf-gallery-image"
+                key={source}
+                src={source}
+                alt={selected?.alt || productName || "Product photograph"}
+                fill
+                sizes="(max-width: 767px) 100vw, 55vw"
+                priority
+                quality={85}
+              />
+              <span
+                className="sf-icon-button sf-gallery-zoom"
+                aria-hidden="true"
+              >
+                <ZoomIn />
+              </span>
+            </button>
+          </DialogTrigger>
+          <DialogContent
+            className="sf-modal h-[94svh] max-w-[96vw] p-4 sm:max-w-[96vw]"
+            onKeyDown={(event) => {
+              if (event.key === "ArrowRight") {
+                event.preventDefault();
+                select(index + 1);
+              }
+              if (event.key === "ArrowLeft") {
+                event.preventDefault();
+                select(index - 1);
+              }
+            }}
+          >
+            <DialogTitle className="sr-only">
+              {productName} — enlarged photograph
+            </DialogTitle>
+            <DialogDescription className="sr-only">
+              Use the previous and next buttons or arrow keys to view each
+              photograph. Press Escape to close.
+            </DialogDescription>
+            <div className="relative h-full min-h-0">
+              <Image
+                src={productImage(selected, 2200)!}
+                alt={selected?.alt || productName || "Product photograph"}
+                fill
+                sizes="95vw"
+                className="object-contain"
+                quality={85}
+              />
+              {gallery.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    className="sf-icon-button sf-gallery-nav left-0"
+                    onClick={() => select(index - 1)}
+                    aria-label="Previous photograph"
+                  >
+                    <ChevronLeft />
+                  </button>
+                  <button
+                    type="button"
+                    className="sf-icon-button sf-gallery-nav right-0"
+                    onClick={() => select(index + 1)}
+                    aria-label="Next photograph"
+                  >
+                    <ChevronRight />
+                  </button>
+                </>
+              )}
+              <p className="absolute bottom-0 inset-x-0 text-center text-sm">
+                {index + 1} / {gallery.length}
+              </p>
+            </div>
+          </DialogContent>
+        </Dialog>
+        {gallery.length > 1 && (
+          <>
+            <button
+              type="button"
+              className="sf-icon-button sf-gallery-nav left-3"
+              onClick={() => select(index - 1)}
+              aria-label="Previous product photograph"
+            >
+              <ChevronLeft />
+            </button>
+            <button
+              type="button"
+              className="sf-icon-button sf-gallery-nav right-3"
+              onClick={() => select(index + 1)}
+              aria-label="Next product photograph"
+            >
+              <ChevronRight />
+            </button>
+          </>
         )}
       </div>
-
-      {/* Thumbnail Grid */}
-      {images.length > 1 && (
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-6">
-          {images.map((image, index) => (
+      {gallery.length > 1 && (
+        <div
+          className="sf-gallery-thumbs"
+          role="group"
+          aria-label="Choose a photograph"
+        >
+          {gallery.map((image, i) => (
             <button
-              key={image._key}
               type="button"
-              onClick={() => setSelectedIndex(index)}
-              aria-label={`View image ${index + 1}`}
-              aria-pressed={selectedIndex === index}
-              className={cn(
-                "relative aspect-square overflow-hidden rounded-md bg-zinc-100 transition-all dark:bg-zinc-800",
-                selectedIndex === index
-                  ? "ring-2 ring-zinc-900 dark:ring-zinc-100"
-                  : "hover:opacity-75",
-              )}
+              key={image._key || i}
+              className="sf-gallery-thumb"
+              aria-label={`View photograph ${i + 1}`}
+              aria-pressed={i === index}
+              onClick={() => select(i)}
             >
-              {image.asset?.url ? (
-                <Image
-                  src={image.asset.url}
-                  alt={`${productName} thumbnail ${index + 1}`}
-                  fill
-                  className="object-contain"
-                  sizes="100px"
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-xs text-zinc-400">
-                  N/A
-                </div>
-              )}
+              <Image src={productImage(image, 160)!} alt="" fill sizes="76px" />
             </button>
           ))}
         </div>

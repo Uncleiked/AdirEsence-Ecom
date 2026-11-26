@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
+import Image from "@/components/storefront/SanityImage";
 import { auth } from "@clerk/nextjs/server";
 import { ArrowLeft, CreditCard, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +10,8 @@ import { formatPrice, formatDate } from "@/lib/utils";
 import { ProductSizingDetails } from "@/components/app/ProductSizingDetails";
 
 export const metadata = {
-  title: "Order Details | Furniture Shop",
+  title: "Order details",
+  robots: { index: false, follow: false },
   description: "View your order details",
 };
 
@@ -39,7 +40,7 @@ export default async function OrderDetailPage({ params }: OrderPageProps) {
       <div className="mb-8">
         <Link
           href="/shop/orders"
-          className="inline-flex items-center text-sm font-medium text-amber-600 hover:text-amber-500 dark:text-amber-400 dark:hover:text-amber-300"
+          className="inline-flex items-center text-sm font-medium text-orange-600 hover:text-orange-500 dark:text-orange-400 dark:hover:text-orange-300"
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back to Orders

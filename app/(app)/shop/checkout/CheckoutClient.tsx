@@ -2,24 +2,28 @@
 
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import Image from "@/components/storefront/SanityImage";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ShoppingBag, AlertTriangle, Loader2, CreditCard, CheckCircle, Truck, Info } from "lucide-react";
+import {
+  ArrowLeft,
+  ShoppingBag,
+  AlertTriangle,
+  Loader2,
+  CreditCard,
+  CheckCircle,
+  Truck,
+  Info,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { formatPrice } from "@/lib/utils";
-import {
-  useCartItems,
-  useTotalPrice,
-} from "@/lib/store/cart-store-provider";
+import { useCartItems, useTotalPrice } from "@/lib/store/cart-store-provider";
 import { useCartStock } from "@/lib/hooks/useCartStock";
 import { createCheckoutSession } from "@/lib/actions/checkout";
 import { ProductSizingDetails } from "@/components/app/ProductSizingDetails";
-import {
-  calculateShippingFee,
-} from "@/lib/constants/payment";
+import { calculateShippingFee } from "@/lib/constants/payment";
 
 interface CheckoutClientProps {
   settings: {
@@ -32,7 +36,8 @@ interface CheckoutClientProps {
 
 const COUNTRIES = [
   {
-    group: "Africa", items: [
+    group: "Africa",
+    items: [
       { code: "NG", name: "Nigeria" },
       { code: "GH", name: "Ghana" },
       { code: "KE", name: "Kenya" },
@@ -40,10 +45,11 @@ const COUNTRIES = [
       { code: "EG", name: "Egypt" },
       { code: "RW", name: "Rwanda" },
       { code: "SN", name: "Senegal" },
-    ]
+    ],
   },
   {
-    group: "International", items: [
+    group: "International",
+    items: [
       { code: "US", name: "United States" },
       { code: "GB", name: "United Kingdom" },
       { code: "CA", name: "Canada" },
@@ -53,8 +59,8 @@ const COUNTRIES = [
       { code: "ES", name: "Spain" },
       { code: "IT", name: "Italy" },
       { code: "NL", name: "Netherlands" },
-    ]
-  }
+    ],
+  },
 ];
 
 export function CheckoutClient({ settings }: CheckoutClientProps) {
@@ -97,7 +103,7 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
   const total = subtotal + shippingFee;
 
   const handleInputChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -118,7 +124,8 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
     if (!formData.line1.trim()) errors.line1 = "Address is required";
     if (!formData.city.trim()) errors.city = "City is required";
     if (!formData.state.trim()) errors.state = "State/Region is required";
-    if (!formData.postcode.trim()) errors.postcode = "Postcode/Zip code is required";
+    if (!formData.postcode.trim())
+      errors.postcode = "Postcode/Zip code is required";
     if (!formData.country) errors.country = "Country is required";
 
     setFormErrors(errors);
@@ -205,7 +212,10 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
 
       <div className="grid gap-8 lg:grid-cols-12 items-start">
         {/* Left Column: Form */}
-        <form onSubmit={handleCheckoutSubmit} className="lg:col-span-7 space-y-6">
+        <form
+          onSubmit={handleCheckoutSubmit}
+          className="lg:col-span-7 space-y-6"
+        >
           <div className="rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-sm dark:border-zinc-800/80 dark:bg-zinc-950/60 backdrop-blur-sm">
             <h2 className="text-xl font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2 mb-6 border-b border-zinc-100 dark:border-zinc-800/60 pb-4">
               <Truck className="h-5 w-5 text-zinc-500" />
@@ -216,7 +226,10 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
               {/* Name & Email */}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="name" className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <Label
+                    htmlFor="name"
+                    className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                  >
                     Full Name <span className="text-red-500">*</span>
                   </Label>
                   <Input
@@ -230,12 +243,17 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                     className={`rounded-lg ${formErrors.name ? "border-red-500 focus-visible:ring-red-500" : ""}`}
                   />
                   {formErrors.name && (
-                    <p className="text-xs text-red-500 font-medium">{formErrors.name}</p>
+                    <p className="text-xs text-red-500 font-medium">
+                      {formErrors.name}
+                    </p>
                   )}
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="email" className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <Label
+                    htmlFor="email"
+                    className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                  >
                     Email Address <span className="text-red-500">*</span>
                   </Label>
                   <Input
@@ -249,14 +267,19 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                     className={`rounded-lg ${formErrors.email ? "border-red-500 focus-visible:ring-red-500" : ""}`}
                   />
                   {formErrors.email && (
-                    <p className="text-xs text-red-500 font-medium">{formErrors.email}</p>
+                    <p className="text-xs text-red-500 font-medium">
+                      {formErrors.email}
+                    </p>
                   )}
                 </div>
               </div>
 
               {/* Phone */}
               <div className="space-y-2">
-                <Label htmlFor="phone" className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                <Label
+                  htmlFor="phone"
+                  className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                >
                   Phone Number <span className="text-red-500">*</span>
                 </Label>
                 <Input
@@ -270,13 +293,18 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                   className={`rounded-lg ${formErrors.phone ? "border-red-500 focus-visible:ring-red-500" : ""}`}
                 />
                 {formErrors.phone && (
-                  <p className="text-xs text-red-500 font-medium">{formErrors.phone}</p>
+                  <p className="text-xs text-red-500 font-medium">
+                    {formErrors.phone}
+                  </p>
                 )}
               </div>
 
               {/* Address Lines */}
               <div className="space-y-2">
-                <Label htmlFor="line1" className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                <Label
+                  htmlFor="line1"
+                  className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                >
                   Street Address <span className="text-red-500">*</span>
                 </Label>
                 <Input
@@ -290,13 +318,19 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                   className={`rounded-lg ${formErrors.line1 ? "border-red-500 focus-visible:ring-red-500" : ""}`}
                 />
                 {formErrors.line1 && (
-                  <p className="text-xs text-red-500 font-medium">{formErrors.line1}</p>
+                  <p className="text-xs text-red-500 font-medium">
+                    {formErrors.line1}
+                  </p>
                 )}
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="line2" className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                  Apartment, Suite, Unit, etc. <span className="text-zinc-400">(Optional)</span>
+                <Label
+                  htmlFor="line2"
+                  className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                >
+                  Apartment, Suite, Unit, etc.{" "}
+                  <span className="text-zinc-400">(Optional)</span>
                 </Label>
                 <Input
                   id="line2"
@@ -313,7 +347,10 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
               {/* Country, State, City, Postcode */}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="country" className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <Label
+                    htmlFor="country"
+                    className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                  >
                     Country <span className="text-red-500">*</span>
                   </Label>
                   <select
@@ -335,12 +372,17 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                     ))}
                   </select>
                   {formErrors.country && (
-                    <p className="text-xs text-red-500 font-medium">{formErrors.country}</p>
+                    <p className="text-xs text-red-500 font-medium">
+                      {formErrors.country}
+                    </p>
                   )}
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="state" className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <Label
+                    htmlFor="state"
+                    className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                  >
                     State / Region <span className="text-red-500">*</span>
                   </Label>
                   {formData.country === "NG" ? (
@@ -358,7 +400,9 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                       <option value="Rivers">Rivers (₦10,000 Delivery)</option>
                       <option value="Oyo">Oyo (₦10,000 Delivery)</option>
                       <option value="Kano">Kano (₦10,000 Delivery)</option>
-                      <option value="Other">Other Nigeria State (₦10,000 Delivery)</option>
+                      <option value="Other">
+                        Other Nigeria State (₦10,000 Delivery)
+                      </option>
                     </select>
                   ) : (
                     <Input
@@ -373,14 +417,19 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                     />
                   )}
                   {formErrors.state && (
-                    <p className="text-xs text-red-500 font-medium">{formErrors.state}</p>
+                    <p className="text-xs text-red-500 font-medium">
+                      {formErrors.state}
+                    </p>
                   )}
                 </div>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="city" className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <Label
+                    htmlFor="city"
+                    className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                  >
                     City <span className="text-red-500">*</span>
                   </Label>
                   <Input
@@ -394,12 +443,17 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                     className={`rounded-lg ${formErrors.city ? "border-red-500 focus-visible:ring-red-500" : ""}`}
                   />
                   {formErrors.city && (
-                    <p className="text-xs text-red-500 font-medium">{formErrors.city}</p>
+                    <p className="text-xs text-red-500 font-medium">
+                      {formErrors.city}
+                    </p>
                   )}
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="postcode" className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  <Label
+                    htmlFor="postcode"
+                    className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
+                  >
                     Postcode / ZIP <span className="text-red-500">*</span>
                   </Label>
                   <Input
@@ -413,7 +467,9 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                     className={`rounded-lg ${formErrors.postcode ? "border-red-500 focus-visible:ring-red-500" : ""}`}
                   />
                   {formErrors.postcode && (
-                    <p className="text-xs text-red-500 font-medium">{formErrors.postcode}</p>
+                    <p className="text-xs text-red-500 font-medium">
+                      {formErrors.postcode}
+                    </p>
                   )}
                 </div>
               </div>
@@ -448,8 +504,12 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 truncate">{item.name}</p>
-                    <p className="text-[10px] text-zinc-400">Qty: {item.quantity} • {formatPrice(item.price)} each</p>
+                    <p className="text-xs font-semibold text-zinc-800 dark:text-zinc-200 truncate">
+                      {item.name}
+                    </p>
+                    <p className="text-[10px] text-zinc-400">
+                      Qty: {item.quantity} • {formatPrice(item.price)} each
+                    </p>
                     {(item.sizing || item.alphaSize) && (
                       <ProductSizingDetails
                         sizing={item.sizing}
@@ -459,7 +519,9 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                       />
                     )}
                   </div>
-                  <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">{formatPrice(item.price * item.quantity)}</p>
+                  <p className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
+                    {formatPrice(item.price * item.quantity)}
+                  </p>
                 </div>
               ))}
             </div>
@@ -467,8 +529,12 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
             {/* Billing breakdown */}
             <div className="space-y-3 pt-2 text-sm">
               <div className="flex justify-between">
-                <span className="text-zinc-500 dark:text-zinc-400">Subtotal</span>
-                <span className="font-semibold text-zinc-900 dark:text-zinc-100">{formatPrice(subtotal)}</span>
+                <span className="text-zinc-500 dark:text-zinc-400">
+                  Subtotal
+                </span>
+                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
+                  {formatPrice(subtotal)}
+                </span>
               </div>
 
               <div className="flex justify-between items-center">
@@ -482,7 +548,11 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                   </span>
                 </span>
                 <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                  {shippingFee > 0 ? formatPrice(shippingFee) : <span className="text-xs text-amber-600">Calculated</span>}
+                  {shippingFee > 0 ? (
+                    formatPrice(shippingFee)
+                  ) : (
+                    <span className="text-xs text-orange-600">Calculated</span>
+                  )}
                 </span>
               </div>
 
@@ -490,7 +560,9 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
               <div className="pt-2">
                 <div className="flex items-center justify-between rounded-lg border border-zinc-100 bg-zinc-50/50 p-2.5 dark:border-zinc-800/40 dark:bg-zinc-900/30">
                   <div className="flex flex-col">
-                    <span className="text-[10px] uppercase font-bold text-zinc-400">Gateway Route</span>
+                    <span className="text-[10px] uppercase font-bold text-zinc-400">
+                      Gateway Route
+                    </span>
                     <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
                       Paystack (all destinations)
                     </span>
@@ -503,8 +575,12 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
 
               <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 pt-4">
                 <div className="flex justify-between text-base font-bold">
-                  <span className="text-zinc-900 dark:text-zinc-100">Total</span>
-                  <span className="text-zinc-900 dark:text-zinc-100 text-lg">{formatPrice(total)}</span>
+                  <span className="text-zinc-900 dark:text-zinc-100">
+                    Total
+                  </span>
+                  <span className="text-zinc-900 dark:text-zinc-100 text-lg">
+                    {formatPrice(total)}
+                  </span>
                 </div>
               </div>
             </div>
@@ -513,7 +589,12 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
             <div className="mt-6">
               <Button
                 onClick={handleCheckoutSubmit}
-                disabled={hasStockIssues || isStockLoading || isPending || items.length === 0}
+                disabled={
+                  hasStockIssues ||
+                  isStockLoading ||
+                  isPending ||
+                  items.length === 0
+                }
                 size="lg"
                 className="w-full font-bold shadow-md tracking-wide active:scale-[0.98] transition-transform duration-100"
               >
@@ -538,17 +619,19 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
             )}
 
             <p className="mt-4 text-center text-[10px] text-zinc-400">
-              By clicking, you will be redirected to Paystack&apos;s secure hosted checkout page.
+              By clicking, you will be redirected to Paystack&apos;s secure
+              hosted checkout page.
             </p>
           </div>
 
           {/* Stock Issues warning inside summary */}
           {hasStockIssues && !isStockLoading && (
-            <div className="flex items-start gap-2.5 rounded-2xl border border-amber-100 bg-amber-50/50 p-4 text-xs text-amber-800 dark:border-amber-950/30 dark:bg-amber-950/20 dark:text-amber-300">
-              <AlertTriangle className="h-4.5 w-4.5 shrink-0 text-amber-600 mt-0.5" />
+            <div className="flex items-start gap-2.5 rounded-2xl border border-orange-100 bg-orange-50/50 p-4 text-xs text-orange-800 dark:border-orange-950/30 dark:bg-orange-950/20 dark:text-orange-300">
+              <AlertTriangle className="h-4.5 w-4.5 shrink-0 text-orange-600 mt-0.5" />
               <div>
                 <span className="font-bold">Stock verification warning: </span>
-                Some items have stock conflicts. Please update cart quantities before checking out.
+                Some items have stock conflicts. Please update cart quantities
+                before checking out.
               </div>
             </div>
           )}

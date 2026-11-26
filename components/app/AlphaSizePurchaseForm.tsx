@@ -1,23 +1,25 @@
 "use client";
-
-import { useState } from "react";
-import { Shirt, ShoppingBag } from "lucide-react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import {
   useCartActions,
   useProductQuantity,
 } from "@/lib/store/cart-store-provider";
-import { ALPHA_SIZES, type AlphaSize } from "@/lib/sizing/garment-sizing";
-import { cn } from "@/lib/utils";
+import {
+  getAvailableAlphaSizes,
+  type AlphaSize,
+} from "@/lib/sizing/garment-sizing";
+import { SizeGuide } from "@/components/storefront/SizeGuide";
 
-interface AlphaSizePurchaseFormProps {
+interface Props {
   productId: string;
   name: string;
   price: number;
   image?: string;
   stock: number;
   slug: string;
+  availableSizes?: string[] | null;
+  fitNotes?: string | null;
 }
 
 export function AlphaSizePurchaseForm({
@@ -27,81 +29,85 @@ export function AlphaSizePurchaseForm({
   image,
   stock,
   slug,
-}: AlphaSizePurchaseFormProps) {
+  availableSizes,
+  fitNotes,
+}: Props) {
   const { addItem, openCart } = useCartActions();
-  const productQuantity = useProductQuantity(productId);
-  const [selectedSize, setSelectedSize] = useState<AlphaSize | null>(null);
-  const isOutOfStock = stock <= 0;
-  const isAtMax = productQuantity >= stock;
-
-  const handleAdd = () => {
-    if (!selectedSize) {
-      toast.error("Choose a shirt size");
-      return;
-    }
-    if (isOutOfStock || isAtMax) return;
-
-    addItem(
-      { productId, name, price, image, slug, alphaSize: selectedSize },
-      1,
-    );
-    openCart();
-    toast.success(`Added ${name} in size ${selectedSize}`);
+  const quantity = useProductQuantity(productId);
+  const [selected, setSelected] = useState<AlphaSize | null>(null);
+  const group = useRef<HTMLDivElement>(null);
+  const sizes = getAvailableAlphaSizes(availableSizes);
+  const atMax = quantity >= stock;
+  const keyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let next = index;
+    if (["ArrowRight", "ArrowDown"].includes(event.key))
+      next = (index + 1) % sizes.length;
+    else if (["ArrowLeft", "ArrowUp"].includes(event.key))
+      next = (index - 1 + sizes.length) % sizes.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = sizes.length - 1;
+    else return;
+    event.preventDefault();
+    setSelected(sizes[next]);
+    group.current
+      ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
+      [next]?.focus();
   };
-
   return (
-    <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
-      <div className="flex items-start gap-3">
-        <div className="rounded-full bg-zinc-100 p-2 dark:bg-zinc-900">
-          <Shirt className="h-4 w-4" />
-        </div>
-        <div>
-          <h2 className="font-semibold">Select your size</h2>
-          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            A size is required before this product can be added to your basket.
-          </p>
-        </div>
+    <section className="sf-size-form" aria-label="Choose your size">
+      <div className="sf-size-heading">
+        <h2>Select your size{selected ? ` — ${selected}` : ""}</h2>
+        <SizeGuide mode="alpha" notes={fitNotes} />
       </div>
-
       <div
-        className="mt-5 grid grid-cols-4 gap-2 sm:grid-cols-7"
+        className="sf-size-choices"
         role="radiogroup"
-        aria-label="Shirt size"
+        aria-label="Shirt or top size"
+        ref={group}
       >
-        {ALPHA_SIZES.map((size) => (
+        {sizes.map((size, i) => (
           <button
             key={size}
             type="button"
             role="radio"
-            aria-checked={selectedSize === size}
-            onClick={() => setSelectedSize(size)}
-            className={cn(
-              "h-11 rounded-md border text-sm font-semibold transition-colors",
-              selectedSize === size
-                ? "border-zinc-950 bg-zinc-950 text-white dark:border-white dark:bg-white dark:text-zinc-950"
-                : "border-zinc-200 bg-white hover:border-zinc-400 dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-600",
-            )}
+            aria-checked={selected === size}
+            tabIndex={selected === size || (!selected && i === 0) ? 0 : -1}
+            onClick={() => setSelected(size)}
+            onKeyDown={(event) => keyDown(event, i)}
+            className="sf-size-choice"
           >
             {size}
           </button>
         ))}
       </div>
-
-      <Button
+      {!sizes.length && (
+        <p className="sf-size-help">
+          Sizing is currently unavailable. Contact us about this piece.
+        </p>
+      )}
+      <button
         type="button"
-        onClick={handleAdd}
-        disabled={isOutOfStock || isAtMax}
-        className="mt-5 h-11 w-full"
+        disabled={stock <= 0 || atMax || !selected || !sizes.includes(selected)}
+        className="sf-purchase mt-5"
+        onClick={() => {
+          if (!selected || !sizes.includes(selected) || stock <= 0 || atMax)
+            return;
+          addItem(
+            { productId, name, price, image, slug, alphaSize: selected },
+            1,
+          );
+          openCart();
+          toast.success(`Added ${name} in size ${selected}`);
+        }}
       >
-        <ShoppingBag className="mr-2 h-4 w-4" />
-        {isOutOfStock
-          ? "Out of stock"
-          : isAtMax
-            ? "Maximum available quantity in basket"
-            : selectedSize
-              ? `Add size ${selectedSize} to basket`
+        {stock <= 0
+          ? "Sold out"
+          : atMax
+            ? "Maximum available quantity in bag"
+            : selected
+              ? `Add size ${selected} to bag`
               : "Choose a size"}
-      </Button>
+      </button>
     </section>
   );
 }

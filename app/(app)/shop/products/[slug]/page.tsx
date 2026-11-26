@@ -1,47 +1,166 @@
+import { cache } from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
 import { sanityFetch } from "@/sanity/lib/live";
-import { PRODUCT_BY_SLUG_QUERY } from "@/lib/sanity/queries/products";
+import {
+  PRODUCT_BY_SLUG_QUERY,
+  RELATED_PRODUCTS_QUERY,
+} from "@/lib/sanity/queries/products";
 import { ProductGallery } from "@/components/app/ProductGallery";
 import { ProductInfo } from "@/components/app/ProductInfo";
+import { ProductCard } from "@/components/app/ProductCard";
+import { pageMetadata, siteUrl, structuredData } from "@/lib/seo";
 
-interface ProductPageProps {
-  params: Promise<{
-    slug: string;
-  }>;
+interface Props {
+  params: Promise<{ slug: string }>;
+}
+const getProduct = cache(
+  async (slug: string) =>
+    (await sanityFetch({ query: PRODUCT_BY_SLUG_QUERY, params: { slug } }))
+      .data,
+);
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const product = await getProduct(slug);
+  if (!product) return { title: "Piece not found", robots: { index: false } };
+  const title = product.seo?.title || product.name || "Adire piece";
+  const description =
+    product.seo?.description ||
+    `Discover ${product.name} from AdirEssence. Explore photographs, product details and care, choose your fit and shop online.`;
+  const metadata = pageMetadata(title, description, `/shop/products/${slug}`);
+  const image = product.images?.[0]?.asset?.url;
+  return {
+    ...metadata,
+    openGraph: {
+      ...metadata.openGraph,
+      ...(image
+        ? { images: [{ url: image, alt: product.name || "Adire piece" }] }
+        : {}),
+    },
+  };
 }
 
-export default async function ProductPage({ params }: ProductPageProps) {
+export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
-
-  const { data: product } = await sanityFetch({
-    query: PRODUCT_BY_SLUG_QUERY,
-    params: { slug },
+  const product = await getProduct(slug);
+  if (!product) notFound();
+  const { data: related } = await sanityFetch({
+    query: RELATED_PRODUCTS_QUERY,
+    params: {
+      id: product._id,
+      categoryId: product.category?._id || "",
+      adireOnly: /adire/i.test(product.name || ""),
+    },
   });
-
-  if (!product) {
-    notFound();
-  }
-
+  const url = siteUrl(`/shop/products/${slug}`);
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <Link
-          href="/shop"
-          className="inline-flex items-center text-sm text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"
-        >
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to Shop
-        </Link>
-        <div className="mt-6 grid gap-8 lg:grid-cols-2">
-          {/* Image Gallery */}
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: structuredData({
+            "@context": "https://schema.org",
+            "@graph": [
+              {
+                "@type": "Product",
+                name: product.name,
+                url,
+                image: product.images?.flatMap((image) =>
+                  image.asset?.url ? [image.asset.url] : [],
+                ),
+                description:
+                  product.seo?.description ||
+                  `${product.name} from the AdirEssence collection.`,
+                ...(product.sku ? { sku: product.sku } : {}),
+                brand: { "@type": "Brand", name: "AdirEssence" },
+                ...(typeof product.price === "number"
+                  ? {
+                      offers: {
+                        "@type": "Offer",
+                        url,
+                        price: product.price,
+                        priceCurrency: "NGN",
+                        availability:
+                          (product.stock || 0) > 0
+                            ? "https://schema.org/InStock"
+                            : "https://schema.org/OutOfStock",
+                        itemCondition: "https://schema.org/NewCondition",
+                      },
+                    }
+                  : {}),
+              },
+              {
+                "@type": "BreadcrumbList",
+                itemListElement: [
+                  {
+                    "@type": "ListItem",
+                    position: 1,
+                    name: "Home",
+                    item: siteUrl(),
+                  },
+                  {
+                    "@type": "ListItem",
+                    position: 2,
+                    name: "The collection",
+                    item: siteUrl("/shop"),
+                  },
+                  {
+                    "@type": "ListItem",
+                    position: 3,
+                    name: product.name,
+                    item: url,
+                  },
+                ],
+              },
+            ],
+          }),
+        }}
+      />
+      <div className="sf-width pb-16">
+        <nav className="sf-breadcrumbs" aria-label="Breadcrumb">
+          <Link href="/">Home</Link>
+          <span aria-hidden="true">/</span>
+          <Link href="/shop">The collection</Link>
+          {product.category?.slug && (
+            <>
+              <span aria-hidden="true">/</span>
+              <Link href={`/shop?category=${product.category.slug}`}>
+                {product.category.title}
+              </Link>
+            </>
+          )}
+          <span aria-hidden="true">/</span>
+          <span aria-current="page">{product.name}</span>
+        </nav>
+        <div className="sf-product-detail">
           <ProductGallery images={product.images} productName={product.name} />
-
-          {/* Product Info */}
           <ProductInfo product={product} />
         </div>
       </div>
-    </div>
+      {related.length > 0 && (
+        <section
+          className="sf-section sf-width"
+          aria-labelledby="related-heading"
+        >
+          <div className="sf-section-intro">
+            <h2 id="related-heading" className="sf-display sf-section-heading">
+              In good
+              <br />
+              company.
+            </h2>
+            <Link href="/shop" className="sf-link">
+              Explore the collection
+            </Link>
+          </div>
+          <div className="sf-product-grid">
+            {related.map((item) => (
+              <ProductCard key={item._id} product={item} />
+            ))}
+          </div>
+        </section>
+      )}
+    </>
   );
 }

@@ -14,6 +14,7 @@ interface AddToCartButtonProps {
   stock: number;
   slug: string;
   className?: string;
+  openBagOnAdd?: boolean;
 }
 
 export function AddToCartButton({
@@ -24,8 +25,9 @@ export function AddToCartButton({
   stock,
   slug,
   className,
+  openBagOnAdd = false,
 }: AddToCartButtonProps) {
-  const { addItem, updateQuantity } = useCartActions();
+  const { addItem, updateQuantity, openCart } = useCartActions();
   const cartItem = useCartItem(productId);
 
   const quantityInCart = cartItem?.quantity ?? 0;
@@ -35,6 +37,7 @@ export function AddToCartButton({
   const handleAdd = () => {
     if (quantityInCart < stock) {
       addItem({ productId, name, price, image, slug }, 1);
+      if (openBagOnAdd) openCart();
       toast.success(`Added ${name}`);
     }
   };
@@ -53,17 +56,17 @@ export function AddToCartButton({
         variant="secondary"
         className={cn("h-11 w-full", className)}
       >
-        Out of Stock
+        Sold out
       </Button>
     );
   }
 
-  // Not in cart - show Add to Basket button
+  // Not in the bag yet.
   if (quantityInCart === 0) {
     return (
       <Button onClick={handleAdd} className={cn("h-11 w-full", className)}>
         <ShoppingBag className="mr-2 h-4 w-4" />
-        Add to Basket
+        Add to bag
       </Button>
     );
   }
@@ -81,6 +84,7 @@ export function AddToCartButton({
         size="icon"
         className="h-full flex-1 rounded-r-none"
         onClick={handleDecrement}
+        aria-label={`Decrease ${name} quantity`}
       >
         <Minus className="h-4 w-4" />
       </Button>
@@ -92,6 +96,7 @@ export function AddToCartButton({
         size="icon"
         className="h-full flex-1 rounded-l-none disabled:opacity-20"
         onClick={handleAdd}
+        aria-label={`Increase ${name} quantity`}
         disabled={isAtMax}
       >
         <Plus className="h-4 w-4" />

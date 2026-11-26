@@ -1,16 +1,26 @@
-import { ProductGallerySkeleton } from "@/components/app/ProductGallerySkeleton";
-import { ProductInfoSkeleton } from "@/components/app/ProductInfoSkeleton";
-
+import { Skeleton } from "@/components/ui/skeleton";
 export default function ProductLoading() {
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="grid gap-8 lg:grid-cols-2">
-          {/* Image Gallery */}
-          <ProductGallerySkeleton />
-
-          {/* Product Info */}
-          <ProductInfoSkeleton />
+    <div className="sf-width pb-16" aria-label="Loading product">
+      <div className="sf-breadcrumbs">
+        <Skeleton className="h-4 w-48" />
+      </div>
+      <div className="sf-product-detail">
+        <Skeleton className="aspect-[3/4] w-full rounded" />
+        <div className="space-y-6 pt-10">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-9 w-3/4" />
+          <Skeleton className="h-6 w-32" />
+          <Skeleton className="h-20 w-full" />
+          <div className="flex gap-2">
+            {Array.from({ length: 4 }, (_, i) => (
+              <Skeleton key={i} className="h-11 w-12 rounded-sm" />
+            ))}
+          </div>
+          <Skeleton className="h-13 w-full rounded-sm" />
+          {Array.from({ length: 4 }, (_, i) => (
+            <Skeleton key={i} className="h-12 w-full rounded-sm" />
+          ))}
         </div>
       </div>
     </div>

@@ -57,7 +57,7 @@ export function CheckoutSuccess({ session }: CheckoutSuccessProps) {
       </div>
 
       {hasInventoryIssue && (
-        <div className="mt-8 flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
+        <div className="mt-8 flex gap-3 rounded-lg border border-orange-300 bg-orange-50 p-4 text-sm text-orange-950 dark:border-orange-800 dark:bg-orange-950/30 dark:text-orange-100">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
           <p>
             Your payment succeeded, but this order needs a manual inventory

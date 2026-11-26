@@ -9,7 +9,7 @@
     "lint": "eslint",
     "format": "biome format --write",
     "typecheck": "tsc --noEmit",
-    "test:security": "node --experimental-strip-types --experimental-default-type=module --test tests/payment-security.test.mts",
+    "test:security": "node --experimental-strip-types --test tests/payment-security.test.mts",
     "typegen": "sanity schema extract && sanity typegen generate --enforce-required-fields"
   },
   "dependencies": {

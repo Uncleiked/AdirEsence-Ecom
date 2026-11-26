@@ -3,7 +3,8 @@ import { sanityFetch } from "@/sanity/lib/live";
 import { SITE_SETTINGS_QUERY } from "@/lib/sanity/queries/landing";
 
 export const metadata = {
-  title: "Checkout | Furniture Shop",
+  title: "Checkout",
+  robots: { index: false, follow: false },
   description: "Complete your purchase",
 };
 

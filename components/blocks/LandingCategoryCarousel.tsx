@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import Image from "@/components/storefront/SanityImage";
 import { Grid2x2, ArrowRight } from "lucide-react";
 import { useEffect, useRef } from "react";
 
