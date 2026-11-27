@@ -44,8 +44,35 @@ Sanity is used directly for responsive image delivery. Body and display fonts ar
 ```powershell
 npm.cmd run typecheck
 npm.cmd run test:security
+npm.cmd run test:ai
 npm.cmd run typegen
 npm.cmd run build
 ```
 
 The design decisions, references and acceptance criteria are documented in [docs/storefront-redesign.md](docs/storefront-redesign.md). Official GreenSock skills are saved in `skills/gsap-*` for future reuse.
+
+## Floating jorts and Groq
+
+The homepage features the Sanity jorts as a floating Three.js photo sculpture.
+Move the mouse to tilt, drag sideways to rotate, or use the turn buttons. When
+the scene has keyboard focus, left/right arrows turn it and Home resets it.
+Automatic floating can be paused. Reduced motion starts static; mobile keeps
+native vertical scrolling and supports horizontal touch dragging.
+
+The new resist-dye A logo is shared by the header, footer and favicon. Official
+GSAP skills and the relevant Three.js skills are available in `skills/`.
+Implementation notes and the single-photo reverse-view limitation are in
+[docs/motion-and-groq.md](docs/motion-and-groq.md).
+
+The shopping assistant and admin insights now use **Groq**. Add these to your
+existing `.env` (or `.env.local`), then restart `npm.cmd run dev`:
+
+```dotenv
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL=openai/gpt-oss-120b
+```
+
+Get the key from [Groq Console](https://console.groq.com/keys). The model is
+optional and can be changed to another Groq model with tool-calling support.
+Keep the key server-only. Google AI credentials are no longer used. Shopping
+chat and order access retain their existing sign-in requirements.

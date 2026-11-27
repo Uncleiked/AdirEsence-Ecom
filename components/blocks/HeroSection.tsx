@@ -1,175 +1,227 @@
 "use client";
 
-import Image from "@/components/storefront/SanityImage";
-import { useRef } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { MotionLink } from "@/components/storefront/MotionLink";
-import { DyeMark } from "@/components/storefront/DyeMark";
+import { FloatingJorts } from "@/components/storefront/FloatingJorts";
 import { productImage } from "@/lib/storefront";
+import type { JortsScene } from "@/components/storefront/jorts-scene";
 import type { STOREFRONT_QUERYResult } from "@/sanity.types";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 type HeroProduct = NonNullable<
   NonNullable<STOREFRONT_QUERYResult["content"]>["heroProduct"]
 >;
+const motionQuery = "(prefers-reduced-motion: reduce)";
+const subscribe = (callback: () => void) => {
+  const media = window.matchMedia(motionQuery);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+};
 
 export function HeroSection({
   heading,
   copy,
   primary,
-  secondary,
 }: {
   heading?: string | null;
   copy?: string | null;
   primary: HeroProduct | null;
-  secondary: HeroProduct | null;
 }) {
   const root = useRef<HTMLElement>(null);
-  const primaryImage = productImage(primary?.image, 1400);
-  const secondaryImage = productImage(secondary?.image, 850);
+  const stage = useRef<HTMLDivElement>(null);
+  const scene = useRef<JortsScene | null>(null);
+  const reduced = useSyncExternalStore(
+    subscribe,
+    () => window.matchMedia(motionQuery).matches,
+    () => true,
+  );
+  const [motionOverride, setMotionOverride] = useState<boolean | null>(null);
+  const motion = motionOverride ?? !reduced;
+  const source = productImage(primary?.image, 1200);
+  const backSource = productImage(primary?.backImage, 1200);
+
   useGSAP(
-    (_context, contextSafe) => {
-      if (!contextSafe) return;
+    () => {
       const media = gsap.matchMedia();
       media.add("(prefers-reduced-motion: no-preference)", () => {
         gsap
-          .timeline({ defaults: { ease: "power3.out", duration: 1 } })
-          .from(".sf-hero-line>span", { yPercent: 110, stagger: 0.08 }, 0)
+          .timeline({ defaults: { ease: "power4.out", duration: 1.15 } })
           .from(
-            ".sf-hero-product-image",
-            { autoAlpha: 0, scale: 0.86, duration: 1.2, stagger: 0.1 },
-            0.15,
+            ".sf-hero-line > span",
+            { yPercent: 115, rotation: 4, stagger: 0.1 },
+            0.1,
           )
-          .from(".sf-hero-copy", { autoAlpha: 0, y: 15, duration: 0.6 }, 0.45);
+          .from(
+            ".sf-hero-orbit",
+            { scale: 0.6, rotation: -35, autoAlpha: 0, duration: 1.6 },
+            0.1,
+          )
+          .from(
+            ".sf-hero-copy, .sf-hero-product-link, .sf-hero-scroll",
+            { y: 24, autoAlpha: 0, stagger: 0.09, duration: 0.75 },
+            0.65,
+          );
       });
       media.add(
-        "(min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)",
+        "(min-width: 1024px) and (min-height: 760px) and (prefers-reduced-motion: no-preference)",
         () => {
-          const art = root.current?.querySelector<HTMLElement>(".sf-hero-art");
-          const pointer =
-            root.current?.querySelector<HTMLElement>(".sf-hero-pointer");
-          if (!art || !pointer) return;
-          const xTo = gsap.quickTo(pointer, "x", {
-            duration: 0.7,
-            ease: "power3.out",
-          });
-          const yTo = gsap.quickTo(pointer, "y", {
-            duration: 0.7,
-            ease: "power3.out",
-          });
-          const move = (event: PointerEvent) => {
-            const bounds = art.getBoundingClientRect();
-            xTo(((event.clientX - bounds.left) / bounds.width - 0.5) * 20);
-            yTo(((event.clientY - bounds.top) / bounds.height - 0.5) * 16);
-          };
-          const leave = () => {
-            xTo(0);
-            yTo(0);
-          };
-          art.addEventListener("pointermove", move);
-          art.addEventListener("pointerleave", leave);
-          gsap.to(".sf-hero-float", {
-            yPercent: -9,
-            rotation: -3,
-            ease: "none",
+          const progress = { value: 0 };
+          const timeline = gsap.timeline({
             scrollTrigger: {
               trigger: root.current,
-              start: "top top",
-              end: "bottom top",
-              scrub: 1,
+              pin: stage.current,
+              start: "top 80px",
+              end: () => `+=${Math.round(window.innerHeight * 0.85)}`,
+              scrub: 0.8,
+              invalidateOnRefresh: true,
             },
           });
-          const refresh = contextSafe(() => ScrollTrigger.refresh());
-          root.current
-            ?.querySelectorAll("img")
-            .forEach((img) =>
-              img.addEventListener("load", refresh, { once: true }),
+          timeline
+            .to(
+              progress,
+              {
+                value: 1,
+                ease: "none",
+                duration: 1,
+                onUpdate: () => scene.current?.setProgress(progress.value),
+              },
+              0,
+            )
+            .to(
+              ".sf-hero-title",
+              { xPercent: -18, opacity: 0, duration: 0.42, ease: "power2.in" },
+              0,
+            )
+            .fromTo(
+              ".sf-hero-chapter",
+              { autoAlpha: 0, yPercent: 35 },
+              { autoAlpha: 1, yPercent: 0, duration: 0.48, ease: "power3.out" },
+              0.4,
+            )
+            .to(
+              ".sf-hero-orbit",
+              { rotation: 95, scale: 1.16, duration: 1, ease: "none" },
+              0,
+            )
+            .to(
+              ".sf-hero-scroll-line",
+              { scaleX: 1, duration: 1, ease: "none" },
+              0,
             );
-          return () => {
-            art.removeEventListener("pointermove", move);
-            art.removeEventListener("pointerleave", leave);
-            root.current
-              ?.querySelectorAll("img")
-              .forEach((img) => img.removeEventListener("load", refresh));
-          };
+          return () => scene.current?.setProgress(0);
         },
       );
       return () => media.revert();
     },
     { scope: root },
   );
+
   const lines = (heading || "Culture.\nWorn your\nway.")
     .split("\n")
     .filter(Boolean);
   return (
-    <section ref={root} className="sf-hero" aria-label="Adire, reimagined">
-      <div className="sf-width sf-hero-inner">
-        <h1 className="sf-display sf-hero-title">
-          {lines.map((line, i) => (
-            <span className="sf-hero-line" key={i}>
-              <span>{line}</span>
-            </span>
-          ))}
-        </h1>
-        <div className="sf-hero-art">
-          <DyeMark className="sf-hero-mark" />
-          <div className="sf-hero-pointer absolute inset-0">
-            <div className="sf-hero-float absolute inset-0">
-              {secondaryImage && (
-                <div className="sf-hero-secondary">
-                  <div className="sf-hero-product-image absolute inset-0">
-                    <Image
-                      src={secondaryImage}
-                      alt={
-                        secondary?.image?.alt ||
-                        secondary?.name ||
-                        "Adire shirt"
-                      }
-                      fill
-                      sizes="(max-width: 767px) 50vw, 28vw"
-                      priority
-                      quality={85}
-                    />
-                  </div>
-                </div>
-              )}
-              {primaryImage && (
-                <div className="sf-hero-primary">
-                  <div className="sf-hero-product-image absolute inset-0">
-                    <Image
-                      src={primaryImage}
-                      alt={
-                        primary?.image?.alt ||
-                        primary?.name ||
-                        "Adire matching set"
-                      }
-                      fill
-                      sizes="(max-width: 767px) 85vw, 50vw"
-                      priority
-                      quality={85}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
+    <section ref={root} className="sf-hero-shell" aria-label="Adire, in motion">
+      <div ref={stage} className="sf-hero">
+        <div className="sf-width sf-hero-inner">
+          <h1 className="sf-display sf-hero-title">
+            {lines.map((line, i) => (
+              <span className="sf-hero-line" key={i}>
+                <span>{line}</span>
+              </span>
+            ))}
+          </h1>
+          <div className="sf-display sf-hero-chapter" aria-hidden="true">
+            Your roots.
+            <br />
+            Your rules.
           </div>
-          <div className="sf-hero-caption">
-            <span>Adire, reimagined.</span>
+          <div className="sf-hero-art">
+            <svg
+              className="sf-hero-orbit"
+              viewBox="0 0 600 600"
+              fill="none"
+              aria-hidden="true"
+            >
+              <ellipse
+                cx="300"
+                cy="300"
+                rx="271"
+                ry="242"
+                stroke="currentColor"
+                strokeWidth="1"
+                transform="rotate(-24 300 300)"
+              />
+              <ellipse
+                cx="300"
+                cy="300"
+                rx="284"
+                ry="254"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeDasharray="2 11"
+                transform="rotate(-24 300 300)"
+              />
+              <path
+                d="M108 114c67-45 126-64 192-64M491 469c-44 48-96 75-155 82"
+                stroke="currentColor"
+                strokeWidth="4"
+                strokeLinecap="round"
+              />
+            </svg>
+            {source && (
+              <FloatingJorts
+                source={source}
+                backSource={backSource}
+                alt={
+                  primary?.image?.alt ||
+                  primary?.name ||
+                  "AdirEssence blue patterned jorts"
+                }
+                motion={motion}
+                reduced={reduced}
+                controller={scene}
+                onToggleMotion={() => setMotionOverride(!motion)}
+              />
+            )}
             {primary?.slug && (
-              <a href={`/shop/products/${primary.slug}`}>{primary.name}</a>
+              <MotionLink
+                href={`/shop/products/${primary.slug}`}
+                className="sf-hero-product-link"
+              >
+                {primary.name || "Meet the jorts"}
+              </MotionLink>
             )}
           </div>
-        </div>
-        <div className="sf-hero-copy">
-          <p>
-            {copy ||
-              "Heritage in the pattern. A little you in every piece. Discover Adire made for your everyday."}
-          </p>
-          <MotionLink href="/shop" className="sf-button">
-            Find your next piece
-          </MotionLink>
+          <div className="sf-hero-copy">
+            <p>
+              {copy ||
+                "Heritage in the pattern. A little you in every piece. Adire made to move with you."}
+            </p>
+            <div className="sf-hero-actions">
+              <MotionLink
+                href={
+                  primary?.slug
+                    ? `/shop/products/${primary.slug}`
+                    : "/shop?category=shorts"
+                }
+                className="sf-button sf-button--orange"
+              >
+                Shop the jorts
+              </MotionLink>
+              <MotionLink href="#collection" className="sf-link">
+                Explore the collection
+              </MotionLink>
+            </div>
+          </div>
+          <a className="sf-hero-scroll" href="#collection">
+            <span>Keep going. Find your pattern.</span>
+            <span className="sf-hero-scroll-track">
+              <span className="sf-hero-scroll-line" />
+            </span>
+          </a>
         </div>
       </div>
     </section>

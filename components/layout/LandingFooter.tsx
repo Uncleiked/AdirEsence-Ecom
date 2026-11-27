@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { MotionLink } from "@/components/storefront/MotionLink";
-import { DyeMark } from "@/components/storefront/DyeMark";
+import { BrandMark } from "@/components/storefront/BrandMark";
 import { brandName } from "@/lib/storefront";
 import type { SITE_SETTINGS_QUERYResult } from "@/sanity.types";
 export function LandingFooter({
@@ -22,7 +22,7 @@ export function LandingFooter({
         <div className="sf-footer-top">
           <div className="sf-footer-brand">
             <Link href="/" className="sf-logo">
-              <DyeMark />
+              <BrandMark />
               <span className="sf-logo-text">{name}</span>
             </Link>
             <p>

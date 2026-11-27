@@ -31,7 +31,7 @@ import {
 import { useCartActions, useTotalItems } from "@/lib/store/cart-store-provider";
 import { useChatActions, useIsChatOpen } from "@/lib/store/chat-store-provider";
 import { MotionLink, MotionButton } from "@/components/storefront/MotionLink";
-import { DyeMark } from "@/components/storefront/DyeMark";
+import { BrandMark } from "@/components/storefront/BrandMark";
 import { ThemeToggle } from "@/components/storefront/ThemeToggle";
 import { brandName } from "@/lib/storefront";
 import type {
@@ -146,7 +146,7 @@ export function Header({
       <header className="sf-header">
         <nav className="sf-width sf-nav" aria-label="Main navigation">
           <Link href="/" className="sf-logo" aria-label={`${siteName} home`}>
-            <DyeMark />
+            <BrandMark />
             <span className="sf-logo-text">{siteName}</span>
           </Link>
           <div className="sf-nav-links">

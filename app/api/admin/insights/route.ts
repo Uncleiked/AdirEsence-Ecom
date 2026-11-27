@@ -1,5 +1,9 @@
 import { generateText } from "ai";
-import { google } from "@ai-sdk/google";
+import {
+  getGroqModel,
+  getAIErrorResponse,
+  isAIConfigured,
+} from "@/lib/ai/groq";
 import { client } from "@/sanity/lib/client";
 import { getAdminAccess } from "@/sanity/lib/auth";
 import { rateLimitHeaders, takeRateLimit } from "@/lib/security/rate-limit";
@@ -98,6 +102,16 @@ export async function GET() {
   }
 
   try {
+    if (!isAIConfigured()) {
+      return Response.json(
+        {
+          success: false,
+          error:
+            "AI insights are unavailable until the server's Groq API key is configured.",
+        },
+        { status: 503, headers: responseHeaders },
+      );
+    }
     // Calculate date ranges
     const now = new Date();
     const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
@@ -156,7 +170,7 @@ export async function GET() {
       Array.from(productSalesMap.entries()).map(([id, data]) => [
         id,
         data.totalQuantity,
-      ])
+      ]),
     );
 
     const needsRestock = productsInventory
@@ -238,14 +252,17 @@ export async function GET() {
           itemCount: o.itemCount,
         })),
         urgentOrders: unfulfilledOrders.filter(
-          (o) => getDaysSinceOrder(o.createdAt) > 2
+          (o) => getDaysSinceOrder(o.createdAt) > 2,
         ).length,
       },
     };
 
     // Generate AI insights
     const { text } = await generateText({
-      model: google("gemini-2.0-flash"),
+      model: getGroqModel(),
+      maxOutputTokens: 2400,
+      abortSignal: AbortSignal.timeout(45_000),
+      providerOptions: { groq: { reasoningFormat: "hidden" } },
       system: `You are an expert e-commerce analytics assistant. Analyze the provided store data and generate actionable insights for the store admin.
 
 Your response must be valid JSON with this exact structure:
@@ -360,13 +377,16 @@ Generate insights in the required JSON format.`,
       { headers: responseHeaders },
     );
   } catch (error) {
-    console.error("Failed to generate insights:", error);
+    const failure = getAIErrorResponse(error);
     return Response.json(
       {
         success: false,
-        error: "Failed to generate insights",
+        error:
+          failure.status === 429
+            ? "AI insights are busy. Please try again shortly."
+            : "AI insights are unavailable right now. Please try again shortly.",
       },
-      { status: 500, headers: responseHeaders },
+      { status: failure.status, headers: responseHeaders },
     );
   }
 }

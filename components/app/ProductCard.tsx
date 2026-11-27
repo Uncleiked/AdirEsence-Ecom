@@ -35,11 +35,16 @@ export function ProductCard({ product }: { product: Product }) {
             paused: true,
             defaults: { duration: 0.55, ease: "power3.out" },
           })
-          .to(".sf-card-image-main", { scale: 1.045 }, 0);
+          .to(".sf-card-image-main", { scale: 1.085, y: -8 }, 0)
+          .to(
+            ".sf-card-view",
+            { autoAlpha: 1, scale: 1, y: 0, duration: 0.35 },
+            0.05,
+          );
         if (alternate)
           timeline.to(
             ".sf-card-image--alternate",
-            { opacity: 1, scale: 1.045 },
+            { opacity: 1, scale: 1.085, y: -8 },
             0,
           );
         const enter = contextSafe(() => {
@@ -59,6 +64,34 @@ export function ProductCard({ product }: { product: Product }) {
           element.removeEventListener("focusout", leave);
         };
       });
+      media.add(
+        "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)",
+        () => {
+          const image = element.querySelector(".sf-card-media-link");
+          if (!image) return;
+          const rotate = gsap.quickTo(image, "rotation", {
+            duration: 0.65,
+            ease: "power3.out",
+          });
+          const move = (event: PointerEvent) => {
+            const rect = element.getBoundingClientRect();
+            rotate(
+              gsap.utils.clamp(
+                -1,
+                1,
+                ((event.clientX - rect.left) / rect.width - 0.5) * 2,
+              ) * 5,
+            );
+          };
+          const reset = () => rotate(0);
+          element.addEventListener("pointermove", move);
+          element.addEventListener("pointerleave", reset);
+          return () => {
+            element.removeEventListener("pointermove", move);
+            element.removeEventListener("pointerleave", reset);
+          };
+        },
+      );
       return () => media.revert();
     },
     { scope: root, dependencies: [alternate], revertOnUpdate: true },
@@ -98,6 +131,9 @@ export function ProductCard({ product }: { product: Product }) {
             </span>
           )}
         </Link>
+        <span className="sf-card-view" aria-hidden="true">
+          Meet your next favourite
+        </span>
         <div className="sf-card-wishlist">
           <WishlistButton
             productId={product._id}

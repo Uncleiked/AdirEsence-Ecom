@@ -2,8 +2,7 @@ import Image from "@/components/storefront/SanityImage";
 import { HeroSection } from "@/components/blocks/HeroSection";
 import { ProductCard } from "@/components/app/ProductCard";
 import { MotionLink } from "@/components/storefront/MotionLink";
-import { DyeMark } from "@/components/storefront/DyeMark";
-import { ScrollReveal } from "@/components/ui/scroll-reveal";
+import { HomeMotion, PatternRibbon } from "@/components/storefront/HomeMotion";
 import { productImage } from "@/lib/storefront";
 import type { STOREFRONT_QUERYResult } from "@/sanity.types";
 
@@ -17,27 +16,22 @@ export function StorefrontHome({ data }: { data: STOREFRONT_QUERYResult }) {
     products.find((p) => p.category?.slug === "two-piece") ||
     products.find((p) => p.category?.slug === "trousers") ||
     products[0];
-  const shirt = products.find(
-    (p) => p.category?.slug === "shirts" && p._id !== mainProduct?._id,
-  );
+  const jorts =
+    [...products, ...data.products].find((p) => /jorts?/i.test(p.name || "")) ||
+    [...products, ...data.products].find((p) => p.category?.slug === "shorts");
   const primary =
-    content?.heroProduct ||
-    (mainProduct
+    (content?.heroProduct?.categorySlug === "shorts" ||
+    /jorts?/i.test(content?.heroProduct?.name || "")
+      ? content?.heroProduct
+      : null) ||
+    (jorts
       ? {
-          _id: mainProduct._id,
-          name: mainProduct.name,
-          slug: mainProduct.slug,
-          image: mainProduct.images?.[0] || null,
-        }
-      : null);
-  const secondary =
-    content?.secondaryProduct ||
-    (shirt
-      ? {
-          _id: shirt._id,
-          name: shirt.name,
-          slug: shirt.slug,
-          image: shirt.images?.[0] || null,
+          _id: jorts._id,
+          name: jorts.name,
+          slug: jorts.slug,
+          categorySlug: jorts.category?.slug || null,
+          image: jorts.images?.[0] || null,
+          backImage: jorts.images?.[1] || null,
         }
       : null);
   const storyImage =
@@ -45,22 +39,16 @@ export function StorefrontHome({ data }: { data: STOREFRONT_QUERYResult }) {
     data.about?.image ||
     productImage(mainProduct?.images?.[0], 1000);
   return (
-    <>
+    <HomeMotion>
       <HeroSection
         heading={content?.heroHeading}
         copy={content?.heroCopy}
         primary={primary}
-        secondary={secondary}
       />
-      <div className="sf-values">
-        <span>Heritage patterns</span>
-        <DyeMark />
-        <span>Everyday expression</span>
-        <DyeMark />
-        <span>Always your own</span>
-      </div>
+      <PatternRibbon />
       <section
         className="sf-section sf-width"
+        id="collection"
         aria-labelledby="featured-heading"
       >
         <div className="sf-section-intro">
@@ -159,7 +147,7 @@ export function StorefrontHome({ data }: { data: STOREFRONT_QUERYResult }) {
               />
             )}
           </div>
-          <ScrollReveal animation="fade-up" duration={0.7}>
+          <div>
             <div className="sf-story-copy">
               <h2 className="sf-display" id="story-heading">
                 {content?.storyHeading || "Old roots.\nNew expression."}
@@ -173,7 +161,7 @@ export function StorefrontHome({ data }: { data: STOREFRONT_QUERYResult }) {
                 Meet AdirEssence
               </MotionLink>
             </div>
-          </ScrollReveal>
+          </div>
         </div>
       </section>
       {products.length > 4 && (
@@ -201,6 +189,6 @@ export function StorefrontHome({ data }: { data: STOREFRONT_QUERYResult }) {
           </div>
         </section>
       )}
-    </>
+    </HomeMotion>
   );
 }

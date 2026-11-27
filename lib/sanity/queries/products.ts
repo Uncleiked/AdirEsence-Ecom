@@ -352,6 +352,7 @@ export const OUT_OF_STOCK_PRODUCTS_QUERY = defineQuery(`*[
  */
 export const AI_SEARCH_PRODUCTS_QUERY = defineQuery(`*[
   _type == "product"
+  && (name match "*adire*" || category->slug.current in ["shirts", "trousers", "shorts", "jorts", "skirts", "two-piece", "ties"])
   && (
     $searchQuery == ""
     || name match $searchQuery + "*"

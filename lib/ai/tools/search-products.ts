@@ -14,14 +14,14 @@ const productSearchSchema = z.object({
     .optional()
     .default("")
     .describe(
-      "Search term to find products by name, description, or category (e.g., 'oak table', 'leather sofa', 'dining')"
+      "Search words for Adire clothing or accessories, for example 'jorts', 'shirt' or 'Adire'. Leave empty to browse a category.",
     ),
   category: z
     .string()
     .optional()
     .default("")
     .describe(
-      "Filter by category slug (e.g., 'sofas', 'tables', 'chairs', 'storage')"
+      "Category slug: shirts, trousers, shorts (includes jorts), skirts, two-piece, or ties. Leave empty for all clothing.",
     ),
   material: z
     .enum(["any", ...MATERIAL_VALUES])
@@ -47,7 +47,7 @@ const productSearchSchema = z.object({
 
 export const searchProductsTool = tool({
   description:
-    "Search for products in the furniture store. Can search by name, description, or category, and filter by material, color, and price range. Returns product details including stock availability.",
+    "Search the real AdirEssence clothing and accessories catalog by name, garment category, material, colour and NGN price. Returns product links and actual stock availability.",
   inputSchema: productSearchSchema,
   execute: async ({ query, category, material, color, minPrice, maxPrice }) => {
     // Normalize "any" sentinel values to empty strings for Sanity query

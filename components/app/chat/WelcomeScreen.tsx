@@ -1,4 +1,5 @@
 import { Sparkles, Package, Search } from "lucide-react";
+import { SignInButton } from "@clerk/nextjs";
 
 interface WelcomeScreenProps {
   onSuggestionClick: (message: { text: string }) => void;
@@ -34,6 +35,13 @@ export function WelcomeScreen({
           ? "I can help you find Adire pieces, check your orders, and track deliveries."
           : "I can help you find Adire pieces by style, material, color, or price. Just ask!"}
       </p>
+      {!isSignedIn && (
+        <SignInButton mode="modal">
+          <button type="button" className="sf-button mt-4">
+            Sign in to chat
+          </button>
+        </SignInButton>
+      )}
 
       {/* Product suggestions */}
       <div className="mt-6 w-full max-w-sm">

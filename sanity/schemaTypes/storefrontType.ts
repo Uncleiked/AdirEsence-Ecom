@@ -32,16 +32,23 @@ export const storefrontType = defineType({
     }),
     defineField({
       name: "heroProduct",
-      title: "Main Hero Product",
+      title: "Floating Hero Jorts",
       type: "reference",
       to: [{ type: "product" }],
+      options: {
+        filter: 'category->slug.current == "shorts" || name match "*jort*"',
+      },
       group: "hero",
       description:
-        "Choose a product with a clear garment cutout. Its real product image and link appear in the hero.",
+        "Choose the jorts. A transparent first image creates the floating sculpture; an optional second image textures the reverse. The homepage finds your jorts automatically when this is empty.",
     }),
     defineField({
       name: "secondaryProduct",
       title: "Second Hero Product",
+      hidden: true,
+      deprecated: {
+        reason: "The hero now displays one interactive pair of jorts.",
+      },
       type: "reference",
       to: [{ type: "product" }],
       group: "hero",

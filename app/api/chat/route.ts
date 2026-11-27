@@ -3,6 +3,13 @@ import { auth } from "@clerk/nextjs/server";
 import { z } from "zod";
 import { createShoppingAgent } from "@/lib/ai/shopping-agent";
 import { rateLimitHeaders, takeRateLimit } from "@/lib/security/rate-limit";
+import {
+  AI_UNAVAILABLE_MESSAGE,
+  getAIErrorResponse,
+  isAIConfigured,
+} from "@/lib/ai/groq";
+
+export const maxDuration = 60;
 
 const MAX_CHAT_BYTES = 64 * 1024;
 const chatRequestSchema = z
@@ -76,14 +83,30 @@ export async function POST(request: Request) {
     );
   }
 
-  const agent = createShoppingAgent({ userId });
-  const response = await createAgentUIStreamResponse({
-    agent,
-    uiMessages: parsed.data.messages as UIMessage[],
-  });
-
-  for (const [name, value] of Object.entries(responseHeaders)) {
-    response.headers.set(name, value);
+  if (!isAIConfigured()) {
+    return Response.json(
+      { error: AI_UNAVAILABLE_MESSAGE },
+      { status: 503, headers: responseHeaders },
+    );
   }
-  return response;
+
+  try {
+    const response = await createAgentUIStreamResponse({
+      agent: createShoppingAgent({ userId }),
+      uiMessages: parsed.data.messages as UIMessage[],
+      abortSignal: request.signal,
+      timeout: 45_000,
+      sendReasoning: false,
+      onError: (error) => getAIErrorResponse(error).message,
+    });
+    for (const [name, value] of Object.entries(responseHeaders))
+      response.headers.set(name, value);
+    return response;
+  } catch (error) {
+    const failure = getAIErrorResponse(error);
+    return Response.json(
+      { error: failure.message },
+      { status: failure.status, headers: responseHeaders },
+    );
+  }
 }

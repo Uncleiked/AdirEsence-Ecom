@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { useChat, type UIMessage as Message } from "@ai-sdk/react";
-import { useAuth } from "@clerk/nextjs";
+import { useState, useRef, useEffect, useCallback } from "react";
+import { useChat } from "@ai-sdk/react";
+import type { ShoppingAgentMessage as Message } from "@/lib/ai/shopping-agent";
+import { useAuth, useClerk } from "@clerk/nextjs";
 import { Sparkles, Send, Loader2, X, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,11 +26,24 @@ export function ChatSheet() {
   const { closeChat, clearPendingMessage } = useChatActions();
   const pendingMessage = usePendingMessage();
   const { isSignedIn } = useAuth();
+  const { openSignIn } = useClerk();
   const [input, setInput] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const { messages, sendMessage, status } = useChat();
+  const { messages, sendMessage, status, error, regenerate, clearError } =
+    useChat<Message>();
   const isLoading = status === "streaming" || status === "submitted";
+  const sendChatMessage = useCallback(
+    (message: { text: string }) => {
+      if (!isSignedIn) {
+        void openSignIn();
+        return;
+      }
+      clearError();
+      void sendMessage(message);
+    },
+    [isSignedIn, openSignIn, clearError, sendMessage],
+  );
 
   // Auto-scroll to bottom when new messages arrive or streaming updates
   // biome-ignore lint/correctness/useExhaustiveDependencies: trigger scroll on message/loading changes
@@ -39,18 +53,27 @@ export function ChatSheet() {
 
   // Handle pending message - send it when chat opens
   useEffect(() => {
-    if (isOpen && pendingMessage && !isLoading) {
+    if (isOpen && pendingMessage && !isLoading && isSignedIn) {
+      clearError();
       sendMessage({ text: pendingMessage });
       clearPendingMessage();
     }
-  }, [isOpen, pendingMessage, isLoading, sendMessage, clearPendingMessage]);
+  }, [
+    isOpen,
+    pendingMessage,
+    isLoading,
+    isSignedIn,
+    sendMessage,
+    clearPendingMessage,
+    clearError,
+  ]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isLoading) return;
 
-    sendMessage({ text: input });
-    setInput("");
+    sendChatMessage({ text: input });
+    if (isSignedIn) setInput("");
   };
 
   if (!isOpen) return null;
@@ -73,7 +96,12 @@ export function ChatSheet() {
               <Sparkles className="h-5 w-5 text-orange-500" />
               Shopping Assistant
             </div>
-            <Button variant="ghost" size="icon" onClick={closeChat}>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={closeChat}
+              aria-label="Close shopping assistant"
+            >
               <X className="h-4 w-4" />
             </Button>
           </div>
@@ -83,7 +111,7 @@ export function ChatSheet() {
         <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
           {messages.length === 0 ? (
             <WelcomeScreen
-              onSuggestionClick={sendMessage}
+              onSuggestionClick={sendChatMessage}
               isSignedIn={isSignedIn ?? false}
             />
           ) : (
@@ -142,6 +170,30 @@ export function ChatSheet() {
           )}
         </div>
 
+        {error && (
+          <div
+            role="alert"
+            className="mx-4 mb-3 rounded-xl border border-orange-300 bg-orange-50 p-4 text-sm text-zinc-900 dark:border-orange-800 dark:bg-orange-950 dark:text-zinc-100"
+          >
+            <p>
+              The assistant couldn’t reply. Please try again shortly, or{" "}
+              <a href="/contact" className="underline">
+                contact us
+              </a>{" "}
+              for help.
+            </p>
+            <button
+              type="button"
+              className="mt-2 min-h-11 font-semibold underline underline-offset-4"
+              onClick={() => {
+                clearError();
+                void regenerate();
+              }}
+            >
+              Try again
+            </button>
+          </div>
+        )}
         {/* Input */}
         <div className="border-t border-zinc-200 px-4 py-4 dark:border-zinc-800">
           <form onSubmit={handleSubmit} className="flex gap-2">
@@ -149,12 +201,14 @@ export function ChatSheet() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask about the collection..."
+              aria-label="Message the shopping assistant"
               disabled={isLoading}
               className="flex-1"
             />
             <Button
               type="submit"
               size="icon"
+              aria-label="Send message"
               disabled={!input.trim() || isLoading}
             >
               {isLoading ? (

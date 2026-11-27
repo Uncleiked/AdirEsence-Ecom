@@ -4,8 +4,10 @@ export const STOREFRONT_QUERY = defineQuery(`{
   "content": *[_type == "storefront"] | order(_updatedAt desc)[0] {
     heroHeading, heroCopy, collectionHeading, storyHeading, storyCopy,
     "storyImage": storyImage{alt, crop, hotspot, asset->{_id, url}},
-    heroProduct->{_id, name, "slug": slug.current, "image": images[0]{alt, crop, hotspot, asset->{_id, url}}},
-    secondaryProduct->{_id, name, "slug": slug.current, "image": images[0]{alt, crop, hotspot, asset->{_id, url}}},
+    heroProduct->{_id, name, "slug": slug.current, "categorySlug": category->slug.current,
+      "image": images[0]{alt, crop, hotspot, asset->{_id, url}},
+      "backImage": images[1]{alt, crop, hotspot, asset->{_id, url}}
+    },
     featuredProducts[]->{
       _id, name, "slug": slug.current, price, stock, material, color,
       "images": images[0...4]{_key, alt, crop, hotspot, asset->{_id, url}},

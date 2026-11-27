@@ -1,11 +1,20 @@
-import { type Tool, ToolLoopAgent } from "ai";
-import { google } from "@ai-sdk/google";
+import {
+  type InferAgentUIMessage,
+  type Tool,
+  ToolLoopAgent,
+  stepCountIs,
+} from "ai";
+import { getGroqModel } from "./groq";
 import { searchProductsTool } from "./tools/search-products";
 import { createGetMyOrdersTool } from "./tools/get-my-orders";
 
 interface ShoppingAgentOptions {
   userId: string | null;
 }
+
+export type ShoppingAgentMessage = InferAgentUIMessage<
+  ReturnType<typeof createShoppingAgent>
+>;
 
 const baseInstructions = `You are the shopping assistant for AdirEssence, an Adire clothing and accessories store. Help customers find pieces, understand sizing and locate their orders.
 
@@ -78,8 +87,11 @@ export function createShoppingAgent({ userId }: ShoppingAgentOptions) {
   }
 
   return new ToolLoopAgent({
-    model: google("gemini-2.0-flash"),
+    model: getGroqModel(),
     instructions,
     tools,
+    stopWhen: stepCountIs(4),
+    maxOutputTokens: 1600,
+    providerOptions: { groq: { reasoningFormat: "hidden" } },
   });
 }
