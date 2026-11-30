@@ -4,6 +4,7 @@ import { SignInButton } from "@clerk/nextjs";
 interface WelcomeScreenProps {
   onSuggestionClick: (message: { text: string }) => void;
   isSignedIn: boolean;
+  onSignIn?: () => void;
 }
 
 const productSuggestions = [
@@ -21,9 +22,10 @@ const orderSuggestions = [
 export function WelcomeScreen({
   onSuggestionClick,
   isSignedIn,
+  onSignIn,
 }: WelcomeScreenProps) {
   return (
-    <div className="flex h-full flex-col items-center justify-center text-center px-4">
+    <div className="flex min-h-full flex-col items-center justify-center text-center px-4 py-2">
       <div className="rounded-full bg-orange-100 p-4 dark:bg-orange-900/30">
         <Sparkles className="h-8 w-8 text-orange-500" />
       </div>
@@ -37,7 +39,7 @@ export function WelcomeScreen({
       </p>
       {!isSignedIn && (
         <SignInButton mode="modal">
-          <button type="button" className="sf-button mt-4">
+          <button type="button" className="sf-button mt-4" onClick={onSignIn}>
             Sign in to chat
           </button>
         </SignInButton>

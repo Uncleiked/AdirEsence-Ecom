@@ -3,6 +3,7 @@ export interface PurchasedItem {
   name: string;
   quantity: number;
   unitPrice: number;
+  customization?: import("../customization/fabrics.ts").FabricSelection;
 }
 
 export type AggregatedPurchasedItem = PurchasedItem;
@@ -26,6 +27,8 @@ export function aggregatePurchasedItems(
   const aggregated = new Map<string, AggregatedPurchasedItem>();
 
   for (const item of items) {
+    // Made-to-order pieces consume pooled fabric, not finished garment stock.
+    if (item.customization) continue;
     const current = aggregated.get(item.productId);
     if (current) {
       current.quantity += item.quantity;

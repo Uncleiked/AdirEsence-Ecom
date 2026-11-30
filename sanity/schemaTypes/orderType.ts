@@ -29,6 +29,19 @@ export const orderType = defineType({
           type: "object",
           fields: [
             defineField({
+              name: "customization",
+              title: "Colour & Pattern at Purchase",
+              type: "fabricSelection",
+              readOnly: true,
+            }),
+            defineField({
+              name: "fabricMaterial",
+              title: "Fabric Inventory Record",
+              type: "reference",
+              to: [{ type: "fabricMaterial" }],
+              readOnly: true,
+            }),
+            defineField({
               name: "product",
               type: "reference",
               to: [{ type: "product" }],
@@ -87,7 +100,11 @@ export const orderType = defineType({
                   },
                 }),
                 defineField({ name: "waist", type: "number" }),
-                defineField({ name: "hip", title: "Hip / seat", type: "number" }),
+                defineField({
+                  name: "hip",
+                  title: "Hip / seat",
+                  type: "number",
+                }),
                 defineField({ name: "length", type: "number" }),
                 defineField({
                   name: "lengthType",
@@ -240,6 +257,17 @@ export const orderType = defineType({
                 defineField({ name: "name", type: "string" }),
                 defineField({ name: "requested", type: "number" }),
                 defineField({ name: "available", type: "number" }),
+                defineField({
+                  name: "unit",
+                  title: "Stock Unit",
+                  type: "string",
+                  options: {
+                    list: [
+                      { title: "Metres", value: "m" },
+                      { title: "Pieces", value: "pieces" },
+                    ],
+                  },
+                }),
               ],
             }),
           ],

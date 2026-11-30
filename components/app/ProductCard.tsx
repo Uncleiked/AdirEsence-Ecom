@@ -11,12 +11,14 @@ import { AddToCartButton } from "@/components/app/AddToCartButton";
 import { resolveGarmentSizingMode } from "@/lib/sizing/garment-sizing";
 import { WishlistButton } from "@/components/storefront/WishlistButton";
 import { MotionLink } from "@/components/storefront/MotionLink";
+import { useStorefrontMotion } from "@/components/storefront/MotionProvider";
 import type { FILTER_PRODUCTS_BY_NAME_QUERYResult } from "@/sanity.types";
 
 gsap.registerPlugin(useGSAP);
 type Product = FILTER_PRODUCTS_BY_NAME_QUERYResult[number];
 
 export function ProductCard({ product }: { product: Product }) {
+  const { enabled } = useStorefrontMotion();
   const root = useRef<HTMLElement>(null);
   const images = (product.images ?? []).filter((image) => image.asset?.url);
   const main = productImage(images[0], 750);
@@ -25,11 +27,11 @@ export function ProductCard({ product }: { product: Product }) {
   const stock = product.stock ?? 0;
   useGSAP(
     (_context, contextSafe) => {
-      if (!contextSafe) return;
+      if (!contextSafe || !enabled) return;
       const element = root.current;
       if (!element) return;
       const media = gsap.matchMedia();
-      media.add("(prefers-reduced-motion: no-preference)", () => {
+      media.add("(min-width: 0px)", () => {
         const timeline = gsap
           .timeline({
             paused: true,
@@ -64,37 +66,34 @@ export function ProductCard({ product }: { product: Product }) {
           element.removeEventListener("focusout", leave);
         };
       });
-      media.add(
-        "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)",
-        () => {
-          const image = element.querySelector(".sf-card-media-link");
-          if (!image) return;
-          const rotate = gsap.quickTo(image, "rotation", {
-            duration: 0.65,
-            ease: "power3.out",
-          });
-          const move = (event: PointerEvent) => {
-            const rect = element.getBoundingClientRect();
-            rotate(
-              gsap.utils.clamp(
-                -1,
-                1,
-                ((event.clientX - rect.left) / rect.width - 0.5) * 2,
-              ) * 5,
-            );
-          };
-          const reset = () => rotate(0);
-          element.addEventListener("pointermove", move);
-          element.addEventListener("pointerleave", reset);
-          return () => {
-            element.removeEventListener("pointermove", move);
-            element.removeEventListener("pointerleave", reset);
-          };
-        },
-      );
+      media.add("(hover: hover) and (pointer: fine)", () => {
+        const image = element.querySelector(".sf-card-media-link");
+        if (!image) return;
+        const rotate = gsap.quickTo(image, "rotation", {
+          duration: 0.65,
+          ease: "power3.out",
+        });
+        const move = (event: PointerEvent) => {
+          const rect = element.getBoundingClientRect();
+          rotate(
+            gsap.utils.clamp(
+              -1,
+              1,
+              ((event.clientX - rect.left) / rect.width - 0.5) * 2,
+            ) * 5,
+          );
+        };
+        const reset = () => rotate(0);
+        element.addEventListener("pointermove", move);
+        element.addEventListener("pointerleave", reset);
+        return () => {
+          element.removeEventListener("pointermove", move);
+          element.removeEventListener("pointerleave", reset);
+        };
+      });
       return () => media.revert();
     },
-    { scope: root, dependencies: [alternate], revertOnUpdate: true },
+    { scope: root, dependencies: [alternate, enabled], revertOnUpdate: true },
   );
   return (
     <article className="sf-product-card" ref={root}>
@@ -140,7 +139,9 @@ export function ProductCard({ product }: { product: Product }) {
             name={product.name || "piece"}
           />
         </div>
-        {stock <= 0 && <span className="sf-card-status">Sold out</span>}
+        {!(product.price && product.price > 0) && (
+          <span className="sf-card-status">New design</span>
+        )}
       </div>
       <p className="sf-card-category">
         {product.category?.title || "The collection"}
@@ -149,11 +150,17 @@ export function ProductCard({ product }: { product: Product }) {
         <Link href={`/shop/products/${product.slug}`}>
           <h3>{product.name}</h3>
         </Link>
-        <p>{formatPrice(product.price)}</p>
+        <p>
+          {product.price && product.price > 0
+            ? formatPrice(product.price)
+            : "Price on request"}
+        </p>
       </div>
       <div className="sf-card-purchase">
         {stock <= 0 ? (
-          <span>Currently unavailable</span>
+          <MotionLink href={`/shop/products/${product.slug}`}>
+            Explore this design
+          </MotionLink>
         ) : sizingMode === "none" ? (
           <AddToCartButton
             productId={product._id}

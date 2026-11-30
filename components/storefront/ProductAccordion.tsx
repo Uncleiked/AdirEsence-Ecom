@@ -3,6 +3,7 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
+import { useStorefrontMotion } from "./MotionProvider";
 
 gsap.registerPlugin(useGSAP);
 
@@ -16,6 +17,7 @@ export function ProductAccordion({
   defaultOpen?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const { enabled } = useStorefrontMotion();
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -31,7 +33,7 @@ export function ProductAccordion({
       button.current?.focus();
     element.inert = !next;
     gsap.killTweensOf([element, icon.current]);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!enabled) {
       element.hidden = !next;
       gsap.set(element, { height: "auto", opacity: 1 });
       gsap.set(icon.current, { rotation: next ? 45 : 0 });

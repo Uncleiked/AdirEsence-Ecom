@@ -17,6 +17,13 @@ import {
   paystackSuccessfulTransactionSchema,
 } from "@/lib/payments/paystack-order";
 import { getPaystackOrderIdentity } from "@/lib/payments/paystack-reference";
+import { FABRIC_MATERIALS_QUERY } from "@/lib/sanity/queries/fabrics";
+import {
+  resolveFabricSelection,
+  findFabricShortages,
+  type FabricMaterial,
+  type FabricProduct,
+} from "@/lib/customization/fabrics";
 import {
   resolveGarmentSizingMode,
   validateProductSizing,
@@ -34,7 +41,7 @@ interface CheckoutResult {
   error?: string;
 }
 
-interface CheckoutProduct {
+interface CheckoutProduct extends FabricProduct {
   _id: string;
   name?: string | null;
   price?: number | null;
@@ -169,7 +176,15 @@ export async function createCheckoutSession(
     const products = await client.fetch<CheckoutProduct[]>(
       PRODUCTS_BY_IDS_QUERY,
       { ids: productIds },
+      { cache: "no-store", stega: false },
     );
+    const materials = parsedItems.some((item) => item.customization)
+      ? await client.fetch<FabricMaterial[]>(
+          FABRIC_MATERIALS_QUERY,
+          {},
+          { cache: "no-store", stega: false },
+        )
+      : [];
     const productById = new Map(
       products.map((product) => [product._id, product]),
     );
@@ -191,7 +206,7 @@ export async function createCheckoutSession(
       if (
         typeof unitPrice !== "number" ||
         !Number.isFinite(unitPrice) ||
-        unitPrice < 0
+        unitPrice <= 0
       ) {
         validationErrors.push(
           `"${product.name ?? item.name}" does not have a valid price`,
@@ -213,6 +228,21 @@ export async function createCheckoutSession(
         continue;
       }
 
+      let customization;
+      if (item.customization) {
+        try {
+          customization = resolveFabricSelection(
+            product,
+            item.customization,
+            materials,
+          );
+        } catch (error) {
+          validationErrors.push(
+            `${product.name ?? item.name}: ${error instanceof Error ? error.message : "Fabric unavailable."}`,
+          );
+          continue;
+        }
+      }
       orderItems.push({
         productId: product._id,
         name: product.name ?? item.name,
@@ -220,11 +250,13 @@ export async function createCheckoutSession(
         unitPrice,
         ...(item.sizing ? { sizing: item.sizing } : {}),
         ...(item.alphaSize ? { alphaSize: item.alphaSize } : {}),
+        ...(customization ? { customization } : {}),
       });
-      requestedByProduct.set(
-        product._id,
-        (requestedByProduct.get(product._id) ?? 0) + item.quantity,
-      );
+      if (!customization)
+        requestedByProduct.set(
+          product._id,
+          (requestedByProduct.get(product._id) ?? 0) + item.quantity,
+        );
       subtotal += unitPrice * item.quantity;
     }
 
@@ -245,6 +277,11 @@ export async function createCheckoutSession(
       }
     }
 
+    for (const shortage of findFabricShortages(orderItems, materials)) {
+      validationErrors.push(
+        `${shortage.name}: not enough fabric is available for the pieces in your bag. Please reduce the quantity or choose another fabric.`,
+      );
+    }
     if (validationErrors.length > 0) {
       return { success: false, error: validationErrors.join(". ") };
     }
@@ -283,7 +320,7 @@ export async function createCheckoutSession(
       userId,
     );
     const metadata: PaystackCheckoutMetadata = {
-      version: 3,
+      version: 4,
       clerkUserId: userId,
       userEmail,
       sanityCustomerId,

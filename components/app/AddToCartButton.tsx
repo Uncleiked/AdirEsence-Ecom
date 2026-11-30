@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useCartActions, useCartItem } from "@/lib/store/cart-store-provider";
 import { cn } from "@/lib/utils";
+import { usePurchaseFabric } from "@/components/storefront/ProductCustomization";
+import { createCartLineId } from "@/lib/sizing/garment-sizing";
 
 interface AddToCartButtonProps {
   productId: string;
@@ -22,29 +24,49 @@ export function AddToCartButton({
   name,
   price,
   image,
-  stock,
+  stock: originalStock,
   slug,
   className,
   openBagOnAdd = false,
 }: AddToCartButtonProps) {
   const { addItem, updateQuantity, openCart } = useCartActions();
-  const cartItem = useCartItem(productId);
+  const { stock, customization, blockedLabel, interactive } = usePurchaseFabric(
+    originalStock,
+    price,
+  );
+  const lineId = createCartLineId(
+    productId,
+    undefined,
+    undefined,
+    customization,
+  );
+  const cartItem = useCartItem(lineId);
 
   const quantityInCart = cartItem?.quantity ?? 0;
   const isOutOfStock = stock <= 0;
   const isAtMax = quantityInCart >= stock;
 
   const handleAdd = () => {
-    if (quantityInCart < stock) {
-      addItem({ productId, name, price, image, slug }, 1);
+    if (interactive && quantityInCart < stock) {
+      addItem(
+        {
+          productId,
+          name,
+          price,
+          image,
+          slug,
+          ...(customization ? { customization } : {}),
+        },
+        1,
+      );
       if (openBagOnAdd) openCart();
       toast.success(`Added ${name}`);
     }
   };
 
   const handleDecrement = () => {
-    if (quantityInCart > 0) {
-      updateQuantity(productId, quantityInCart - 1);
+    if (interactive && quantityInCart > 0) {
+      updateQuantity(lineId, quantityInCart - 1);
     }
   };
 
@@ -56,7 +78,7 @@ export function AddToCartButton({
         variant="secondary"
         className={cn("h-11 w-full", className)}
       >
-        Sold out
+        {blockedLabel || "Sold out"}
       </Button>
     );
   }
@@ -64,7 +86,11 @@ export function AddToCartButton({
   // Not in the bag yet.
   if (quantityInCart === 0) {
     return (
-      <Button onClick={handleAdd} className={cn("h-11 w-full", className)}>
+      <Button
+        onClick={handleAdd}
+        disabled={!interactive}
+        className={cn("h-11 w-full", className)}
+      >
         <ShoppingBag className="mr-2 h-4 w-4" />
         Add to bag
       </Button>
@@ -84,6 +110,7 @@ export function AddToCartButton({
         size="icon"
         className="h-full flex-1 rounded-r-none"
         onClick={handleDecrement}
+        disabled={!interactive}
         aria-label={`Decrease ${name} quantity`}
       >
         <Minus className="h-4 w-4" />
@@ -97,7 +124,7 @@ export function AddToCartButton({
         className="h-full flex-1 rounded-l-none disabled:opacity-20"
         onClick={handleAdd}
         aria-label={`Increase ${name} quantity`}
-        disabled={isAtMax}
+        disabled={!interactive || isAtMax}
       >
         <Plus className="h-4 w-4" />
       </Button>

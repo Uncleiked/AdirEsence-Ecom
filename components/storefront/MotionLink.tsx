@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, type ComponentProps, type RefObject } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
+import { useStorefrontMotion } from "./MotionProvider";
 
 gsap.registerPlugin(useGSAP);
 
@@ -28,13 +29,14 @@ export function RollText({ children }: { children: string }) {
 }
 
 function useRollingText(ref: RefObject<HTMLElement | null>) {
+  const { enabled } = useStorefrontMotion();
   useGSAP(
     (_context, contextSafe) => {
-      if (!contextSafe) return;
+      if (!contextSafe || !enabled) return;
       const element = ref.current;
       if (!element) return;
       const media = gsap.matchMedia();
-      media.add("(prefers-reduced-motion: no-preference)", () => {
+      media.add("(min-width: 0px)", () => {
         const timeline = gsap
           .timeline({
             paused: true,
@@ -66,7 +68,7 @@ function useRollingText(ref: RefObject<HTMLElement | null>) {
       });
       return () => media.revert();
     },
-    { scope: ref },
+    { scope: ref, dependencies: [enabled], revertOnUpdate: true },
   );
 }
 

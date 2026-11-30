@@ -8,6 +8,7 @@ import { AppShell } from "@/components/app/AppShell";
 import { CartSheet } from "@/components/app/CartSheet";
 import { ChatSheet } from "@/components/app/ChatSheet";
 import { Toaster } from "@/components/ui/sonner";
+import { MotionProvider } from "@/components/storefront/MotionProvider";
 import type {
   ALL_CATEGORIES_QUERYResult,
   SITE_SETTINGS_QUERYResult,
@@ -29,21 +30,23 @@ export function CommerceShell({
     );
   }, []);
   return (
-    <CartStoreProvider>
-      <ChatStoreProvider>
-        <div className="storefront">
-          <AppShell>
-            <Header settings={settings} categories={categories} />
-            <main id="main-content" tabIndex={-1}>
-              {children}
-            </main>
-            {footer}
-          </AppShell>
-          <CartSheet />
-          <ChatSheet />
-          <Toaster position="bottom-center" />
-        </div>
-      </ChatStoreProvider>
-    </CartStoreProvider>
+    <MotionProvider>
+      <CartStoreProvider>
+        <ChatStoreProvider>
+          <div className="storefront">
+            <AppShell>
+              <Header settings={settings} categories={categories} />
+              <main id="main-content" tabIndex={-1}>
+                {children}
+              </main>
+              {footer}
+            </AppShell>
+            <CartSheet />
+            <ChatSheet />
+            <Toaster position="bottom-center" />
+          </div>
+        </ChatStoreProvider>
+      </CartStoreProvider>
+    </MotionProvider>
   );
 }

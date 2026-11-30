@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef } from "react";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { MotionLink } from "@/components/storefront/MotionLink";
 import { FloatingJorts } from "@/components/storefront/FloatingJorts";
+import { useStorefrontMotion } from "@/components/storefront/MotionProvider";
 import { productImage } from "@/lib/storefront";
 import type { JortsScene } from "@/components/storefront/jorts-scene";
 import type { STOREFRONT_QUERYResult } from "@/sanity.types";
@@ -14,12 +15,6 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 type HeroProduct = NonNullable<
   NonNullable<STOREFRONT_QUERYResult["content"]>["heroProduct"]
 >;
-const motionQuery = "(prefers-reduced-motion: reduce)";
-const subscribe = (callback: () => void) => {
-  const media = window.matchMedia(motionQuery);
-  media.addEventListener("change", callback);
-  return () => media.removeEventListener("change", callback);
-};
 
 export function HeroSection({
   heading,
@@ -33,20 +28,15 @@ export function HeroSection({
   const root = useRef<HTMLElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const scene = useRef<JortsScene | null>(null);
-  const reduced = useSyncExternalStore(
-    subscribe,
-    () => window.matchMedia(motionQuery).matches,
-    () => true,
-  );
-  const [motionOverride, setMotionOverride] = useState<boolean | null>(null);
-  const motion = motionOverride ?? !reduced;
+  const { enabled: motion, reduced, toggle } = useStorefrontMotion();
   const source = productImage(primary?.image, 1200);
   const backSource = productImage(primary?.backImage, 1200);
 
   useGSAP(
     () => {
+      if (!motion) return;
       const media = gsap.matchMedia();
-      media.add("(prefers-reduced-motion: no-preference)", () => {
+      media.add("(min-width: 0px)", () => {
         gsap
           .timeline({ defaults: { ease: "power4.out", duration: 1.15 } })
           .from(
@@ -66,7 +56,7 @@ export function HeroSection({
           );
       });
       media.add(
-        "(min-width: 1024px) and (min-height: 760px) and (prefers-reduced-motion: no-preference)",
+        "(min-width: 1200px) and (min-height: 760px) and (hover: hover) and (pointer: fine)",
         () => {
           const progress = { value: 0 };
           const timeline = gsap.timeline({
@@ -102,7 +92,7 @@ export function HeroSection({
               0.4,
             )
             .to(
-              ".sf-hero-orbit",
+              ".sf-hero-orbit-scroll",
               { rotation: 95, scale: 1.16, duration: 1, ease: "none" },
               0,
             )
@@ -114,9 +104,46 @@ export function HeroSection({
           return () => scene.current?.setProgress(0);
         },
       );
+      media.add(
+        "(max-width: 1199px), (max-height: 759px), (hover: none), (pointer: coarse)",
+        () => {
+          const progress = { value: 0 };
+          gsap
+            .timeline({
+              scrollTrigger: {
+                trigger: root.current,
+                start: "top top",
+                end: "bottom top",
+                scrub: 0.65,
+                invalidateOnRefresh: true,
+              },
+            })
+            .to(
+              progress,
+              {
+                value: 1,
+                ease: "none",
+                onUpdate: () => scene.current?.setProgress(progress.value),
+              },
+              0,
+            )
+            .to(
+              ".sf-jorts-canvas, .sf-jorts-photo",
+              { yPercent: -8, ease: "none" },
+              0,
+            )
+            .to(
+              ".sf-hero-orbit-scroll",
+              { rotation: 65, yPercent: -5, ease: "none" },
+              0,
+            )
+            .to(".sf-hero-title", { yPercent: -12, ease: "none" }, 0);
+          return () => scene.current?.setProgress(0);
+        },
+      );
       return () => media.revert();
     },
-    { scope: root },
+    { scope: root, dependencies: [motion], revertOnUpdate: true },
   );
 
   const lines = (heading || "Culture.\nWorn your\nway.")
@@ -139,38 +166,40 @@ export function HeroSection({
             Your rules.
           </div>
           <div className="sf-hero-art">
-            <svg
-              className="sf-hero-orbit"
-              viewBox="0 0 600 600"
-              fill="none"
-              aria-hidden="true"
-            >
-              <ellipse
-                cx="300"
-                cy="300"
-                rx="271"
-                ry="242"
-                stroke="currentColor"
-                strokeWidth="1"
-                transform="rotate(-24 300 300)"
-              />
-              <ellipse
-                cx="300"
-                cy="300"
-                rx="284"
-                ry="254"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeDasharray="2 11"
-                transform="rotate(-24 300 300)"
-              />
-              <path
-                d="M108 114c67-45 126-64 192-64M491 469c-44 48-96 75-155 82"
-                stroke="currentColor"
-                strokeWidth="4"
-                strokeLinecap="round"
-              />
-            </svg>
+            <div className="sf-hero-orbit-scroll">
+              <svg
+                className="sf-hero-orbit"
+                viewBox="0 0 600 600"
+                fill="none"
+                aria-hidden="true"
+              >
+                <ellipse
+                  cx="300"
+                  cy="300"
+                  rx="271"
+                  ry="242"
+                  stroke="currentColor"
+                  strokeWidth="1"
+                  transform="rotate(-24 300 300)"
+                />
+                <ellipse
+                  cx="300"
+                  cy="300"
+                  rx="284"
+                  ry="254"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeDasharray="2 11"
+                  transform="rotate(-24 300 300)"
+                />
+                <path
+                  d="M108 114c67-45 126-64 192-64M491 469c-44 48-96 75-155 82"
+                  stroke="currentColor"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </div>
             {source && (
               <FloatingJorts
                 source={source}
@@ -183,7 +212,7 @@ export function HeroSection({
                 motion={motion}
                 reduced={reduced}
                 controller={scene}
-                onToggleMotion={() => setMotionOverride(!motion)}
+                onToggleMotion={toggle}
               />
             )}
             {primary?.slug && (

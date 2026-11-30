@@ -1,0 +1,12 @@
+import { defineQuery } from "next-sanity";
+
+export const FABRIC_MATERIALS_QUERY =
+  defineQuery(`*[_type == "fabricMaterial"] | order(pattern->sortOrder asc, colorName asc) {
+  _id, _rev, name, colorName, colorHex, stockMeters, "enabled": coalesce(enabled, false),
+  pattern->{_id, name, "slug": slug.current, "textureUrl": texture.asset->url, "enabled": coalesce(enabled, false)}
+}`);
+
+export const FABRIC_PRODUCT_QUERY =
+  defineQuery(`*[_type == "product" && _id == $id && catalogVisible != false][0]{
+  _id, name, catalogVisible, customizationEnabled, fabricRequiredMeters, originalColorHex, "previewPatternId": previewPattern._ref
+}`);

@@ -14,6 +14,35 @@ const requiredText = (label: string, maxLength: number) =>
     .min(1, `${label} is required`)
     .max(maxLength, `${label} is too long`);
 
+export const fabricSelectionSchema = z
+  .object({
+    version: z.literal(1),
+    materialId: z.string().regex(/^[A-Za-z0-9_.-]{1,128}$/),
+    patternId: z.string().regex(/^[A-Za-z0-9_.-]{1,128}$/),
+    patternName: requiredText("Pattern", 120),
+    colorName: requiredText("Colour", 80),
+    colorHex: z.string().regex(/^#[a-fA-F0-9]{6}$/),
+    originalColorHex: z
+      .string()
+      .regex(/^#[a-fA-F0-9]{6}$/)
+      .optional(),
+    textureUrl: z
+      .string()
+      .url()
+      .max(2048)
+      .refine((value) => {
+        try {
+          const u = new URL(value);
+          return u.protocol === "https:" && u.hostname === "cdn.sanity.io";
+        } catch {
+          return false;
+        }
+      }, "Invalid fabric texture")
+      .optional(),
+    fabricUsageCm: z.number().int().positive().max(2000),
+  })
+  .strict();
+
 export const checkoutItemSchema = z
   .object({
     lineId: requiredText("Cart line ID", 500),
@@ -44,6 +73,7 @@ export const checkoutItemSchema = z
       .strict()
       .optional(),
     alphaSize: z.enum(ALPHA_SIZES).optional(),
+    customization: fabricSelectionSchema.optional(),
   })
   .strict();
 
@@ -57,7 +87,12 @@ export const checkoutItemsSchema = z
     for (const [index, item] of items.entries()) {
       if (
         item.lineId !==
-        createCartLineId(item.productId, item.sizing, item.alphaSize)
+        createCartLineId(
+          item.productId,
+          item.sizing,
+          item.alphaSize,
+          item.customization,
+        )
       ) {
         context.addIssue({
           code: "custom",
@@ -111,12 +146,13 @@ export const paystackOrderItemSchema = z
     unitPrice: z.number().finite().nonnegative(),
     sizing: checkoutItemSchema.shape.sizing,
     alphaSize: checkoutItemSchema.shape.alphaSize,
+    customization: fabricSelectionSchema.optional(),
   })
   .strict();
 
 export const paystackCheckoutMetadataSchema = z
   .object({
-    version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
     clerkUserId: requiredText("Clerk user ID", 200),
     userEmail: z.string().email().max(254),
     sanityCustomerId: requiredText("Customer ID", 200),

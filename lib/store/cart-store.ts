@@ -1,5 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { persist } from "zustand/middleware";
+import type { FabricSelection } from "@/lib/customization/fabrics";
 import {
   createCartLineId,
   type AlphaSize,
@@ -17,6 +18,7 @@ export interface CartItem {
   slug: string;
   sizing?: GarmentSizing;
   alphaSize?: AlphaSize;
+  customization?: FabricSelection;
 }
 
 export interface CartState {
@@ -62,16 +64,15 @@ export const createCartStore = (initState: CartState = defaultInitState) => {
               item.productId,
               item.sizing,
               item.alphaSize,
+              item.customization,
             );
-            const existing = state.items.find(
-              (i) => i.lineId === lineId,
-            );
+            const existing = state.items.find((i) => i.lineId === lineId);
             if (existing) {
               return {
                 items: state.items.map((i) =>
                   i.lineId === lineId
                     ? { ...i, quantity: i.quantity + quantity }
-                    : i
+                    : i,
                 ),
               };
             }
@@ -113,7 +114,12 @@ export const createCartStore = (initState: CartState = defaultInitState) => {
               ...item,
               lineId:
                 item.lineId ??
-                createCartLineId(item.productId, item.sizing, item.alphaSize),
+                createCartLineId(
+                  item.productId,
+                  item.sizing,
+                  item.alphaSize,
+                  item.customization,
+                ),
             })),
           } as CartState;
         },
@@ -121,7 +127,7 @@ export const createCartStore = (initState: CartState = defaultInitState) => {
         skipHydration: true,
         // Only persist items, not UI state like isOpen
         partialize: (state) => ({ items: state.items }),
-      }
-    )
+      },
+    ),
   );
 };

@@ -1,9 +1,10 @@
-import "server-only";
+﻿import "server-only";
 
 import { groq } from "next-sanity";
 import { writeClient } from "./client";
 import { requireAdminAccess } from "./auth";
 import type { AlphaSize, GarmentSizing } from "@/lib/sizing/garment-sizing";
+import type { FabricSelection } from "@/lib/customization/fabrics";
 
 const SANITY_DOCUMENT_ID_PATTERN = /^[A-Za-z0-9_.-]{1,128}$/;
 const adminFetchOptions = {
@@ -60,6 +61,7 @@ export interface AdminOrderDetail extends AdminOrderSummary {
       name: string | null;
       requested: number | null;
       available: number | null;
+      unit?: string | null;
     }>;
   } | null;
   address: {
@@ -78,6 +80,7 @@ export interface AdminOrderDetail extends AdminOrderSummary {
     priceAtPurchase: number | null;
     sizing: GarmentSizing | null;
     alphaSize: AlphaSize | null;
+    customization: FabricSelection | null;
     product: {
       _id: string;
       name: string | null;
@@ -124,13 +127,13 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
   return writeClient.fetch<AdminDashboardData>(
     groq`{
       "stats": {
-        "totalProducts": count(*[_type == "product"]),
+        "totalProducts": count(*[_type == "product" && catalogVisible != false]),
         "totalOrders": count(*[_type == "order"]),
-        "lowStockProducts": count(*[_type == "product" && stock <= 5])
+        "lowStockProducts": count(*[_type == "product" && catalogVisible != false && stock <= 5])
       },
       "recentOrders": *[_type == "order"] | order(createdAt desc)[0...5]
         ${ORDER_SUMMARY_PROJECTION},
-      "lowStock": *[_type == "product" && stock <= 5] | order(stock asc)[0...5]
+      "lowStock": *[_type == "product" && catalogVisible != false && stock <= 5] | order(stock asc)[0...5]
         ${PRODUCT_SUMMARY_PROJECTION}
     }`,
     {},
@@ -142,7 +145,7 @@ export async function getAllProducts(): Promise<AdminProductSummary[]> {
   await requireAdminAccess();
 
   return writeClient.fetch<AdminProductSummary[]>(
-    groq`*[_type == "product"] | order(stock asc, name asc)
+    groq`*[_type == "product" && catalogVisible != false] | order(stock asc, name asc)
       ${PRODUCT_SUMMARY_PROJECTION}`,
     {},
     adminFetchOptions,
@@ -156,7 +159,7 @@ export async function getProductById(
   if (!SANITY_DOCUMENT_ID_PATTERN.test(id)) return null;
 
   return writeClient.fetch<AdminProductDetail | null>(
-    groq`*[_type == "product" && _id == $id][0]{
+    groq`*[_type == "product" && catalogVisible != false && _id == $id][0]{
       _id,
       name,
       "slug": slug.current,
@@ -213,7 +216,7 @@ export async function getOrderById(
       serviceCharge,
       inventoryIssue{
         reason,
-        items[]{ _key, name, requested, available }
+        items[]{ _key, name, requested, available, unit }
       },
       address{
         name,
@@ -240,6 +243,7 @@ export async function getOrderById(
           lengthType
         },
         alphaSize,
+customization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm},
         product->{
           _id,
           name,

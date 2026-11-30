@@ -4,6 +4,11 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { MoveHorizontal, Pause, Play, RotateCcw, RotateCw } from "lucide-react";
 import Image from "@/components/storefront/SanityImage";
 import type { JortsScene } from "./jorts-scene";
+import { useGSAP } from "@gsap/react";
+import gsap from "gsap";
+import { useElementActivity } from "@/hooks/use-element-activity";
+
+gsap.registerPlugin(useGSAP);
 
 interface Props {
   source: string;
@@ -25,8 +30,32 @@ export function FloatingJorts({
   controller,
 }: Props) {
   const host = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+  const fallbackLoop = useRef<gsap.core.Tween | null>(null);
   const settings = useRef({ motion, reduced });
   const [state, setState] = useState("loading");
+  const fallbackActive = useElementActivity(root, motion && state !== "ready");
+  useGSAP(
+    () => {
+      if (!motion || state === "ready") return;
+      fallbackLoop.current = gsap.to(".sf-jorts-photo img", {
+        y: -14,
+        rotation: -2,
+        duration: 2.4,
+        repeat: -1,
+        yoyo: true,
+        ease: "sine.inOut",
+        paused: true,
+      });
+      return () => {
+        fallbackLoop.current = null;
+      };
+    },
+    { scope: root, dependencies: [motion, state], revertOnUpdate: true },
+  );
+  useEffect(() => {
+    fallbackLoop.current?.paused(!fallbackActive);
+  }, [fallbackActive, motion, state]);
 
   useEffect(() => {
     settings.current = { motion, reduced };
@@ -70,7 +99,7 @@ export function FloatingJorts({
   }, [source, backSource, controller]);
 
   return (
-    <div className="sf-jorts" data-scene-state={state}>
+    <div ref={root} className="sf-jorts" data-scene-state={state}>
       <div className="sf-jorts-photo" aria-hidden={state === "ready"}>
         <Image
           src={source}
@@ -101,21 +130,29 @@ export function FloatingJorts({
           if (event.key === "Home") controller.current?.reset();
         }}
       />
-      {state === "ready" && (
+      {
         <div className="sf-jorts-ui">
           <p className="sf-jorts-hint">
-            <MoveHorizontal aria-hidden="true" size={16} /> Drag to turn. Make
-            it yours.
+            {state === "ready" ? (
+              <>
+                <MoveHorizontal aria-hidden="true" size={16} /> Drag to turn.
+                Make it yours.
+              </>
+            ) : (
+              "A little movement. A lot of personality."
+            )}
           </p>
           <div className="sf-jorts-controls" aria-label="Jorts motion controls">
-            <button
-              type="button"
-              className="sf-icon-button"
-              aria-label="Turn jorts left"
-              onClick={() => controller.current?.turn((-Math.PI * 2) / 3)}
-            >
-              <RotateCcw aria-hidden="true" />
-            </button>
+            {state === "ready" && (
+              <button
+                type="button"
+                className="sf-icon-button"
+                aria-label="Turn jorts left"
+                onClick={() => controller.current?.turn((-Math.PI * 2) / 3)}
+              >
+                <RotateCcw aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               className="sf-jorts-motion"
@@ -129,17 +166,19 @@ export function FloatingJorts({
               )}
               {motion ? "Pause motion" : "Play motion"}
             </button>
-            <button
-              type="button"
-              className="sf-icon-button"
-              aria-label="Turn jorts right"
-              onClick={() => controller.current?.turn()}
-            >
-              <RotateCw aria-hidden="true" />
-            </button>
+            {state === "ready" && (
+              <button
+                type="button"
+                className="sf-icon-button"
+                aria-label="Turn jorts right"
+                onClick={() => controller.current?.turn()}
+              >
+                <RotateCw aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
-      )}
+      }
     </div>
   );
 }

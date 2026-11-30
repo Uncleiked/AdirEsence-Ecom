@@ -185,7 +185,7 @@ export function ProductFilters({
               update({ inStock: event.target.checked ? "true" : null })
             }
           />
-          In-stock pieces only
+          Ready-made pieces only
         </label>
       </div>
       <div>

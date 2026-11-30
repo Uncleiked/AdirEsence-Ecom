@@ -1,4 +1,4 @@
-import { defineQuery } from "next-sanity";
+﻿import { defineQuery } from "next-sanity";
 
 /**
  * Get orders by Clerk user ID
@@ -45,6 +45,7 @@ export const ORDER_BY_ID_QUERY = defineQuery(`*[
       lengthType
     },
     alphaSize,
+customization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm},
     product->{
       _id,
       name,
@@ -131,6 +132,7 @@ export const ORDER_DETAILS_BY_PAYMENT_ID_QUERY = defineQuery(`*[
       lengthType
     },
     alphaSize,
+customization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm},
     product->{
       _id,
       name,

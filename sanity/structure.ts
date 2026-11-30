@@ -10,6 +10,10 @@ export const structure: StructureResolver = (S) =>
         .child(S.document().schemaType("storefront").documentId("storefront")),
       S.documentTypeListItem("product").title("Products & Sizing"),
       S.documentTypeListItem("category").title("Categories & Size Modes"),
+      S.documentTypeListItem("fabricPattern").title("Shared Fabric Patterns"),
+      S.documentTypeListItem("fabricMaterial").title(
+        "Fabric Stock · Colours & Metres",
+      ),
       S.documentTypeListItem("customerCare").title("Customer Care & Policies"),
       S.divider(),
       S.listItem()
@@ -35,6 +39,8 @@ export const structure: StructureResolver = (S) =>
             "customerCare",
             "product",
             "category",
+            "fabricPattern",
+            "fabricMaterial",
           ].includes(listItem.getId() as string),
       ),
     ]);

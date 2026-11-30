@@ -11,10 +11,16 @@ import { heroType } from "./heroType";
 import { featureType } from "./featureType";
 import { storefrontType } from "./storefrontType";
 import { customerCareType } from "./customerCareType";
+import { fabricPatternType } from "./fabricPatternType";
+import { fabricMaterialType } from "./fabricMaterialType";
+import { fabricSelectionType } from "./fabricSelectionType";
 
 export const schema: { types: SchemaTypeDefinition[] } = {
   types: [
     categoryType,
+    fabricPatternType,
+    fabricMaterialType,
+    fabricSelectionType,
     customerType,
     productType,
     orderType,

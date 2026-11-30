@@ -4,11 +4,14 @@ import { ShieldCheck, Truck } from "lucide-react";
 import { AddToCartButton } from "@/components/app/AddToCartButton";
 import { GarmentPurchaseForm } from "@/components/app/GarmentPurchaseForm";
 import { AlphaSizePurchaseForm } from "@/components/app/AlphaSizePurchaseForm";
-import { StockBadge } from "@/components/app/StockBadge";
 import { ProductAccordion } from "@/components/storefront/ProductAccordion";
 import { WishlistButton } from "@/components/storefront/WishlistButton";
 import { ShareButton } from "@/components/storefront/ShareButton";
 import { SizeGuide } from "@/components/storefront/SizeGuide";
+import {
+  FabricPicker,
+  ProductAvailability,
+} from "@/components/storefront/FabricPicker";
 import { formatPrice } from "@/lib/utils";
 import { productImage } from "@/lib/storefront";
 import { resolveGarmentSizingMode } from "@/lib/sizing/garment-sizing";
@@ -65,7 +68,11 @@ export function ProductInfo({
           <ShareButton name={product.name || "Adire piece"} />
         </div>
       </div>
-      <p className="sf-product-price">{formatPrice(product.price)}</p>
+      <p className="sf-product-price">
+        {product.price && product.price > 0
+          ? formatPrice(product.price)
+          : "Price on request"}
+      </p>
       {!!product.colourVariants?.filter(
         (variant) => variant?.slug && variant._id !== product._id,
       ).length && (
@@ -113,9 +120,14 @@ export function ProductInfo({
         {description ||
           "A little heritage. A lot of you. Make this AdirEssence piece part of your everyday."}
       </p>
+      <FabricPicker />
       <div className="sf-product-purchase">
         <div className="mb-4">
-          <StockBadge productId={product._id} stock={product.stock ?? 0} />
+          <ProductAvailability
+            productId={product._id}
+            stock={product.stock ?? 0}
+            price={product.price ?? 0}
+          />
         </div>
         {mode === "none" ? (
           <div className="sf-purchase-wrap">
@@ -135,6 +147,13 @@ export function ProductInfo({
           />
         )}
       </div>
+      {!(product.price && product.price > 0) && (
+        <p className="sf-product-note">
+          <Link href="/contact" className="sf-link">
+            Ask about availability & pricing
+          </Link>
+        </p>
+      )}
       <p className="sf-product-note">
         <Truck aria-hidden="true" />
         <span>

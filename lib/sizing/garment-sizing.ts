@@ -67,6 +67,11 @@ const SLUG_MODE_FALLBACKS: Record<
   tops: "alpha",
   blouse: "alpha",
   blouses: "alpha",
+  gown: "alpha",
+  gowns: "alpha",
+  dresses: "alpha",
+  corset: "alpha",
+  corsets: "alpha",
   trouser: "trouser",
   trousers: "trouser",
   pant: "trouser",
@@ -247,21 +252,25 @@ export function createCartLineId(
   productId: string,
   sizing?: GarmentSizing,
   alphaSize?: AlphaSize,
+  customization?: { materialId: string },
 ): string {
-  if (alphaSize) return `${productId}:alpha:${alphaSize}`;
-  if (!sizing) return productId;
+  const suffix = customization ? `:fabric:${customization.materialId}` : "";
+  if (alphaSize) return `${productId}:alpha:${alphaSize}${suffix}`;
+  if (!sizing) return `${productId}${suffix}`;
 
-  return [
-    productId,
-    sizing.version,
-    sizing.mode,
-    sizing.fitProfile,
-    sizing.unit,
-    sizing.waist,
-    sizing.hip,
-    sizing.lengthType,
-    sizing.length,
-  ].join(":");
+  return (
+    [
+      productId,
+      sizing.version,
+      sizing.mode,
+      sizing.fitProfile,
+      sizing.unit,
+      sizing.waist,
+      sizing.hip,
+      sizing.lengthType,
+      sizing.length,
+    ].join(":") + suffix
+  );
 }
 
 export function formatGarmentSizing(sizing?: GarmentSizing | null): string {

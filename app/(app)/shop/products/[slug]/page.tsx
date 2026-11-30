@@ -11,6 +11,11 @@ import { ProductGallery } from "@/components/app/ProductGallery";
 import { ProductInfo } from "@/components/app/ProductInfo";
 import { ProductCard } from "@/components/app/ProductCard";
 import { pageMetadata, siteUrl, structuredData } from "@/lib/seo";
+import { ProductCustomization } from "@/components/storefront/ProductCustomization";
+import { FABRIC_MATERIALS_QUERY } from "@/lib/sanity/queries/fabrics";
+import { client } from "@/sanity/lib/client";
+import type { FabricMaterial } from "@/lib/customization/fabrics";
+import { productImage } from "@/lib/storefront";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -46,6 +51,13 @@ export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
   const product = await getProduct(slug);
   if (!product) notFound();
+  const materials = product.customizationEnabled
+    ? await client
+        .fetch<
+          FabricMaterial[]
+        >(FABRIC_MATERIALS_QUERY, {}, { cache: "no-store", stega: false })
+        .catch(() => [] as FabricMaterial[])
+    : [];
   const { data: related } = await sanityFetch({
     query: RELATED_PRODUCTS_QUERY,
     params: {
@@ -75,7 +87,7 @@ export default async function ProductPage({ params }: Props) {
                   `${product.name} from the AdirEssence collection.`,
                 ...(product.sku ? { sku: product.sku } : {}),
                 brand: { "@type": "Brand", name: "AdirEssence" },
-                ...(typeof product.price === "number"
+                ...(typeof product.price === "number" && product.price > 0
                   ? {
                       offers: {
                         "@type": "Offer",
@@ -134,10 +146,19 @@ export default async function ProductPage({ params }: Props) {
           <span aria-hidden="true">/</span>
           <span aria-current="page">{product.name}</span>
         </nav>
-        <div className="sf-product-detail">
-          <ProductGallery images={product.images} productName={product.name} />
-          <ProductInfo product={product} />
-        </div>
+        <ProductCustomization
+          product={product}
+          materials={materials}
+          imageSource={productImage(product.images?.[0], 1200) || ""}
+        >
+          <div className="sf-product-detail">
+            <ProductGallery
+              images={product.images}
+              productName={product.name}
+            />
+            <ProductInfo product={product} />
+          </div>
+        </ProductCustomization>
       </div>
       {related.length > 0 && (
         <section

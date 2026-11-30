@@ -10,6 +10,8 @@ import {
 } from "@/lib/store/cart-store-provider";
 import { ProductSizingDetails } from "@/components/app/ProductSizingDetails";
 import { StockBadge } from "@/components/app/StockBadge";
+import { FabricSelectionDetails } from "./FabricSelectionDetails";
+import { GarmentPreview } from "@/components/storefront/GarmentPreview";
 import { cn, formatPrice } from "@/lib/utils";
 import type { CartItem as CartItemType } from "@/lib/store/cart-store";
 import type { StockInfo } from "@/lib/hooks/useCartStock";
@@ -21,7 +23,10 @@ interface CartItemProps {
 
 export function CartItem({ item, stockInfo }: CartItemProps) {
   const { removeItem, updateQuantity } = useCartActions();
-  const productQuantity = useProductQuantity(item.productId);
+  const productQuantity = useProductQuantity(
+    item.productId,
+    item.customization,
+  );
 
   const isOutOfStock = stockInfo?.isOutOfStock ?? false;
   const exceedsStock = stockInfo?.exceedsStock ?? false;
@@ -44,13 +49,22 @@ export function CartItem({ item, stockInfo }: CartItemProps) {
         )}
       >
         {item.image ? (
-          <Image
-            src={item.image}
-            alt={item.name}
-            fill
-            className="object-contain bg-[#e0e0e1]"
-            sizes="80px"
-          />
+          item.customization ? (
+            <GarmentPreview
+              source={item.image}
+              selection={item.customization}
+              alt={`${item.name}, ${item.customization.patternName}, ${item.customization.colorName}`}
+              resolution={240}
+            />
+          ) : (
+            <Image
+              src={item.image}
+              alt={item.name}
+              fill
+              className="object-contain"
+              sizes="80px"
+            />
+          )
         ) : (
           <div className="flex h-full items-center justify-center text-xs text-zinc-400">
             No image
@@ -59,7 +73,7 @@ export function CartItem({ item, stockInfo }: CartItemProps) {
       </div>
 
       {/* Details */}
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex justify-between">
           <Link
             href={`/shop/products/${item.slug ?? item.productId}`} // Fallback for legacy items
@@ -84,6 +98,10 @@ export function CartItem({ item, stockInfo }: CartItemProps) {
         <p className="mt-1 text-sm font-medium text-zinc-900 dark:text-zinc-100">
           {formatPrice(item.price)}
         </p>
+        <FabricSelectionDetails
+          selection={item.customization}
+          className="mt-2"
+        />
         {(item.sizing || item.alphaSize) && (
           <ProductSizingDetails
             sizing={item.sizing}
@@ -93,8 +111,14 @@ export function CartItem({ item, stockInfo }: CartItemProps) {
         )}
 
         {/* Stock Badge & Quantity Controls */}
-        <div className="mt-2 flex flex-row justify-between items-center gap-2">
-          <StockBadge productId={item.productId} stock={currentStock} />
+        <div className="mt-2 flex flex-row flex-wrap justify-between items-center gap-2">
+          {item.customization ? (
+            <span className="text-xs">
+              {hasIssue ? "Fabric unavailable" : "Made to order"}
+            </span>
+          ) : (
+            <StockBadge productId={item.productId} stock={currentStock} />
+          )}
           {!isOutOfStock && (
             <div className="ml-auto flex h-9 w-32 items-center rounded-md border border-zinc-200 dark:border-zinc-700">
               <Button

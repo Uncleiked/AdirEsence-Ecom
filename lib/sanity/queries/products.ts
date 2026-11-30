@@ -1,4 +1,4 @@
-import { defineQuery } from "next-sanity";
+﻿import { defineQuery } from "next-sanity";
 import { LOW_STOCK_THRESHOLD } from "@/lib/constants/stock";
 
 // ============================================
@@ -7,7 +7,7 @@ import { LOW_STOCK_THRESHOLD } from "@/lib/constants/stock";
 
 /** Common filter conditions for product filtering */
 const PRODUCT_FILTER_CONDITIONS = `
-  _type == "product"
+  _type == "product" && catalogVisible != false
   && ($categorySlug == "" || category->slug.current == $categorySlug)
   && ($color == "" || color == $color)
   && ($material == "" || material == $material)
@@ -59,7 +59,7 @@ const RELEVANCE_SCORE = `score(
  * Used on landing page
  */
 export const ALL_PRODUCTS_QUERY = defineQuery(`*[
-  _type == "product"
+  _type == "product" && catalogVisible != false
 ] | order(name asc) {
   _id,
   name,
@@ -68,6 +68,8 @@ export const ALL_PRODUCTS_QUERY = defineQuery(`*[
   price,
   "images": images[]{
     _key,
+    alt,
+    crop,
     asset->{
       _id,
       url
@@ -92,7 +94,7 @@ export const ALL_PRODUCTS_QUERY = defineQuery(`*[
  * Get featured products for homepage carousel
  */
 export const FEATURED_PRODUCTS_QUERY = defineQuery(`*[
-  _type == "product"
+  _type == "product" && catalogVisible != false
   && featured == true
   && stock > 0
 ] | order((name match "*adire*") desc, name asc) [0...6] {
@@ -103,6 +105,8 @@ export const FEATURED_PRODUCTS_QUERY = defineQuery(`*[
   price,
   "images": images[]{
     _key,
+    alt,
+    crop,
     asset->{
       _id,
       url
@@ -122,7 +126,7 @@ export const FEATURED_PRODUCTS_QUERY = defineQuery(`*[
  * Get products by category slug
  */
 export const PRODUCTS_BY_CATEGORY_QUERY = defineQuery(`*[
-  _type == "product"
+  _type == "product" && catalogVisible != false
   && category->slug.current == $categorySlug
 ] | order(name asc) {
   _id,
@@ -130,6 +134,8 @@ export const PRODUCTS_BY_CATEGORY_QUERY = defineQuery(`*[
   "slug": slug.current,
   price,
   "image": images[0]{
+    alt,
+    crop,
     asset->{
       _id,
       url
@@ -152,7 +158,7 @@ export const PRODUCTS_BY_CATEGORY_QUERY = defineQuery(`*[
  * Used on product detail page
  */
 export const PRODUCT_BY_SLUG_QUERY = defineQuery(`*[
-  _type == "product"
+  _type == "product" && catalogVisible != false
   && slug.current == $slug
 ][0] {
   _id,
@@ -166,6 +172,11 @@ export const PRODUCT_BY_SLUG_QUERY = defineQuery(`*[
   shippingInformation,
   returnsInformation,
   sku,
+  catalogVisible,
+  customizationEnabled,
+  fabricRequiredMeters,
+  "previewPatternId": previewPattern._ref,
+  originalColorHex,
   seo{title, description},
   colourVariants[]->{_id, name, "slug": slug.current, "image": images[0]{alt, crop, hotspot, asset->{_id, url}}},
   price,
@@ -204,7 +215,7 @@ export const PRODUCT_BY_SLUG_QUERY = defineQuery(`*[
  * Orders by relevance score descending
  */
 export const SEARCH_PRODUCTS_QUERY = defineQuery(`*[
-  _type == "product"
+  _type == "product" && catalogVisible != false
   && (
     name match $searchQuery + "*"
     || description match $searchQuery + "*"
@@ -219,6 +230,8 @@ export const SEARCH_PRODUCTS_QUERY = defineQuery(`*[
   "slug": slug.current,
   price,
   "image": images[0]{
+    alt,
+    crop,
     asset->{
       _id,
       url
@@ -272,7 +285,7 @@ export const FILTER_PRODUCTS_BY_RELEVANCE_QUERY = defineQuery(
  * Get products by IDs (for cart/checkout)
  */
 export const PRODUCTS_BY_IDS_QUERY = defineQuery(`*[
-  _type == "product"
+  _type == "product" && catalogVisible != false
   && _id in $ids
 ] {
   _id,
@@ -280,6 +293,8 @@ export const PRODUCTS_BY_IDS_QUERY = defineQuery(`*[
   "slug": slug.current,
   price,
   "image": images[0]{
+    alt,
+    crop,
     asset->{
       _id,
       url
@@ -288,6 +303,11 @@ export const PRODUCTS_BY_IDS_QUERY = defineQuery(`*[
   },
   stock,
   availableSizes,
+  catalogVisible,
+  customizationEnabled,
+  fabricRequiredMeters,
+  originalColorHex,
+  "previewPatternId": previewPattern._ref,
   category->{
     "slug": slug.current,
     sizingMode
@@ -295,11 +315,11 @@ export const PRODUCTS_BY_IDS_QUERY = defineQuery(`*[
 }`);
 
 export const RELATED_PRODUCTS_QUERY = defineQuery(
-  `*[_type == "product" && _id != $id && defined(slug.current) && ($adireOnly == false || name match "*adire*")] | order((category._ref == $categoryId) desc, featured desc, name asc)[0...4] ${FILTERED_PRODUCT_PROJECTION}`,
+  `*[_type == "product" && catalogVisible != false && _id != $id && defined(slug.current) && ($adireOnly == false || name match "*adire*")] | order((category._ref == $categoryId) desc, featured desc, name asc)[0...4] ${FILTERED_PRODUCT_PROJECTION}`,
 );
 
 export const WISHLIST_PRODUCTS_QUERY = defineQuery(
-  `*[_type == "product" && _id in $ids && defined(slug.current)] ${FILTERED_PRODUCT_PROJECTION}`,
+  `*[_type == "product" && catalogVisible != false && _id in $ids && defined(slug.current)] ${FILTERED_PRODUCT_PROJECTION}`,
 );
 
 /**
@@ -307,7 +327,7 @@ export const WISHLIST_PRODUCTS_QUERY = defineQuery(
  * Uses LOW_STOCK_THRESHOLD constant for consistency
  */
 export const LOW_STOCK_PRODUCTS_QUERY = defineQuery(`*[
-  _type == "product"
+  _type == "product" && catalogVisible != false
   && stock > 0
   && stock <= ${LOW_STOCK_THRESHOLD}
 ] | order(stock asc) {
@@ -316,6 +336,8 @@ export const LOW_STOCK_PRODUCTS_QUERY = defineQuery(`*[
   "slug": slug.current,
   stock,
   "image": images[0]{
+    alt,
+    crop,
     asset->{
       _id,
       url
@@ -327,13 +349,15 @@ export const LOW_STOCK_PRODUCTS_QUERY = defineQuery(`*[
  * Get out of stock products (admin)
  */
 export const OUT_OF_STOCK_PRODUCTS_QUERY = defineQuery(`*[
-  _type == "product"
+  _type == "product" && catalogVisible != false
   && stock == 0
 ] | order(name asc) {
   _id,
   name,
   "slug": slug.current,
   "image": images[0]{
+    alt,
+    crop,
     asset->{
       _id,
       url
@@ -351,8 +375,8 @@ export const OUT_OF_STOCK_PRODUCTS_QUERY = defineQuery(`*[
  * Full-featured search with all filters and product details
  */
 export const AI_SEARCH_PRODUCTS_QUERY = defineQuery(`*[
-  _type == "product"
-  && (name match "*adire*" || category->slug.current in ["shirts", "trousers", "shorts", "jorts", "skirts", "two-piece", "ties"])
+  _type == "product" && catalogVisible != false
+  && (name match "*adire*" || category->slug.current in ["shirts", "trousers", "shorts", "jorts", "skirts", "two-piece", "ties", "gowns", "corsets"])
   && (
     $searchQuery == ""
     || name match $searchQuery + "*"
@@ -371,6 +395,8 @@ export const AI_SEARCH_PRODUCTS_QUERY = defineQuery(`*[
   description,
   price,
   "image": images[0]{
+    alt,
+    crop,
     asset->{
       _id,
       url

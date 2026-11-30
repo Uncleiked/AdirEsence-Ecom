@@ -1,8 +1,9 @@
 import { tool } from "ai";
 import { z } from "zod";
-import { sanityFetch } from "@/sanity/lib/live";
+import { client } from "@/sanity/lib/client";
 import { AI_SEARCH_PRODUCTS_QUERY } from "@/lib/sanity/queries/products";
 import { formatPrice } from "@/lib/utils";
+import { productImage } from "@/lib/storefront";
 import { getStockStatus, getStockMessage } from "@/lib/constants/stock";
 import { MATERIAL_VALUES, COLOR_VALUES } from "@/lib/constants/filters";
 import type { AI_SEARCH_PRODUCTS_QUERYResult } from "@/sanity.types";
@@ -21,7 +22,7 @@ const productSearchSchema = z.object({
     .optional()
     .default("")
     .describe(
-      "Category slug: shirts, trousers, shorts (includes jorts), skirts, two-piece, or ties. Leave empty for all clothing.",
+      "Category slug: shirts, trousers, shorts (includes jorts), skirts, two-piece, ties, gowns or corsets. Leave empty for all clothing.",
     ),
   material: z
     .enum(["any", ...MATERIAL_VALUES])
@@ -64,17 +65,18 @@ export const searchProductsTool = tool({
     });
 
     try {
-      const { data: products } = await sanityFetch({
-        query: AI_SEARCH_PRODUCTS_QUERY,
-        params: {
-          searchQuery: query || "",
+      const products = await client.fetch<AI_SEARCH_PRODUCTS_QUERYResult>(
+        AI_SEARCH_PRODUCTS_QUERY,
+        {
+          searchQuery: (query || "").trim().replace(/\bjorts\b/gi, "jort"),
           categorySlug: category || "",
           material: normalizedMaterial,
           color: normalizedColor,
           minPrice: minPrice || 0,
           maxPrice: maxPrice || 0,
         },
-      });
+        { perspective: "published", stega: false },
+      );
 
       console.log("[SearchProducts] Products found:", products.length);
 
@@ -115,7 +117,7 @@ export const searchProductsTool = tool({
         stockMessage: getStockMessage(product.stock),
         featured: product.featured ?? false,
         assemblyRequired: product.assemblyRequired ?? false,
-        imageUrl: product.image?.asset?.url ?? null,
+        imageUrl: productImage(product.image, 600) ?? null,
         productUrl: product.slug ? `/shop/products/${product.slug}` : null,
       }));
 

@@ -19,6 +19,7 @@ import {
 } from "three";
 import gsap from "gsap";
 import { createPhotoVolume } from "./jorts-geometry";
+import { productTexturePath } from "@/lib/product-texture";
 
 export interface JortsScene {
   setMotion: (enabled: boolean, reduced?: boolean) => void;
@@ -72,6 +73,7 @@ export function createJortsScene(options: SceneOptions): JortsScene {
   let enabled = options.motion;
   let visible = false;
   let loaded = false;
+  let garmentWidth = 2.8;
   let disposed = false;
   let running = false;
   let pendingFrame = 0;
@@ -212,8 +214,11 @@ export function createJortsScene(options: SceneOptions): JortsScene {
     const height = host.clientHeight;
     if (!width || !height) return;
     const aspect = width / height;
-    camera.left = -2.4 * aspect;
-    camera.right = 2.4 * aspect;
+    const viewHeight = Math.max(4.8, (garmentWidth + 0.8) / aspect);
+    camera.top = viewHeight / 2;
+    camera.bottom = -viewHeight / 2;
+    camera.left = (-viewHeight * aspect) / 2;
+    camera.right = (viewHeight * aspect) / 2;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
     invalidate();
@@ -263,7 +268,7 @@ export function createJortsScene(options: SceneOptions): JortsScene {
 
   const loader = new TextureLoader().setCrossOrigin("anonymous");
   loader
-    .loadAsync(source)
+    .loadAsync(productTexturePath(source))
     .then(async (front) => {
       if (disposed) {
         front.dispose();
@@ -276,13 +281,14 @@ export function createJortsScene(options: SceneOptions): JortsScene {
         front,
         coarse,
       );
+      garmentWidth = width;
       geometries.add(surface);
       geometries.add(sides);
       let rear = front;
       // A second real photograph takes precedence over the stylized reverse.
       if (backSource) {
         try {
-          rear = await loader.loadAsync(backSource);
+          rear = await loader.loadAsync(productTexturePath(backSource));
           if (disposed) {
             rear.dispose();
             return;

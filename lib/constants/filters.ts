@@ -16,8 +16,6 @@ export const COLORS = [
   { value: "purple", label: "Purple" },
   { value: "yellow", label: "Yellow" },
   { value: "multicolour", label: "Multicolour" },
-  { value: "oak", label: "Oak" },
-  { value: "walnut", label: "Walnut" },
   { value: "grey", label: "Grey" },
   { value: "natural", label: "Natural" },
 ] as const;
@@ -29,11 +27,8 @@ export const MATERIALS = [
   { value: "silk", label: "Silk" },
   { value: "viscose", label: "Viscose" },
   { value: "denim", label: "Denim" },
-  { value: "wood", label: "Wood" },
-  { value: "metal", label: "Metal" },
   { value: "fabric", label: "Fabric" },
   { value: "leather", label: "Leather" },
-  { value: "glass", label: "Glass" },
 ] as const;
 
 export const SORT_OPTIONS = [

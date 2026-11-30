@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
@@ -23,6 +23,7 @@ import { useCartItems, useTotalPrice } from "@/lib/store/cart-store-provider";
 import { useCartStock } from "@/lib/hooks/useCartStock";
 import { createCheckoutSession } from "@/lib/actions/checkout";
 import { ProductSizingDetails } from "@/components/app/ProductSizingDetails";
+import { GarmentPreview } from "@/components/storefront/GarmentPreview";
 import { calculateShippingFee } from "@/lib/constants/payment";
 
 interface CheckoutClientProps {
@@ -395,13 +396,17 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                       className="flex h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm ring-offset-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:border-zinc-800 dark:bg-zinc-950 dark:ring-offset-zinc-950 dark:focus-visible:ring-zinc-300"
                     >
                       <option value="">Select State</option>
-                      <option value="Lagos">Lagos State (₦50 Delivery)</option>
-                      <option value="Abuja">Abuja (₦10,000 Delivery)</option>
-                      <option value="Rivers">Rivers (₦10,000 Delivery)</option>
-                      <option value="Oyo">Oyo (₦10,000 Delivery)</option>
-                      <option value="Kano">Kano (₦10,000 Delivery)</option>
+                      <option value="Lagos">
+                        Lagos State (â‚¦50 Delivery)
+                      </option>
+                      <option value="Abuja">Abuja (â‚¦10,000 Delivery)</option>
+                      <option value="Rivers">
+                        Rivers (â‚¦10,000 Delivery)
+                      </option>
+                      <option value="Oyo">Oyo (â‚¦10,000 Delivery)</option>
+                      <option value="Kano">Kano (â‚¦10,000 Delivery)</option>
                       <option value="Other">
-                        Other Nigeria State (₦10,000 Delivery)
+                        Other Nigeria State (â‚¦10,000 Delivery)
                       </option>
                     </select>
                   ) : (
@@ -490,13 +495,22 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                 <div key={item.lineId} className="py-3 flex items-center gap-3">
                   <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded bg-zinc-50 dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800">
                     {item.image ? (
-                      <Image
-                        src={item.image}
-                        alt={item.name}
-                        fill
-                        className="object-cover"
-                        sizes="40px"
-                      />
+                      item.customization ? (
+                        <GarmentPreview
+                          source={item.image}
+                          selection={item.customization}
+                          alt={`${item.name}, ${item.customization.patternName}, ${item.customization.colorName}`}
+                          resolution={160}
+                        />
+                      ) : (
+                        <Image
+                          src={item.image}
+                          alt={item.name}
+                          fill
+                          className="object-contain"
+                          sizes="40px"
+                        />
+                      )
                     ) : (
                       <div className="flex h-full items-center justify-center text-[8px] text-zinc-400">
                         No image
@@ -508,12 +522,13 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                       {item.name}
                     </p>
                     <p className="text-[10px] text-zinc-400">
-                      Qty: {item.quantity} • {formatPrice(item.price)} each
+                      Qty: {item.quantity} â€¢ {formatPrice(item.price)} each
                     </p>
-                    {(item.sizing || item.alphaSize) && (
+                    {(item.sizing || item.alphaSize || item.customization) && (
                       <ProductSizingDetails
                         sizing={item.sizing}
                         alphaSize={item.alphaSize}
+                        customization={item.customization}
                         className="mt-1"
                         compact
                       />
@@ -543,7 +558,8 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                   <span className="group relative cursor-pointer text-zinc-400 hover:text-zinc-600">
                     <Info className="h-3.5 w-3.5" />
                     <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block w-48 rounded bg-zinc-900 p-2 text-[10px] font-normal leading-normal text-white shadow dark:bg-zinc-800">
-                      Lagos: ₦50 • Other NG: ₦10k • Africa: ₦20k • Intl: ₦50k
+                      Lagos: â‚¦50 â€¢ Other NG: â‚¦10k â€¢ Africa: â‚¦20k â€¢
+                      Intl: â‚¦50k
                     </span>
                   </span>
                 </span>

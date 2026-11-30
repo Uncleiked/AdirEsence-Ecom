@@ -43,10 +43,16 @@ export const categoryType = defineType({
       options: {
         list: [
           { title: "No sizing", value: "none" },
-          { title: "Shirts / tops — S to 4XL", value: "alpha" },
+          {
+            title: "Letter sizes — shirts, tops, gowns & corsets",
+            value: "alpha",
+          },
           { title: "Trousers — waist, hip and inside leg", value: "trouser" },
           { title: "Shorts / jorts — waist, hip and inseam", value: "shorts" },
-          { title: "Skirts — waist, hip and waist-to-hem length", value: "skirt" },
+          {
+            title: "Skirts — waist, hip and waist-to-hem length",
+            value: "skirt",
+          },
         ],
         layout: "radio",
       },

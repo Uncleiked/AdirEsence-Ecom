@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+﻿import { notFound } from "next/navigation";
 import Link from "next/link";
 import Image from "@/components/storefront/SanityImage";
 import { auth } from "@clerk/nextjs/server";
@@ -102,10 +102,13 @@ export default async function OrderDetailPage({ params }: OrderPageProps) {
                       <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
                         Qty: {item.quantity}
                       </p>
-                      {(item.sizing || item.alphaSize) && (
+                      {(item.sizing ||
+                        item.alphaSize ||
+                        item.customization) && (
                         <ProductSizingDetails
                           sizing={item.sizing}
                           alphaSize={item.alphaSize}
+                          customization={item.customization}
                           className="mt-2"
                         />
                       )}

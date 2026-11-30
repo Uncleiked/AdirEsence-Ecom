@@ -1,10 +1,16 @@
 import { z } from "zod";
-import { checkoutAddressSchema } from "../validation/checkout.ts";
+import {
+  checkoutAddressSchema,
+  fabricSelectionSchema,
+} from "../validation/checkout.ts";
 
 const paystackNumericValue = z
   .union([
     z.number(),
-    z.string().trim().regex(/^\d+(?:\.\d+)?$/),
+    z
+      .string()
+      .trim()
+      .regex(/^\d+(?:\.\d+)?$/),
   ])
   .transform(Number);
 
@@ -30,6 +36,15 @@ const paystackOrderItemSchema = z
       .passthrough()
       .optional(),
     alphaSize: z.enum(["S", "M", "L", "XL", "2XL", "3XL", "4XL"]).optional(),
+    customization: fabricSelectionSchema
+      .extend({
+        version: paystackNumericValue.pipe(z.literal(1)),
+        fabricUsageCm: paystackNumericValue.pipe(
+          z.number().int().positive().max(2000),
+        ),
+      })
+      .strip()
+      .optional(),
   })
   .passthrough();
 
@@ -48,8 +63,10 @@ export const paystackReturnedMetadataSchema = z
         z.literal("2"),
         z.literal(3),
         z.literal("3"),
+        z.literal(4),
+        z.literal("4"),
       ])
-      .transform((version) => Number(version) as 1 | 2 | 3),
+      .transform((version) => Number(version) as 1 | 2 | 3 | 4),
     clerkUserId: z.string().trim().min(1).max(200),
     userEmail: z.string().email().max(254),
     sanityCustomerId: z.string().trim().min(1).max(200),

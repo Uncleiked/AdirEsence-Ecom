@@ -4,12 +4,10 @@ import { z } from "zod";
 import { writeClient } from "@/sanity/lib/client";
 import { paystackReturnedMetadataSchema } from "@/lib/payments/paystack-validation";
 import { getPaystackOrderIdentity } from "@/lib/payments/paystack-reference";
-import {
-  calculateRemainingStock,
-  aggregatePurchasedItems,
-  findInventoryShortages,
-  type InventoryProduct,
-} from "@/lib/payments/order-fulfillment";
+import { FABRIC_MATERIALS_QUERY } from "@/lib/sanity/queries/fabrics";
+import type { FabricMaterial } from "@/lib/customization/fabrics";
+import type { InventoryProduct } from "@/lib/payments/order-fulfillment";
+import { planOrderInventory } from "@/lib/payments/inventory-plan";
 
 export const paystackSuccessfulTransactionSchema = z
   .object({
@@ -100,10 +98,15 @@ export async function fulfillPaidOrder(
       `*[_type == "product" && _id in $productIds] { _id, _rev, stock }`,
       { productIds },
     );
-    const productsById = new Map(
-      products.map((product) => [product._id, product]),
-    );
-    const shortages = findInventoryShortages(metadata.items, products);
+    const materials = metadata.items.some((item) => item.customization)
+      ? await writeClient.fetch<FabricMaterial[]>(
+          FABRIC_MATERIALS_QUERY,
+          {},
+          { cache: "no-store", stega: false },
+        )
+      : [];
+    const inventory = planOrderInventory(metadata.items, products, materials);
+    const shortages = inventory.shortages;
     const createdAt = new Date().toISOString();
     const hasInventoryIssue = shortages.length > 0;
     const status = hasInventoryIssue ? "inventory_issue" : "paid";
@@ -128,6 +131,15 @@ export async function fulfillPaidOrder(
         priceAtPurchase: item.unitPrice,
         ...(item.sizing ? { sizing: item.sizing } : {}),
         ...(item.alphaSize ? { alphaSize: item.alphaSize } : {}),
+        ...(item.customization
+          ? {
+              customization: item.customization,
+              fabricMaterial: {
+                _type: "reference",
+                _ref: item.customization.materialId,
+              },
+            }
+          : {}),
       })),
       total: data.amount / 100,
       status,
@@ -162,22 +174,16 @@ export async function fulfillPaidOrder(
     }
 
     if (!hasInventoryIssue) {
-      for (const item of aggregatePurchasedItems(metadata.items)) {
-        const product = productsById.get(item.productId);
-        if (!product || typeof product.stock !== "number") {
-          throw new Error(
-            `Product disappeared before inventory commit: ${item.productId}`,
-          );
-        }
-
-        const remainingStock = calculateRemainingStock(
-          product.stock,
-          item.quantity,
+      for (const update of inventory.materials)
+        transaction = transaction.patch(update.id, (p) =>
+          p
+            .ifRevisionId(update.revision)
+            .set({ stockMeters: update.stockMeters }),
         );
-        transaction = transaction.patch(item.productId, (patch) =>
-          patch.ifRevisionId(product._rev).set({ stock: remainingStock }),
+      for (const update of inventory.products)
+        transaction = transaction.patch(update.id, (p) =>
+          p.ifRevisionId(update.revision).set({ stock: update.stock }),
         );
-      }
     }
 
     try {

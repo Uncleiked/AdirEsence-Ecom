@@ -17,9 +17,53 @@ export const productType = defineType({
     { name: "fit", title: "Size & Fit" },
     { name: "care", title: "Care & Delivery" },
     { name: "inventory", title: "Inventory" },
+    { name: "customization", title: "Colour & Pattern" },
     { name: "seo", title: "Search & Sharing" },
   ],
   fields: [
+    defineField({
+      name: "catalogVisible",
+      title: "Visible in Storefront",
+      type: "boolean",
+      group: "inventory",
+      initialValue: true,
+      description:
+        "Hide sample or retired items without deleting their order history.",
+    }),
+    defineField({
+      name: "customizationEnabled",
+      title: "Enable Colour & Pattern Preview",
+      type: "boolean",
+      group: "customization",
+      initialValue: false,
+    }),
+    defineField({
+      name: "previewPattern",
+      title: "Pattern in Original Photograph",
+      type: "reference",
+      to: [{ type: "fabricPattern" }],
+      group: "customization",
+      description:
+        "Select the matching fabric pattern. Choosing a new dye colour preserves the original photographed resist marks.",
+    }),
+    defineField({
+      name: "originalColorHex",
+      title: "Original Single Dye Colour (Optional)",
+      type: "string",
+      group: "customization",
+      description:
+        "Use only for single-colour pieces, e.g. blue-and-white jorts. Leave empty for multicolour photographs.",
+      validation: (r) => r.regex(/^#[a-fA-F0-9]{6}$/),
+    }),
+    defineField({
+      name: "fabricRequiredMeters",
+      title: "Measured Fabric Required per Garment (Metres)",
+      type: "number",
+      group: "customization",
+      description:
+        "Enter actual measured fabric consumption, including cutting allowance. Custom orders stay unavailable until this is confirmed; ready-made stock is separate.",
+      validation: (r) => r.min(0.1).max(20).precision(2),
+    }),
     defineField({
       name: "name",
       title: "Product Name",
@@ -53,9 +97,9 @@ export const productType = defineType({
       title: "Price",
       type: "number",
       group: "details",
-      description: "Price in Naira (e.g., 5000)",
+      description:
+        "Price in Naira (e.g., 5000). Leave empty for a design preview with price on request; purchasing requires a positive price.",
       validation: (rule) => [
-        rule.required().error("Price is required"),
         rule.positive().error("Price must be a positive number"),
       ],
     }),

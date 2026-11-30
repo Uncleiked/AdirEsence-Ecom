@@ -1,4 +1,4 @@
-import { defineQuery } from "next-sanity";
+﻿import { defineQuery } from "next-sanity";
 
 export const STOREFRONT_QUERY = defineQuery(`{
   "content": *[_type == "storefront"] | order(_updatedAt desc)[0] {
@@ -14,7 +14,7 @@ export const STOREFRONT_QUERY = defineQuery(`{
       category->{_id, title, "slug": slug.current, sizingMode}
     }
   },
-  "products": *[_type == "product" && defined(slug.current) && name match "*adire*"] | order(featured desc, name asc)[0...8] {
+  "products": *[_type == "product" && catalogVisible != false && defined(slug.current)] | order(featured desc, name asc)[0...8] {
     _id, name, "slug": slug.current, price, stock, material, color,
     "images": images[0...4]{_key, alt, crop, hotspot, asset->{_id, url}},
     category->{_id, title, "slug": slug.current, sizingMode}
@@ -31,6 +31,6 @@ export const CUSTOMER_CARE_PAGE_QUERY =
 }`);
 
 export const SITEMAP_PRODUCTS_QUERY =
-  defineQuery(`*[_type == "product" && defined(slug.current)] {
+  defineQuery(`*[_type == "product" && catalogVisible != false && defined(slug.current)] {
   "slug": slug.current, _updatedAt
 }`);

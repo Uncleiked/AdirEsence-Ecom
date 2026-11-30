@@ -6,6 +6,7 @@ import {
   useProductQuantity,
 } from "@/lib/store/cart-store-provider";
 import { SizeGuide } from "@/components/storefront/SizeGuide";
+import { usePurchaseFabric } from "@/components/storefront/ProductCustomization";
 import {
   GARMENT_SIZING_VERSION,
   getLengthLabel,
@@ -35,14 +36,18 @@ export function GarmentPurchaseForm({
   name,
   price,
   image,
-  stock,
+  stock: originalStock,
   slug,
   mode,
   fitNotes,
 }: Props) {
   const id = useId().replaceAll(":", "");
   const { addItem, openCart } = useCartActions();
-  const quantity = useProductQuantity(productId);
+  const { stock, customization, blockedLabel, interactive } = usePurchaseFabric(
+    originalStock,
+    price,
+  );
+  const quantity = useProductQuantity(productId, customization);
   const [fit, setFit] = useState<FitProfile | "">("");
   const [unit, setUnit] = useState<MeasurementUnit>("in");
   const [waist, setWaist] = useState("");
@@ -83,7 +88,7 @@ export function GarmentPurchaseForm({
       className="sf-size-form"
       onSubmit={(event) => {
         event.preventDefault();
-        if (stock <= 0 || atMax) return;
+        if (!interactive || stock <= 0 || atMax) return;
         if (!fit) {
           toast.error("Choose a fit");
           return;
@@ -103,7 +108,18 @@ export function GarmentPurchaseForm({
           toast.error(errors[0]);
           return;
         }
-        addItem({ productId, name, price, image, slug, sizing }, 1);
+        addItem(
+          {
+            productId,
+            name,
+            price,
+            image,
+            slug,
+            sizing,
+            ...(customization ? { customization } : {}),
+          },
+          1,
+        );
         openCart();
         toast.success(`Added ${name} with your measurements`);
       }}
@@ -124,6 +140,7 @@ export function GarmentPurchaseForm({
           <select
             id={`${id}-fit`}
             value={fit}
+            disabled={!interactive}
             required
             onChange={(event) => setFit(event.target.value as FitProfile | "")}
             className="px-3"
@@ -141,6 +158,7 @@ export function GarmentPurchaseForm({
           <select
             id={`${id}-unit`}
             value={unit}
+            disabled={!interactive}
             onChange={(event) => {
               const next = event.target.value as MeasurementUnit;
               if (next !== unit) {
@@ -176,6 +194,7 @@ export function GarmentPurchaseForm({
                 step=".1"
                 list={list}
                 value={field.value}
+                disabled={!interactive}
                 onChange={(event) => field.set(event.target.value)}
                 placeholder={`${range.min}–${range.max}`}
                 aria-describedby={`${id}-${field.key}-help`}
@@ -200,13 +219,14 @@ export function GarmentPurchaseForm({
       <button
         type="submit"
         className="sf-purchase mt-5"
-        disabled={stock <= 0 || atMax}
+        disabled={!interactive || stock <= 0 || atMax}
       >
-        {stock <= 0
-          ? "Sold out"
-          : atMax
-            ? "Maximum available quantity in bag"
-            : "Add to bag"}
+        {blockedLabel ||
+          (stock <= 0
+            ? "Sold out"
+            : atMax
+              ? "Maximum available quantity in bag"
+              : "Add to bag")}
       </button>
     </form>
   );

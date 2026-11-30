@@ -1,0 +1,206 @@
+export interface FabricPattern {
+  _id: string;
+  name: string;
+  slug: string;
+  textureUrl: string;
+  enabled: boolean;
+}
+
+export interface FabricMaterial {
+  _id: string;
+  _rev: string;
+  name: string;
+  colorName: string;
+  colorHex: string;
+  stockMeters: number | null;
+  enabled: boolean;
+  pattern: FabricPattern | null;
+}
+
+/** An immutable description of the customer's choice, rebuilt at checkout. */
+export interface FabricSelection {
+  version: 1;
+  materialId: string;
+  patternId: string;
+  patternName: string;
+  colorName: string;
+  colorHex: string;
+  /** Original photographed dye, retained so its swatch can show the exact photo. */
+  originalColorHex?: string;
+  textureUrl?: string;
+  fabricUsageCm: number;
+}
+
+export interface FabricProduct {
+  _id: string;
+  name?: string | null;
+  catalogVisible?: boolean | null;
+  customizationEnabled?: boolean | null;
+  fabricRequiredMeters?: number | null;
+  previewPatternId?: string | null;
+  originalColorHex?: string | null;
+}
+
+export function isOriginalFabricPreview(selection: FabricSelection) {
+  return (
+    !selection.textureUrl &&
+    !!selection.originalColorHex &&
+    selection.colorHex.toLowerCase() ===
+      selection.originalColorHex.toLowerCase()
+  );
+}
+
+export interface FabricOrderLine {
+  name: string;
+  quantity: number;
+  customization?: FabricSelection;
+}
+
+export function metresToCentimetres(value: unknown): number | null {
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    value < 0 ||
+    value > 100_000
+  )
+    return null;
+  const centimetres = Math.round(value * 100);
+  return Math.abs(value * 100 - centimetres) < 0.00001 ? centimetres : null;
+}
+
+export function materialCapacity(
+  material: FabricMaterial | undefined,
+  product: FabricProduct,
+) {
+  const available = metresToCentimetres(material?.stockMeters);
+  const usage = metresToCentimetres(product.fabricRequiredMeters);
+  if (
+    !material?.enabled ||
+    !material.pattern?.enabled ||
+    !product.customizationEnabled ||
+    product.catalogVisible === false ||
+    available === null ||
+    !usage
+  )
+    return 0;
+  return Math.floor(available / usage);
+}
+
+export function describeFabric(
+  material: FabricMaterial,
+  product: FabricProduct,
+): FabricSelection {
+  if (!material.pattern)
+    throw new Error("This fabric pattern is no longer available.");
+  return {
+    version: 1,
+    materialId: material._id,
+    patternId: material.pattern._id,
+    patternName: material.pattern.name,
+    colorName: material.colorName,
+    colorHex: material.colorHex,
+    ...(material.pattern._id === product.previewPatternId &&
+    product.originalColorHex
+      ? { originalColorHex: product.originalColorHex }
+      : {}),
+    ...(material.pattern._id !== product.previewPatternId
+      ? { textureUrl: material.pattern.textureUrl }
+      : {}),
+    fabricUsageCm: metresToCentimetres(product.fabricRequiredMeters) || 0,
+  };
+}
+
+export function resolveFabricSelection(
+  product: FabricProduct,
+  requested: FabricSelection,
+  materials: FabricMaterial[],
+): FabricSelection {
+  const material = materials.find(
+    (value) => value._id === requested.materialId,
+  );
+  if (!material || !materialCapacity(material, product))
+    throw new Error(
+      "This colour and pattern is currently unavailable. Please choose another fabric.",
+    );
+  if (
+    material.pattern?._id !== requested.patternId ||
+    material.colorHex.toLowerCase() !== requested.colorHex.toLowerCase()
+  )
+    throw new Error(
+      "This fabric has changed. Please choose your colour and pattern again.",
+    );
+  // Prices, names, texture paths and fabric consumption from the browser are not authoritative.
+  return describeFabric(material, product);
+}
+
+export function aggregateFabricDemand(items: FabricOrderLine[]) {
+  const demand = new Map<
+    string,
+    { materialId: string; name: string; requestedCm: number }
+  >();
+  for (const item of items) {
+    const fabric = item.customization;
+    if (!fabric) continue;
+    if (
+      !Number.isInteger(item.quantity) ||
+      item.quantity <= 0 ||
+      !Number.isInteger(fabric.fabricUsageCm) ||
+      fabric.fabricUsageCm <= 0
+    )
+      throw new Error("Invalid fabric consumption.");
+    const current = demand.get(fabric.materialId);
+    demand.set(fabric.materialId, {
+      materialId: fabric.materialId,
+      name: `${fabric.patternName} / ${fabric.colorName}`,
+      requestedCm:
+        (current?.requestedCm || 0) + fabric.fabricUsageCm * item.quantity,
+    });
+  }
+  return [...demand.values()];
+}
+
+export function findFabricShortages(
+  items: FabricOrderLine[],
+  materials: FabricMaterial[],
+) {
+  return aggregateFabricDemand(items).flatMap((demand) => {
+    const material = materials.find((value) => value._id === demand.materialId);
+    const changed = items.some(
+      (item) =>
+        item.customization?.materialId === demand.materialId &&
+        (item.customization.patternId !== material?.pattern?._id ||
+          item.customization.colorHex.toLowerCase() !==
+            material?.colorHex.toLowerCase()),
+    );
+    const availableCm =
+      !changed && material?.enabled && material.pattern?.enabled
+        ? metresToCentimetres(material.stockMeters) || 0
+        : 0;
+    return availableCm < demand.requestedCm
+      ? [
+          {
+            productId: demand.materialId,
+            name: demand.name,
+            requested: demand.requestedCm / 100,
+            available: availableCm / 100,
+            unit: "m" as const,
+          },
+        ]
+      : [];
+  });
+}
+
+export function remainingFabricMeters(
+  stockMeters: number,
+  requestedCm: number,
+) {
+  const stockCm = metresToCentimetres(stockMeters);
+  if (
+    stockCm === null ||
+    !Number.isInteger(requestedCm) ||
+    requestedCm <= 0 ||
+    requestedCm > stockCm
+  )
+    throw new Error("Insufficient fabric for this order.");
+  return (stockCm - requestedCm) / 100;
+}

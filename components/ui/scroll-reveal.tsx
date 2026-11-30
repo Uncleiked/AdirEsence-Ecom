@@ -5,6 +5,7 @@ import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { cn } from "@/lib/utils";
+import { useStorefrontMotion } from "@/components/storefront/MotionProvider";
 
 // Register ScrollTrigger
 if (typeof window !== "undefined") {
@@ -27,11 +28,12 @@ export function ScrollReveal({
   duration = 0.8,
 }: ScrollRevealProps) {
   const elementRef = useRef<HTMLDivElement>(null);
+  const { enabled } = useStorefrontMotion();
 
   useGSAP(
     () => {
       const element = elementRef.current;
-      if (!element) return;
+      if (!element || !enabled) return;
 
       const media = gsap.matchMedia();
       const animConfig = {
@@ -43,7 +45,7 @@ export function ScrollReveal({
 
       const fromVars = animConfig[animation];
 
-      media.add("(prefers-reduced-motion: no-preference)", () => {
+      media.add("(min-width: 0px)", () => {
         gsap.fromTo(element, fromVars, {
           y: 0,
           x: 0,
@@ -63,7 +65,7 @@ export function ScrollReveal({
     },
     {
       scope: elementRef,
-      dependencies: [animation, delay, duration],
+      dependencies: [animation, delay, duration, enabled],
       revertOnUpdate: true,
     },
   );

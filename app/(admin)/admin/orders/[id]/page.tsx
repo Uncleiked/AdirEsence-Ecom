@@ -1,4 +1,4 @@
-import Image from "next/image";
+﻿import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -26,7 +26,9 @@ interface OrderDetailPageProps {
   params: Promise<{ id: string }>;
 }
 
-export default async function OrderDetailPage({ params }: OrderDetailPageProps) {
+export default async function OrderDetailPage({
+  params,
+}: OrderDetailPageProps) {
   const { id } = await params;
   const order = await getOrderById(id);
   if (!order) notFound();
@@ -101,7 +103,9 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
                   <ul className="mt-2 space-y-1 text-sm">
                     {order.inventoryIssue.items?.map((item) => (
                       <li key={item._key}>
-                        {item.name}: requested {item.requested}, available {item.available}
+                        {item.name}: requested {item.requested}{" "}
+                        {item.unit || "pieces"}, available {item.available}{" "}
+                        {item.unit || "pieces"}
                       </li>
                     ))}
                   </ul>
@@ -118,7 +122,10 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
             </div>
             <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
               {order.items?.map((item) => (
-                <div key={item._key} className="flex gap-3 px-4 py-3 sm:gap-4 sm:px-6 sm:py-4">
+                <div
+                  key={item._key}
+                  className="flex gap-3 px-4 py-3 sm:gap-4 sm:px-6 sm:py-4"
+                >
                   <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-md bg-zinc-100 dark:bg-zinc-800 sm:h-20 sm:w-20">
                     {item.product?.imageUrl ? (
                       <Image
@@ -140,24 +147,31 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
                         {item.product?.name ?? "Unknown Product"}
                       </span>
                       {item.product?.slug && (
-                        <Link href={`/shop/products/${item.product.slug}`} target="_blank">
+                        <Link
+                          href={`/shop/products/${item.product.slug}`}
+                          target="_blank"
+                        >
                           <ExternalLink className="h-3.5 w-3.5 text-zinc-400" />
                         </Link>
                       )}
                     </div>
                     <p className="mt-1 text-sm text-zinc-500">
-                      Qty: {item.quantity ?? 0} × {formatPrice(item.priceAtPurchase)}
+                      Qty: {item.quantity ?? 0} Ã—{" "}
+                      {formatPrice(item.priceAtPurchase)}
                     </p>
-                    {(item.sizing || item.alphaSize) && (
+                    {(item.sizing || item.alphaSize || item.customization) && (
                       <ProductSizingDetails
                         sizing={item.sizing}
                         alphaSize={item.alphaSize}
+                        customization={item.customization}
                         className="mt-2"
                       />
                     )}
                   </div>
                   <p className="font-medium text-zinc-900 dark:text-zinc-100">
-                    {formatPrice((item.priceAtPurchase ?? 0) * (item.quantity ?? 0))}
+                    {formatPrice(
+                      (item.priceAtPurchase ?? 0) * (item.quantity ?? 0),
+                    )}
                   </p>
                 </div>
               ))}
@@ -165,7 +179,9 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
           </section>
 
           <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
-            <h2 className="font-semibold text-zinc-900 dark:text-zinc-100">Order Summary</h2>
+            <h2 className="font-semibold text-zinc-900 dark:text-zinc-100">
+              Order Summary
+            </h2>
             <div className="mt-4 space-y-3 text-sm">
               <div className="flex justify-between">
                 <span className="text-zinc-500">Subtotal</span>
@@ -193,12 +209,17 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
           <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
             <div className="flex items-center gap-2">
               <CreditCard className="h-5 w-5 text-zinc-400" />
-              <h2 className="font-semibold text-zinc-900 dark:text-zinc-100">Customer</h2>
+              <h2 className="font-semibold text-zinc-900 dark:text-zinc-100">
+                Customer
+              </h2>
             </div>
-            <p className="mt-4 break-all text-sm">{order.email ?? "No email"}</p>
+            <p className="mt-4 break-all text-sm">
+              {order.email ?? "No email"}
+            </p>
             {order.paymentId && (
               <p className="mt-2 break-all text-xs text-zinc-500">
-                {order.paymentProvider === "paystack" ? "Paystack" : "Payment"}: {order.paymentId}
+                {order.paymentProvider === "paystack" ? "Paystack" : "Payment"}:{" "}
+                {order.paymentId}
               </p>
             )}
           </section>
@@ -221,14 +242,19 @@ export default async function OrderDetailPage({ params }: OrderDetailPageProps) 
                   />
                 </div>
               ))}
-              <Button type="submit" className="w-full">Save address</Button>
+              <Button type="submit" className="w-full">
+                Save address
+              </Button>
             </form>
           </section>
 
           <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
-            <h2 className="font-semibold text-zinc-900 dark:text-zinc-100">Advanced Editing</h2>
+            <h2 className="font-semibold text-zinc-900 dark:text-zinc-100">
+              Advanced Editing
+            </h2>
             <p className="mt-2 text-sm text-zinc-500">
-              Sanity Studio uses Sanity membership authentication separately from Clerk.
+              Sanity Studio uses Sanity membership authentication separately
+              from Clerk.
             </p>
             <Link
               href={`/studio/structure/order;${order._id}`}

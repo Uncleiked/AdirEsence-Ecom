@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, useCallback, useMemo } from "react";
-import { fetchProductStock } from "@/lib/actions/stock";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { fetchCartAvailability } from "@/lib/actions/stock";
 import type { CartItem } from "@/lib/store/cart-store";
 
 export interface StockInfo {
@@ -28,65 +28,52 @@ interface UseCartStockReturn {
 export function useCartStock(items: CartItem[]): UseCartStockReturn {
   const [stockMap, setStockMap] = useState<StockMap>(new Map());
   const [isLoading, setIsLoading] = useState(false);
-
-  // Memoize product IDs to use as stable dependency
-  const productIds = useMemo(
-    () => Array.from(new Set(items.map((item) => item.productId))),
-    [items],
-  );
+  const [failed, setFailed] = useState(false);
+  const requestVersion = useRef(0);
 
   const fetchStock = useCallback(async () => {
+    const version = ++requestVersion.current;
     if (items.length === 0) {
       setStockMap(new Map());
+      setFailed(false);
+      setIsLoading(false);
       return;
     }
 
     setIsLoading(true);
 
     try {
-      const products = await fetchProductStock(productIds);
-
-      const newStockMap = new Map<string, StockInfo>();
-      const quantitiesByProduct = new Map<string, number>();
-
-      for (const item of items) {
-        quantitiesByProduct.set(
-          item.productId,
-          (quantitiesByProduct.get(item.productId) ?? 0) + item.quantity,
-        );
-      }
-
-      for (const item of items) {
-        const product = products.find(
-          (p: { _id: string }) => p._id === item.productId
-        );
-        const currentStock = product?.stock ?? 0;
-        const requestedQuantity = quantitiesByProduct.get(item.productId) ?? 0;
-
-        newStockMap.set(item.lineId, {
-          productId: item.productId,
-          currentStock,
-          isOutOfStock: currentStock === 0,
-          exceedsStock: requestedQuantity > currentStock,
-          availableQuantity: Math.min(requestedQuantity, currentStock),
-        });
-      }
-
-      setStockMap(newStockMap);
+      const availability = await fetchCartAvailability(items);
+      if (version !== requestVersion.current) return;
+      setStockMap(new Map(availability.map((info) => [info.lineId, info])));
+      setFailed(false);
     } catch (error) {
       console.error("Failed to fetch stock:", error);
+      if (version === requestVersion.current) setFailed(true);
     } finally {
-      setIsLoading(false);
+      if (version === requestVersion.current) setIsLoading(false);
     }
-  }, [items, productIds]);
+  }, [items]);
 
   useEffect(() => {
     fetchStock();
+    const refresh = () => {
+      if (!document.hidden) void fetchStock();
+    };
+    const interval = items.length ? setInterval(refresh, 20_000) : null;
+    window.addEventListener("focus", refresh);
+    return () => {
+      requestVersion.current++;
+      if (interval) clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+    };
   }, [fetchStock]);
 
-  const hasStockIssues = Array.from(stockMap.values()).some(
-    (info) => info.isOutOfStock || info.exceedsStock
-  );
+  const hasStockIssues =
+    failed ||
+    Array.from(stockMap.values()).some(
+      (info) => info.isOutOfStock || info.exceedsStock,
+    );
 
   return {
     stockMap,

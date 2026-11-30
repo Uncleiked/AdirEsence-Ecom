@@ -103,14 +103,19 @@ export const useTotalPrice = () =>
  * Find a specific item in cart
  */
 export const useCartItem = (lineId: string) =>
-  useCartStore((state) =>
-    state.items.find((item) => item.lineId === lineId),
-  );
+  useCartStore((state) => state.items.find((item) => item.lineId === lineId));
 
-export const useProductQuantity = (productId: string) =>
+export const useProductQuantity = (
+  productId: string,
+  customization?: { materialId: string },
+) =>
   useCartStore((state) =>
     state.items
-      .filter((item) => item.productId === productId)
+      .filter(
+        (item) =>
+          item.productId === productId &&
+          item.customization?.materialId === customization?.materialId,
+      )
       .reduce((total, item) => total + item.quantity, 0),
   );
 

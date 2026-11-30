@@ -10,6 +10,7 @@ import {
   type AlphaSize,
 } from "@/lib/sizing/garment-sizing";
 import { SizeGuide } from "@/components/storefront/SizeGuide";
+import { usePurchaseFabric } from "@/components/storefront/ProductCustomization";
 
 interface Props {
   productId: string;
@@ -27,13 +28,17 @@ export function AlphaSizePurchaseForm({
   name,
   price,
   image,
-  stock,
+  stock: originalStock,
   slug,
   availableSizes,
   fitNotes,
 }: Props) {
   const { addItem, openCart } = useCartActions();
-  const quantity = useProductQuantity(productId);
+  const { stock, customization, blockedLabel, interactive } = usePurchaseFabric(
+    originalStock,
+    price,
+  );
+  const quantity = useProductQuantity(productId, customization);
   const [selected, setSelected] = useState<AlphaSize | null>(null);
   const group = useRef<HTMLDivElement>(null);
   const sizes = getAvailableAlphaSizes(availableSizes);
@@ -62,7 +67,7 @@ export function AlphaSizePurchaseForm({
       <div
         className="sf-size-choices"
         role="radiogroup"
-        aria-label="Shirt or top size"
+        aria-label="Garment size"
         ref={group}
       >
         {sizes.map((size, i) => (
@@ -70,6 +75,7 @@ export function AlphaSizePurchaseForm({
             key={size}
             type="button"
             role="radio"
+            disabled={!interactive}
             aria-checked={selected === size}
             tabIndex={selected === size || (!selected && i === 0) ? 0 : -1}
             onClick={() => setSelected(size)}
@@ -87,26 +93,47 @@ export function AlphaSizePurchaseForm({
       )}
       <button
         type="button"
-        disabled={stock <= 0 || atMax || !selected || !sizes.includes(selected)}
+        disabled={
+          !interactive ||
+          stock <= 0 ||
+          atMax ||
+          !selected ||
+          !sizes.includes(selected)
+        }
         className="sf-purchase mt-5"
         onClick={() => {
-          if (!selected || !sizes.includes(selected) || stock <= 0 || atMax)
+          if (
+            !interactive ||
+            !selected ||
+            !sizes.includes(selected) ||
+            stock <= 0 ||
+            atMax
+          )
             return;
           addItem(
-            { productId, name, price, image, slug, alphaSize: selected },
+            {
+              productId,
+              name,
+              price,
+              image,
+              slug,
+              alphaSize: selected,
+              ...(customization ? { customization } : {}),
+            },
             1,
           );
           openCart();
           toast.success(`Added ${name} in size ${selected}`);
         }}
       >
-        {stock <= 0
-          ? "Sold out"
-          : atMax
-            ? "Maximum available quantity in bag"
-            : selected
-              ? `Add size ${selected} to bag`
-              : "Choose a size"}
+        {blockedLabel ||
+          (stock <= 0
+            ? "Sold out"
+            : atMax
+              ? "Maximum available quantity in bag"
+              : selected
+                ? `Add size ${selected} to bag`
+                : "Choose a size")}
       </button>
     </section>
   );

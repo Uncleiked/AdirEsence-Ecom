@@ -32,6 +32,10 @@ import { useCartActions, useTotalItems } from "@/lib/store/cart-store-provider";
 import { useChatActions, useIsChatOpen } from "@/lib/store/chat-store-provider";
 import { MotionLink, MotionButton } from "@/components/storefront/MotionLink";
 import { BrandMark } from "@/components/storefront/BrandMark";
+import {
+  MotionToggle,
+  useStorefrontMotion,
+} from "@/components/storefront/MotionProvider";
 import { ThemeToggle } from "@/components/storefront/ThemeToggle";
 import { brandName } from "@/lib/storefront";
 import type {
@@ -49,21 +53,19 @@ function MenuLinks({
 }) {
   const root = useRef<HTMLDivElement>(null);
   const { openChat } = useChatActions();
+  const { enabled } = useStorefrontMotion();
   useGSAP(
     () => {
-      const media = gsap.matchMedia();
-      media.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.from(".sf-menu-links>a", {
-          x: 24,
-          autoAlpha: 0,
-          duration: 0.5,
-          stagger: 0.06,
-          ease: "power3.out",
-        });
+      if (!enabled) return;
+      gsap.from(".sf-menu-links>a", {
+        x: 24,
+        autoAlpha: 0,
+        duration: 0.5,
+        stagger: 0.06,
+        ease: "power3.out",
       });
-      return () => media.revert();
     },
-    { scope: root },
+    { scope: root, dependencies: [enabled], revertOnUpdate: true },
   );
   return (
     <div ref={root}>
@@ -96,6 +98,7 @@ function MenuLinks({
           ))}
       </div>
       <div className="mt-9 flex flex-wrap gap-5 text-sm">
+        <MotionToggle />
         <Link
           href="/shop/orders"
           prefetch={false}
@@ -215,6 +218,7 @@ export function Header({
               <Heart />
             </Link>
             <ThemeToggle />
+            <MotionToggle compact />
             {!isChatOpen && (
               <button
                 type="button"
