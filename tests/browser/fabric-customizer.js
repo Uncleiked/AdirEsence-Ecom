@@ -247,36 +247,38 @@ async (page) => {
       )
       await probe.getByRole("radio", { name: /^Red/ }).click()
       await ready(probe)
-      if(await probe.locator('.sf-pattern-options').count()) {
-      const beforePattern = (await stats(probe)).hash
-      await probe
-        .getByRole("button", { name: "Star lattice", exact: true })
-        .click()
-      await ready(probe)
-      assert(
-        (await stats(probe)).hash !== beforePattern,
-        `${name}: pattern did not replace the old design`,
-      )
-      const patternNames = [
-        "Stone resist",
-        "Sunburst lines",
-        "Star lattice",
-        "Fine trellis",
-        "Festival ripple",
-        "Chevron weave",
-        "Split sunburst",
-        "Golden cloud",
-      ]
-      if (name === "phone" || name === "ipad-pro")
-        for (const pattern of patternNames) {
-          await probe
-            .getByRole("button", { name: pattern, exact: true })
-            .click()
-          await ready(probe)
-        }
+      if (await probe.locator(".sf-pattern-options").count()) {
+        const beforePattern = (await stats(probe)).hash
+        await probe
+          .getByRole("button", { name: "Star lattice", exact: true })
+          .click()
+        await ready(probe)
+        assert(
+          (await stats(probe)).hash !== beforePattern,
+          `${name}: pattern did not replace the old design`,
+        )
+        const patternNames = [
+          "Stone resist",
+          "Sunburst lines",
+          "Star lattice",
+          "Fine trellis",
+          "Festival ripple",
+          "Chevron weave",
+          "Split sunburst",
+          "Golden cloud",
+        ]
+        if (name === "phone" || name === "ipad-pro")
+          for (const pattern of patternNames) {
+            await probe
+              .getByRole("button", { name: pattern, exact: true })
+              .click()
+            await ready(probe)
+          }
       }
       await probe
-        .getByText(/This colour(?: and pattern)? is currently unavailable for this piece/)
+        .getByText(
+          /This colour(?: and pattern)? is currently unavailable for this piece/,
+        )
         .waitFor()
       assert(
         await probe

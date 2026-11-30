@@ -316,14 +316,19 @@ test("Paystack string metadata retains validated fabric choices and usage", () =
         name: "Stone Jorts",
         quantity: "1",
         unitPrice: "35000",
-        customization: { ...selection, originalColorHex: '#24528b', version: "1", fabricUsageCm: "150" },
+        customization: {
+          ...selection,
+          originalColorHex: "#24528b",
+          version: "1",
+          fabricUsageCm: "150",
+        },
       },
     ],
   });
   assert.equal(result.version, 4);
   assert.equal(result.items[0].customization?.fabricUsageCm, 150);
   assert.equal(result.items[0].customization?.colorName, "Red");
-  assert.equal(result.items[0].customization?.originalColorHex, '#24528b');
+  assert.equal(result.items[0].customization?.originalColorHex, "#24528b");
 });
 
 test("recolouring keeps white fabric white and replaces the blue dye hue", () => {

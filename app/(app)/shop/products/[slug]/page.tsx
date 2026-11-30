@@ -130,7 +130,7 @@ export default async function ProductPage({ params }: Props) {
           }),
         }}
       />
-      <div className="sf-width pb-16">
+      <div className="sf-width sf-product-page pb-16">
         <nav className="sf-breadcrumbs" aria-label="Breadcrumb">
           <Link href="/">Home</Link>
           <span aria-hidden="true">/</span>

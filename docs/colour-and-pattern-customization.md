@@ -66,7 +66,7 @@ npm.cmd run build
 
 `tests/browser/purchase-hydration.js` inspects a server-rendered page with JavaScript disabled to check that fit, measurement and letter-size controls cannot accept input before their handlers exist. A normal browser context then verifies those controls become usable and the chosen values reach the bag. The pre-fix build failed the initial-input check. Add `?qaProfile=phone,ipad-pro` to the control tab URL to select those profiles in the customizer check.
 
-### Validation completed — 30 November 2026
+### Earlier full-store validation — 30 November 2026
 
 - Production build and TypeScript passed, together with focused ESLint checks on the new customization code and purchase controls.
 - All 46 unit checks passed: 13 fabric/preview/inventory, 20 payment/sizing, 8 AI request/provider and 5 texture/origin checks.
@@ -76,3 +76,13 @@ npm.cmd run build
 - Live read-only checks confirmed 14 visible clothing products, 16 hidden samples, 8 patterns, 64 zero-stock materials, transparent/cropped garment images, unchanged original garment prices/stock, rejection of invalid/hidden product IDs, and no free offer in unpriced gown structured data.
 
 These checks used desktop browser engines with device emulation and checkout fixtures. They did not charge a real payment or use physical iPhone/iPad hardware. Initial WebKit runs encountered intermittent downloads of an external Clerk development script and slow navigation; affected flows passed on recheck. The final checks wait for usable UI state rather than relying on background network idleness or a fixed animation completion delay. Reports and screenshots are in `output/playwright/catalog-*`, `fabric-*` and `purchase-hydration-before.txt`.
+
+### Colour-only update
+
+The production build, regenerated Sanity types and focused ESLint checks passed. All 50 unit checks passed, including four added regressions for zero-stock original photos, trusted original-dye metadata, preservation of fold contrast/neutral trims, and black/white dye grain.
+
+Before/after comparisons cover both mustard gowns, jorts, a multicolour gown, a shirt and a black/white tie. The new filter retains the photographed white pixels and alpha mask while preserving the tonal range of the dyed fabric. Comparison screenshots are `output/playwright/colour-proof-sunrise.png`, `colour-proof-dara.png`, `colour-proof-jorts.png` and the other `colour-proof-*` files. These are verification artifacts; the catalogue's original images remain unchanged.
+
+`tests/browser/colour-preview.js` checks phone, iPad and desktop layouts in Chrome and WebKit: no pattern selector, several dye colours, white/transparency preservation, original-image URL restoration, zoom, unavailable prices, and original-colour bag thumbnails. Its stocked-material branch intercepts browser responses only; the real server still refuses the zero-stock material. The photograph check allows one 8-bit step for browser canvas transfer rounding while requiring the original photo URL to match exactly. Use `?qaCase=phone`, `ipad`, `desktop` or `jorts` on the control tab URL to select a case, or comma-separate cases.
+
+Initial Chrome runs reported an intermittent recoverable React hydration warning; isolated production and development rechecks passed. Browser errors remain part of the check. Current reports are `output/playwright/colour-only-*.txt` and `colour-unit-*.txt`.

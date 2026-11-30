@@ -924,14 +924,18 @@
 .sf-breadcrumbs a:hover {
   color: var(--sf-ink);
 }
+.sf-width.sf-product-page {
+  max-width: 1200px;
+}
 .sf-product-detail {
   display: grid;
-  grid-template-columns: 1.18fr 1fr;
-  gap: clamp(2rem, 6vw, 7rem);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: clamp(1.25rem, 2.5vw, 2.5rem);
   align-items: start;
 }
 .sf-gallery-main {
   position: relative;
+  width: 100%;
   background: var(--sf-surface);
   aspect-ratio: 3/4;
   border-radius: 4px;
@@ -991,8 +995,8 @@
 }
 .sf-product-info {
   position: sticky;
-  top: 112px;
-  padding-block: clamp(1rem, 4vw, 3.5rem) 2rem;
+  top: 100px;
+  padding-block: 0.25rem 1.5rem;
   min-width: 0;
 }
 .sf-product-title-row {
@@ -1007,18 +1011,19 @@
   line-height: 1.25;
 }
 .sf-product-price {
-  margin-top: 0.75rem;
+  margin-top: 0.5rem;
   font-size: 1.125rem;
 }
 .sf-product-description {
-  margin-top: 1.75rem;
+  margin-top: 1.25rem;
+  max-width: 60ch;
   font-size: 0.9375rem;
-  line-height: 1.8;
+  line-height: 1.7;
   color: var(--sf-subtle);
   white-space: pre-line;
 }
 .sf-product-purchase {
-  margin-top: 1.75rem;
+  margin-top: 1.25rem;
 }
 .sf-size-form {
   border: none;
@@ -1281,8 +1286,8 @@
   color: var(--sf-ink);
 }
 .sf-fabric-picker {
-  margin-block: 1.75rem;
-  padding-block: 1.5rem;
+  margin-block: 1.25rem;
+  padding-block: 1.25rem;
   border-block: 1px solid var(--sf-line);
   min-width: 0;
 }
@@ -1813,11 +1818,11 @@
   }
   .sf-product-detail {
     grid-template-columns: 1fr;
-    gap: 1rem;
+    gap: 0.75rem;
   }
   .sf-product-info {
     position: static;
-    padding-block: 1.5rem 0;
+    padding-block: 0.25rem 0;
   }
   .sf-product-title {
     font-size: 1.75rem;
