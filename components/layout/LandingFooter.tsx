@@ -21,9 +21,8 @@ export function LandingFooter({
       <div className="sf-width">
         <div className="sf-footer-top">
           <div className="sf-footer-brand">
-            <Link href="/" className="sf-logo">
+            <Link href="/" className="sf-logo" aria-label={`${name} home`}>
               <BrandMark />
-              <span className="sf-logo-text">{name}</span>
             </Link>
             <p>
               Rooted in heritage. Open to expression. Adire pieces for the way

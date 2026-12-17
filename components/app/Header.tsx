@@ -150,7 +150,6 @@ export function Header({
         <nav className="sf-width sf-nav" aria-label="Main navigation">
           <Link href="/" className="sf-logo" aria-label={`${siteName} home`}>
             <BrandMark />
-            <span className="sf-logo-text">{siteName}</span>
           </Link>
           <div className="sf-nav-links">
             <MotionLink

@@ -178,9 +178,15 @@
     sans-serif;
   letter-spacing: -0.03em;
 }
-.sf-logo svg {
-  width: 31px;
-  height: 31px;
+.sf-logo img {
+  width: 140px;
+  height: 75px;
+  display: block;
+  object-fit: contain;
+}
+.sf-footer .sf-logo img {
+  width: 176px;
+  height: 95px;
 }
 .sf-nav-links {
   display: flex;
@@ -482,11 +488,11 @@
     sans-serif;
   text-transform: uppercase;
 }
-.sf-values svg {
-  width: 32px;
-  height: 32px;
+.sf-values-group > img {
+  width: 90px;
+  height: 49px;
   flex-shrink: 0;
-  color: currentColor;
+  object-fit: contain;
 }
 .sf-values-pause {
   position: absolute;
@@ -1603,9 +1609,9 @@
   .sf-logo-text {
     font-size: 1.75rem;
   }
-  .sf-logo svg {
-    width: 25px;
-    height: 25px;
+  .sf-logo img {
+    width: 104px;
+    height: 56px;
   }
   .sf-nav-actions {
     gap: 0;
@@ -1679,9 +1685,9 @@
   .sf-values {
     padding-block: 1.2rem;
   }
-  .sf-values svg {
-    width: 26px;
-    height: 26px;
+  .sf-values-group > img {
+    width: 64px;
+    height: 32px;
   }
   .sf-values span {
     white-space: nowrap;
@@ -1866,8 +1872,9 @@
   .sf-logo-text {
     font-size: 1.5rem;
   }
-  .sf-logo svg {
-    width: 21px;
+  .sf-logo img {
+    width: 96px;
+    height: 52px;
   }
   .sf-hero-art {
     height: 370px;

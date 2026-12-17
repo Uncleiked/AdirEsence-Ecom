@@ -353,14 +353,15 @@ test("public catalogue IDs avoid the private dotted namespaces", () => {
 });
 
 test("the original photograph is selected even when finished stock and fabric are unavailable", () => {
+  const unavailableProduct = {
+    ...product,
+    stock: 0,
+    fabricRequiredMeters: null,
+    originalColorHex: material.colorHex,
+  };
   const original = describeFabric(
     { ...material, stockMeters: 0 },
-    {
-      ...product,
-      stock: 0,
-      fabricRequiredMeters: null,
-      originalColorHex: material.colorHex,
-    },
+    unavailableProduct,
   );
   assert.equal(isOriginalFabricPreview(original), true);
   assert.equal(materialCapacity({ ...material, stockMeters: 0 }, product), 0);
