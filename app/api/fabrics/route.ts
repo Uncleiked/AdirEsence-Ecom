@@ -1,3 +1,4 @@
+import { pricedOptions } from "@/lib/commerce/costs";
 import { client } from "@/sanity/lib/client";
 import {
   FABRIC_MATERIALS_QUERY,
@@ -28,7 +29,7 @@ export async function GET(request: Request) {
     if (!product)
       return Response.json({ error: "Piece unavailable." }, { status: 404 });
     return Response.json(
-      { product, materials },
+      { product, materials: await pricedOptions(product, materials) },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch {

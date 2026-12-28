@@ -305,7 +305,7 @@ export const PRODUCTS_BY_IDS_QUERY = defineQuery(`*[
     hotspot
   },
   stock,
-  availableSizes, customOnly, openOrders, sizeStock, color,
+  availableSizes, customOnly, openOrders, sizeStock, color, shippingGrams, hsCode,
   catalogVisible,
   customizationEnabled,
   fabricRequiredMeters,

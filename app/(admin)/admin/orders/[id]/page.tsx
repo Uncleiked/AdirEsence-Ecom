@@ -1,4 +1,5 @@
-﻿import { DispatchControls } from "@/components/admin/DispatchControls";
+﻿import { BookShipment } from "@/components/admin/BookShipment";
+import { DispatchControls } from "@/components/admin/DispatchControls";
 import { riderFor } from "@/lib/commerce/dispatch";
 import { isTailored } from "@/lib/commerce/tracking";
 import { Revision } from "@/components/admin/Operations";
@@ -74,12 +75,28 @@ export default async function OrderDetailPage({
         </div>
       </div>
       <Tracking order={order} rider={rider} />
+      {order.terminalService && order.status !== "cancelled" && (
+        <BookShipment
+          key={"booking" + order._rev}
+          id={order._id}
+          rev={order._rev}
+          mode={order.terminalMode}
+          shipment={order.terminalShipmentId}
+          state={order.terminalState}
+          service={order.terminalService}
+          packed={order.status === "paid" && order.packageStage === "packed"}
+          cost={order.terminalAmount}
+          paid={order.shippingFee ?? 0}
+        />
+      )}
       <DispatchControls
         key={order._rev}
         order={{
           _id: order._id,
           _rev: order._rev,
           status: order.status,
+          terminalService: order.terminalService,
+          terminalShipmentId: order.terminalShipmentId,
           packageStage: order.packageStage,
           tailoringStage:
             order.tailoringStage || (isTailored(order) ? "queued" : undefined),
@@ -245,24 +262,34 @@ export default async function OrderDetailPage({
               </h2>
             </div>
             <form action={addressAction} className="mt-4 space-y-3">
-              <Revision row={order} />
-              <p className="text-xs text-muted-foreground">
-                Saving an address clears the original drop-off pin. The paid
-                fare will stay the same.
-              </p>
-              {addressFields.map((field) => (
-                <div key={field.name} className="space-y-1">
-                  <Label htmlFor={field.name}>{field.label}</Label>
-                  <Input
-                    id={field.name}
-                    name={field.name}
-                    defaultValue={field.value ?? ""}
-                  />
-                </div>
-              ))}
-              <Button type="submit" className="w-full">
-                Save address
-              </Button>
+              <fieldset
+                disabled={!!order.terminalShipmentId}
+                className="space-y-3"
+              >
+                {order.terminalShipmentId && (
+                  <p className="text-sm">
+                    Contact the courier for address changes after booking.
+                  </p>
+                )}
+                <Revision row={order} />
+                <p className="text-xs text-muted-foreground">
+                  Saving an address clears the original drop-off pin. The paid
+                  fare will stay the same.
+                </p>
+                {addressFields.map((field) => (
+                  <div key={field.name} className="space-y-1">
+                    <Label htmlFor={field.name}>{field.label}</Label>
+                    <Input
+                      id={field.name}
+                      name={field.name}
+                      defaultValue={field.value ?? ""}
+                    />
+                  </div>
+                ))}
+                <Button type="submit" className="w-full">
+                  Save address
+                </Button>
+              </fieldset>
             </form>
           </section>
 

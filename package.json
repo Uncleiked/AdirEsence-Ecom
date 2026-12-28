@@ -9,7 +9,7 @@
     "lint": "eslint",
     "format": "biome format --write",
     "typecheck": "tsc --noEmit",
-    "test:operations": "node --experimental-strip-types --test tests/store-operations.test.mts tests/store-flow.test.mjs",
+    "test:operations": "node --experimental-strip-types --test tests/store-operations.test.mts tests/store-flow.test.mjs tests/logistics.test.mts",
     "test:security": "node --experimental-strip-types --test tests/payment-security.test.mts",
     "test:ai": "node --conditions=react-server --experimental-strip-types --test tests/groq.test.mts tests/chat-request.test.mts",
     "test:storefront": "node --experimental-strip-types --test tests/product-texture.test.mts",

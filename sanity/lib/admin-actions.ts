@@ -1,5 +1,7 @@
 "use server";
 
+import { costDocument } from "@/lib/commerce/costs";
+import { styleSchema, cutCm } from "@/lib/commerce/pricing";
 import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
 import { sizeKey } from "@/lib/commerce/stock";
 
@@ -221,7 +223,27 @@ export async function saveProductFromForm(id: string, formData: FormData) {
   const stock = perSize
     ? Object.values(sizeStock).reduce((a, b) => a + b, 0)
     : formNumber(formData, "stock");
-  const meters = formNumber(formData, "meters");
+  const enabled = formData.has("customizationEnabled");
+  const style = enabled
+    ? styleSchema.parse(
+        Object.fromEntries(
+          ["yards", "tailoring", "packaging", "profit"].map((k) => [
+            k,
+            formText(formData, k) === "" ? null : Number(formText(formData, k)),
+          ]),
+        ),
+      )
+    : undefined;
+  const meters = style ? cutCm(style.yards) / 100 : 0;
+  const mass = Number(formText(formData, "shippingGrams"));
+  const hs = formText(formData, "hsCode");
+  if (
+    !Number.isInteger(mass) ||
+    mass < 0 ||
+    mass > 50000 ||
+    (hs && !/^\d{4}(\d{2})?$/.test(hs))
+  )
+    throw Error("Check the shipping weight and customs code");
   const categoryId = formText(formData, "categoryId");
   const rev = formText(formData, "revision");
   if (
@@ -248,10 +270,11 @@ export async function saveProductFromForm(id: string, formData: FormData) {
     throw new Error("Name, slug and a non-negative price are required");
   }
 
-  await writeClient
-    .patch(id)
-    .ifRevisionId(rev)
-    .set({
+  const tx = writeClient.transaction();
+  tx.patch(id, (p) =>
+    p.ifRevisionId(rev).set({
+      shippingGrams: mass || null,
+      hsCode: hs || null,
       name,
       ...(categoryId
         ? { category: { _type: "reference", _ref: categoryId } }
@@ -263,7 +286,7 @@ export async function saveProductFromForm(id: string, formData: FormData) {
       openOrders:
         formData.has("customOnly") && formData.has("openOrders") && !perSize,
       customizationEnabled: formData.has("customizationEnabled"),
-      fabricRequiredMeters: meters || null,
+      ...(style ? { fabricRequiredMeters: meters } : {}),
       slug: { _type: "slug", current: slug },
       description: formText(formData, "description"),
       price: price || null,
@@ -273,8 +296,10 @@ export async function saveProductFromForm(id: string, formData: FormData) {
       dimensions: formText(formData, "dimensions"),
       featured: formData.get("featured") === "on",
       sizeAndFit: formText(formData, "sizeAndFit"),
-    })
-    .commit();
+    }),
+  );
+  if (style) tx.createOrReplace(costDocument(id, style));
+  await tx.commit({ visibility: "sync" });
 
   revalidatePath("/admin");
   revalidatePath("/admin/inventory");
@@ -354,6 +379,11 @@ export async function updateOrderAddressFromForm(
   await requireAdminAccess();
   assertDocumentId(id);
 
+  const current = await writeClient.getDocument<{
+    terminalShipmentId?: string;
+  }>(id);
+  if (current?._type !== "order" || current.terminalShipmentId)
+    throw Error("Address cannot be changed after booking.");
   await writeClient
     .patch(id)
     .ifRevisionId(formText(formData, "rev"))

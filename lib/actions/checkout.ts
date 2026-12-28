@@ -5,6 +5,12 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { headers } from "next/headers";
 import { client, writeClient } from "@/sanity/lib/client";
 import { PRODUCTS_BY_IDS_QUERY } from "@/lib/sanity/queries/products";
+import {
+  shippingFields,
+  unitPricing,
+  type Shippable,
+} from "@/lib/commerce/parcel";
+import { terminalMode, contact } from "@/lib/commerce/terminal";
 import { quoteDestination } from "@/lib/commerce/quotes";
 import {
   onDemand,
@@ -47,7 +53,8 @@ interface CheckoutResult {
   error?: string;
 }
 
-interface CheckoutProduct extends FabricProduct, Supply {
+interface CheckoutProduct
+  extends FabricProduct, Supply, Pick<Shippable, "shippingGrams" | "hsCode"> {
   color?: string | null;
   _id: string;
   name?: string | null;
@@ -128,6 +135,7 @@ export async function createCheckoutSession(
   items: CheckoutItem[],
   address: CheckoutAddress,
   confirmedFee: number,
+  confirmedService?: string,
 ): Promise<CheckoutResult> {
   try {
     const [{ userId }, user] = await Promise.all([auth(), currentUser()]);
@@ -183,10 +191,11 @@ export async function createCheckoutSession(
     const orderItems: PaystackCheckoutMetadata["items"] = [];
     const requestedByProduct = new Map<string, number>();
     let subtotal = 0;
+    const priceFor = await unitPricing(parsedItems);
 
     for (const item of parsedItems) {
       const product = productById.get(item.productId);
-      const unitPrice = product?.price;
+      const unitPrice = product ? priceFor(product, item) : null;
 
       if (!product) {
         validationErrors.push(`Product "${item.name}" is no longer available`);
@@ -251,6 +260,7 @@ export async function createCheckoutSession(
         name: product.name ?? item.name,
         quantity: item.quantity,
         unitPrice,
+        ...shippingFields(product),
         heightCm: item.heightCm,
         fulfilment: custom ? "custom" : "ready",
         colour: customization?.colorName || product.color || undefined,
@@ -297,14 +307,24 @@ export async function createCheckoutSession(
       return { success: false, error: validationErrors.join(". ") };
     }
 
-    const delivery = await quoteDestination(parsedAddress);
+    const mode = terminalMode();
+    const delivery = await quoteDestination(parsedAddress, orderItems);
     if (!delivery.quote) return { success: false, error: delivery.error };
-    const shippingFee = delivery.quote.fee;
-    if (confirmedFee !== shippingFee)
+    if (delivery.quote.service && !contact(parsedAddress))
       return {
         success: false,
         error:
-          "The delivery fee changed. Refresh your delivery quote before paying.",
+          "Enter a first and last name, postcode and phone with country code, e.g. +234.",
+      };
+    const shippingFee = delivery.quote.fee;
+    if (
+      confirmedFee !== shippingFee ||
+      confirmedService !== delivery.quote.service
+    )
+      return {
+        success: false,
+        error:
+          "The courier or fee changed. Refresh your delivery quote before paying.",
       };
 
     // Paystack fees depend on the payment instrument, which is not known until
@@ -341,6 +361,14 @@ export async function createCheckoutSession(
       items: orderItems,
       shippingFee,
       deliveryDays: delivery.quote.days,
+      workingDays: true,
+      ...(delivery.quote.service && (mode === "live" || mode === "sandbox")
+        ? {
+            terminalService: delivery.quote.service,
+            terminalMode: mode,
+            courierName: delivery.quote.carrier,
+          }
+        : {}),
       deliveryCalculation:
         delivery.quote.method + " · " + delivery.quote.calculation,
       readyDays: delivery.quote.readyDays,

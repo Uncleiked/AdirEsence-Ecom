@@ -1,7 +1,21 @@
 "use client";
+import { formatPrice } from "@/lib/utils";
 import { useState } from "react";
 import { materialCapacity } from "@/lib/customization/fabrics";
 import { useProductCustomization } from "./ProductCustomization";
+export function SelectedPrice({ price }: { price: number }) {
+  const state = useProductCustomization();
+  const amount = state?.choice ? state.customPrice : price;
+  return (
+    <p className="sf-product-price" aria-live="polite">
+      {amount
+        ? formatPrice(amount)
+        : state?.choice === "pending"
+          ? "Choose a colour"
+          : "Price on request"}
+    </p>
+  );
+}
 export function FabricPicker() {
   const state = useProductCustomization();
   const [pattern, setPattern] = useState("");
@@ -54,7 +68,7 @@ export function FabricPicker() {
                   style={{ backgroundColor: m.colorHex }}
                 />
                 {m.colorName}
-                {!materialCapacity(m, product) && (
+                {(!materialCapacity(m, product) || !m.customPrice) && (
                   <span className="text-xs font-normal">On request</span>
                 )}
               </button>
@@ -68,9 +82,13 @@ export function FabricPicker() {
                 <strong>
                   {selection.colorName} · {selection.patternName}
                 </strong>{" "}
-                {capacity
-                  ? "is available for this piece."
-                  : "is available by request only."}{" "}
+                {capacity && state.customPrice
+                  ? "is available to tailor for " +
+                    formatPrice(state.customPrice) +
+                    "."
+                  : capacity
+                    ? "needs a price confirmation."
+                    : "needs a stock check."}{" "}
                 Your fabric will have a different pattern from the one in the
                 photo. The photo shows the cut.
               </>

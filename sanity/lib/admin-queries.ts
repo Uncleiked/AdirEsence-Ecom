@@ -41,6 +41,8 @@ export interface AdminProductDetail extends AdminProductSummary {
   categoryId?: string;
   availableSizes?: string[];
   fabricRequiredMeters?: number;
+  shippingGrams?: number;
+  hsCode?: string;
   customizationEnabled?: boolean;
   sizeAndFit?: string;
   description: string | null;
@@ -52,6 +54,8 @@ export interface AdminProductDetail extends AdminProductSummary {
 }
 
 export interface AdminOrderSummary {
+  workingDays?: boolean;
+  carrierStatus?: string;
   packageStage?: string;
   tailoringStage?: string;
   _id: string;
@@ -64,6 +68,11 @@ export interface AdminOrderSummary {
 }
 
 export interface AdminOrderDetail extends AdminOrderSummary {
+  terminalService?: string;
+  terminalMode?: string;
+  terminalShipmentId?: string;
+  terminalAmount?: number;
+  terminalState?: string;
   _rev: string;
   readyDays?: number;
   customMin?: number;
@@ -141,7 +150,7 @@ const PRODUCT_SUMMARY_PROJECTION = groq`{
   "imageUrl": images[0].asset->url
 }`;
 
-const ORDER_SUMMARY_PROJECTION = groq`{ packageStage,tailoringStage,
+const ORDER_SUMMARY_PROJECTION = groq`{ workingDays,carrierStatus, packageStage,tailoringStage,
   _id,
   orderNumber,
   email,
@@ -190,7 +199,7 @@ export async function getProductById(
 
   return writeClient.fetch<AdminProductDetail | null>(
     groq`*[_type == "product" && _id == $id][0]{catalogVisible,
-      _id,_rev,sizeStock,customOnly,openOrders,"categoryId":category._ref,availableSizes,customizationEnabled,fabricRequiredMeters,sizeAndFit,
+      _id,_rev,sizeStock,customOnly,openOrders,"categoryId":category._ref,availableSizes,customizationEnabled,fabricRequiredMeters,shippingGrams,hsCode,sizeAndFit,
       name,
       "slug": slug.current,
       price,
@@ -233,7 +242,7 @@ export async function getOrderById(
 
   return writeClient.fetch<AdminOrderDetail | null>(
     groq`*[_type == "order" && _id == $id][0]{
-      _id,_rev,tailoringStage,trackingCode,estimatedDate,deliveryDays,readyDays,customMin,customMax,deliveryCalculation,trackingUrl,courierName,publicNote,packageStage,trackingUpdatedAt,trackingEvents[]{stage,at},
+      _id,_rev,workingDays,carrierStatus,terminalService,terminalMode,terminalShipmentId,terminalAmount,terminalState,tailoringStage,trackingCode,estimatedDate,deliveryDays,readyDays,customMin,customMax,deliveryCalculation,trackingUrl,courierName,publicNote,packageStage,trackingUpdatedAt,trackingEvents[]{stage,at},
       orderNumber,
       email,
       total,

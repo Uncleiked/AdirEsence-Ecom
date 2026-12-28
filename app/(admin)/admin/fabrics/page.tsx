@@ -23,7 +23,7 @@ export default async function Fabrics() {
   return (
     <Ops
       title="Fabric inventory"
-      copy="Each colour has a shared balance in metres. Set metres per garment under Inventory. Removing a colour or material hides it from the shop. Restore it here without losing stock or order history."
+      copy="Set the cost of a full bundle for each colour. Stock stays in metres. Set yards per garment, sewing, packaging and profit in Inventory."
     >
       <div className="flex flex-wrap justify-between gap-3 items-center">
         <p>
@@ -243,20 +243,56 @@ function Visibility({
     </form>
   );
 }
-function Balance({ m }: { m?: FabricMaterial }) {
+function Balance({
+  m,
+}: {
+  m?: FabricMaterial & { bundleYards?: number; bundlePrice?: number };
+}) {
   return (
-    <label className="block">
-      Metres
-      <input
-        className={field + " max-w-32"}
-        name="meters"
-        type="number"
-        min="0"
-        max="100000"
-        step="0.01"
-        defaultValue={m?.stockMeters || 0}
-        required
-      />
-    </label>
+    <div className="grid w-full gap-3 grid-cols-2 sm:grid-cols-3">
+      <label>
+        Stock (m)
+        <input
+          className={field}
+          type="number"
+          min={0}
+          max={100000}
+          step="0.01"
+          name="meters"
+          defaultValue={m?.stockMeters ?? 0}
+          required
+        />
+      </label>
+      <label>
+        Bundle (yd)
+        <input
+          className={field}
+          type="number"
+          min="0.01"
+          max="1000"
+          step="0.01"
+          name="bundleYards"
+          defaultValue={m?.bundleYards ?? 6}
+          required
+        />
+      </label>
+      <label className="col-span-2 sm:col-span-1">
+        Bundle cost (₦)
+        <input
+          className={field}
+          type="number"
+          min={1}
+          max={100000000}
+          name="bundlePrice"
+          placeholder="e.g. 24000"
+          defaultValue={m?.bundlePrice}
+          required
+        />
+      </label>
+      <p className="col-span-full text-sm text-muted-foreground">
+        Enter the total for the whole bundle. Six yards is about 5.49 m.
+        {m && !m.bundlePrice && " Add a cost to enable custom pricing."}
+      </p>
+    </div>
   );
 }

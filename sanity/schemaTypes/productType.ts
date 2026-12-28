@@ -56,6 +56,18 @@ export const productType = defineType({
       validation: (r) => r.regex(/^#[a-fA-F0-9]{6}$/),
     }),
     defineField({
+      name: "shippingGrams",
+      title: "Item weight in grams",
+      type: "number",
+      validation: (r) => r.integer().positive().max(50000),
+    }),
+    defineField({
+      name: "hsCode",
+      title: "Shipping HS code",
+      type: "string",
+      validation: (r) => r.regex(/^\d{4}(\d{2})?$/),
+    }),
+    defineField({
       name: "fabricRequiredMeters",
       title: "Measured Fabric Required per Garment (Metres)",
       type: "number",

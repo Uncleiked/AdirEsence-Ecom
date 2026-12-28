@@ -1,4 +1,5 @@
 import "server-only";
+import { costSheet } from "./costs";
 import { requireAdminAccess } from "@/sanity/lib/auth";
 import { writeClient } from "@/sanity/lib/client";
 import { FABRIC_MATERIALS_QUERY } from "@/lib/sanity/queries/fabrics";
@@ -44,5 +45,13 @@ export async function fabricInventory() {
       { cache: "no-store" },
     ),
   ]);
-  return { materials, patterns };
+  const costs = await costSheet(materials.map((m) => m._id).filter(Boolean));
+  return {
+    materials: materials.map((m) => ({
+      ...m,
+      bundlePrice: costs.get(m._id)?.bundlePrice,
+      bundleYards: costs.get(m._id)?.bundleYards,
+    })),
+    patterns,
+  };
 }

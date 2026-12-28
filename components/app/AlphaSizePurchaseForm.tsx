@@ -42,7 +42,7 @@ interface Props {
 export function AlphaSizePurchaseForm({
   productId,
   name,
-  price,
+  price: basePrice,
   slug,
   image,
   mode,
@@ -64,9 +64,9 @@ export function AlphaSizePurchaseForm({
   const fitAvailable =
     !sized ||
     (!!alphaSize && getAvailableAlphaSizes(availableSizes).includes(alphaSize));
-  const { stock, customization, interactive } = usePurchaseFabric(
+  const { stock, customization, interactive, price } = usePurchaseFabric(
     available(supply, alphaSize),
-    price,
+    basePrice,
   );
   const count = useProductQuantity(
     productId,
@@ -79,7 +79,12 @@ export function AlphaSizePurchaseForm({
   const soldOut = price <= 0 || (!needsSize && (!fitAvailable || !stock));
   const missingColour = !!state?.choice && !customization;
   const disabled =
-    !interactive || !!needsSize || !valid || busy || missingColour;
+    !interactive ||
+    !!needsSize ||
+    !valid ||
+    busy ||
+    missingColour ||
+    (!!state?.choice && !state.confirmed);
   const canBuy = !soldOut && stock > count;
   const request = () =>
     start(async () => {
@@ -173,22 +178,20 @@ export function AlphaSizePurchaseForm({
           : soldOut || price <= 0
             ? "Request confirmation within 7 days. We’ll check the size, fabric and price before you pay."
             : custom
-              ? schedule
-                ? `Made to order · allow ${schedule.customMin}–${schedule.customMax} days locally.`
-                : "Made to order · see checkout for timing."
+              ? `Made to order · allow ${schedule?.customMin ?? 5}–${schedule?.customMax ?? 7} working days for tailoring, plus delivery.${(schedule?.customMax ?? 7) <= 7 ? " During busy periods this may take 7–10 working days or up to 14." : ""} We’ll let you know if timing changes.`
               : !stock && !needsSize
                 ? "Request a stock check."
                 : alphaSize
                   ? "Available in " +
                     alphaSize +
                     (schedule
-                      ? ` · about ${schedule.readyDays} days locally.`
+                      ? ` · allow about ${schedule.readyDays} days. Check delivery at checkout.`
                       : "")
                   : schedule
-                    ? `Ready pieces usually arrive locally in about ${schedule.readyDays} days.`
+                    ? `Allow about ${schedule.readyDays} days for ready pieces. Check delivery at checkout.`
                     : "See checkout for delivery timing."}
       </p>
-      {soldOut && !isSignedIn ? (
+      {soldOut && !missingColour && !isSignedIn ? (
         <SignInButton mode="modal">
           <button
             type="button"
@@ -230,12 +233,20 @@ export function AlphaSizePurchaseForm({
                 : !valid
                   ? "Add your height"
                   : soldOut
-                    ? "Request availability · no payment"
+                    ? "Ask about this piece"
                     : !canBuy
                       ? "Maximum quantity in bag"
                       : alphaSize
-                        ? "Add size " + alphaSize + " to bag"
-                        : "Add to bag"}
+                        ? "Add size " +
+                          alphaSize +
+                          " to bag" +
+                          (customization
+                            ? " · ₦" + price.toLocaleString("en-NG")
+                            : "")
+                        : "Add to bag" +
+                          (customization
+                            ? " · ₦" + price.toLocaleString("en-NG")
+                            : "")}
         </button>
       )}
     </section>

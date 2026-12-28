@@ -1,4 +1,6 @@
 import "server-only";
+import { carrierQuote, courierCheckout } from "./terminal";
+import type { ParcelLine } from "./terminal-rates";
 import { writeClient } from "@/sanity/lib/client";
 import {
   calculateQuote,
@@ -6,6 +8,7 @@ import {
   rateSchema,
   validateDestination,
   type Destination,
+  type Quote,
 } from "./delivery";
 export const rateId = "operations.delivery";
 export async function getRates() {
@@ -65,10 +68,14 @@ async function drivingDistance(origin: string, d: Destination) {
     /* Provider unavailable. Fall back to labelled neighbourhood estimates. */
   }
 }
-export async function quoteDestination(destination: Destination) {
+export async function quoteDestination(
+  destination: Destination,
+  lines: ParcelLine[] = [],
+): Promise<{ quote: Quote; error?: never } | { error: string; quote?: never }> {
   const error = validateDestination(destination);
   if (error) return { error };
   const { config } = await getRates();
+  if (await courierCheckout()) return carrierQuote(destination, config, lines);
   const quote = calculateQuote(
     destination,
     config,
@@ -81,5 +88,7 @@ export async function quoteDestination(destination: Destination) {
           ? "Select your exact neighbourhood from the list or contact us for a confirmed fare before paying."
           : "Delivery to this destination needs a confirmed rate. Contact us with your city before paying.",
     };
-  return { quote };
+  return {
+    quote: { ...quote, tailored: lines.some((l) => l.fulfilment === "custom") },
+  };
 }

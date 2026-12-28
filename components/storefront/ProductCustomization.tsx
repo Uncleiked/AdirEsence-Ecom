@@ -24,13 +24,16 @@ interface Options {
   choose: (id: string) => void;
   confirmed: boolean;
   capacity: number;
+  customPrice?: number | null;
 }
 const Context = createContext<Options | null>(null);
 export const useProductCustomization = () => useContext(Context);
 export function usePurchaseFabric(stock: number, price: number) {
   const state = useProductCustomization();
   const interactive = useHydrated();
+  if (state?.choice) price = state.customPrice || 0;
   return {
+    price,
     interactive,
     stock: price <= 0 ? 0 : state?.choice ? state.capacity : stock,
     customization: state?.selection,
@@ -123,6 +126,7 @@ export function ProductCustomization({
         materials,
         selection,
         confirmed,
+        customPrice: confirmed ? chosen?.customPrice : null,
         capacity,
       }}
     >

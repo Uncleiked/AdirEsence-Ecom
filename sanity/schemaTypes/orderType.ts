@@ -14,6 +14,51 @@ export const orderType = defineType({
   ],
   fields: [
     defineField({
+      name: "workingDays",
+      title: "Tailoring in working days",
+      type: "boolean",
+      group: "details",
+      readOnly: true,
+    }),
+    defineField({
+      name: "carrierStatus",
+      title: "Courier update",
+      type: "string",
+      group: "details",
+      readOnly: true,
+    }),
+    defineField({
+      name: "terminalShipmentId",
+      title: "Terminal shipment ID",
+      type: "string",
+      group: "details",
+      readOnly: true,
+    }),
+    defineField({
+      name: "terminalService",
+      type: "string",
+      group: "details",
+      readOnly: true,
+    }),
+    defineField({
+      name: "terminalMode",
+      type: "string",
+      group: "details",
+      readOnly: true,
+    }),
+    defineField({
+      name: "terminalState",
+      type: "string",
+      group: "details",
+      readOnly: true,
+    }),
+    defineField({
+      name: "terminalAmount",
+      type: "number",
+      group: "details",
+      readOnly: true,
+    }),
+    defineField({
       name: "deliveryDays",
       type: "number",
       readOnly: true,
@@ -136,6 +181,12 @@ export const orderType = defineType({
               initialValue: 1,
               validation: (rule) => rule.required().min(1),
             }),
+            defineField({
+              name: "shippingGrams",
+              type: "number",
+              readOnly: true,
+            }),
+            defineField({ name: "hsCode", type: "string", readOnly: true }),
             defineField({
               name: "priceAtPurchase",
               type: "number",

@@ -212,8 +212,9 @@ export function RateEditor({ rev, config }: { rev: string; config: Rates }) {
       <div className={panel}>
         <h2 className="text-lg font-semibold">Delivery windows</h2>
         <p>
-          Calendar days from payment, including preparation and local delivery.
-          Mixed orders use the tailoring window.
+          Ready pieces use calendar days. Tailoring uses working days (Monday to
+          Friday). Mixed orders ship together. For busy weeks set 7–10 or up to
+          14. Courier transit is added after preparation.
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
           {(["readyDays", "customMin", "customMax"] as const).map((k, i) => (

@@ -3,7 +3,7 @@ import {
   estimate,
   labels,
   stepsFor,
-  currentStep,
+  milestone,
   type Timeline,
 } from "@/lib/commerce/tracking";
 import { riderFor } from "@/lib/commerce/dispatch";
@@ -31,7 +31,7 @@ export function Tracking({
     ? "nearby"
     : update && order.status === "shipped"
       ? "shipped"
-      : currentStep(order);
+      : milestone(order);
   const steps = stepsFor(order);
   const active = steps.indexOf(step);
   const ongoing = active >= 0 && step !== "delivered";
@@ -76,6 +76,23 @@ export function Tracking({
         )}
       </header>
       <div className="p-5 space-y-5 sm:p-6">
+        {order.carrierStatus && (
+          <p className="text-sm font-medium" role="status">
+            {order.carrierStatus}
+          </p>
+        )}
+        {step === "queued" && (
+          <p className="text-sm">
+            Your order will ship together after tailoring.{" "}
+            {order.tailoringStage === "ready"
+              ? "Sewing is complete. Packing is next."
+              : order.tailoringStage === "cutting"
+                ? "Your fabric is being cut."
+                : order.tailoringStage === "sewing"
+                  ? "Your piece is being sewn."
+                  : ""}
+          </p>
+        )}
         {active >= 0 && (
           <ol className="grid gap-y-2 md:flex">
             {steps.map((key, i) => {

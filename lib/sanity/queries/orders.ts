@@ -13,7 +13,7 @@ export const ORDERS_BY_USER_QUERY = defineQuery(`*[
   total,
   status,
   createdAt,
-  readyDays,customMin,customMax,packageStage,deliveryDays, tailoringStage, trackingCode, estimatedDate,
+  workingDays,carrierStatus,readyDays,customMin,customMax,packageStage,deliveryDays, tailoringStage, trackingCode, estimatedDate,
   "itemCount": count(items),
   "itemNames": items[].product->name,
   "itemImages": items[].product->images[0].asset->url
@@ -31,7 +31,7 @@ export const ORDER_BY_ID_QUERY = defineQuery(`*[
   orderNumber,
   clerkUserId,
   deliveryCalculation,trackingUrl,courierName,publicNote,trackingUpdatedAt,trackingEvents[]{stage,at},
-  readyDays,customMin,customMax,packageStage,deliveryDays, tailoringStage, trackingCode, estimatedDate,
+  workingDays,carrierStatus,readyDays,customMin,customMax,packageStage,deliveryDays, tailoringStage, trackingCode, estimatedDate,
   email,
   items[]{
     _key,

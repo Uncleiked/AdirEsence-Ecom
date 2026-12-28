@@ -59,7 +59,7 @@ const defaults: Record<
       },
       {
         heading: "How is delivery calculated?",
-        body: "In Lagos, we apply a dispatch fee and a charge per started kilometre, subject to a minimum. We use a driving route when available or your neighbourhood estimate. Elsewhere in Africa we use destination rates. Check the total before paying.",
+        body: "When courier quotes are active, your delivery charge depends on the parcel and destination. Otherwise we use distance estimates in Lagos and regional prices elsewhere. Check the total before paying.",
       },
       {
         heading: "How do I request a return or get help?",
@@ -182,22 +182,27 @@ export async function CustomerCarePage({ page }: { page: CarePage }) {
             We count visits, clicks, product views and bag additions using a
             daily browser identifier. Only aggregate trends and product details
             are used for AI analysis. We share delivery locations with our
-            routing service when calculating a route. Assigned tailors see
-            garment and fit details for custom work. If you opt in at checkout,
-            we store a rounded drop-off location to compare with rider updates.
-            We show approximate distance, and remove the pin from the order when
-            it closes.
+            routing service when calculating a route. For courier delivery we
+            share the address and parcel details with Terminal Africa to get a
+            quote, and contact details to arrange collection and delivery.
+            Assigned tailors see garment and fit details for custom work. If you
+            opt in at checkout, we store a rounded drop-off location to compare
+            with rider updates. We show approximate distance, and remove the pin
+            from the order when it closes.
           </p>
         )}
         {page === "shipping-returns" && (
           <div className="mb-8 space-y-3">
             <h2 className="text-xl">Delivery from Ifako-Gbagada, Lagos</h2>
             <p>
-              We deliver within Africa. Check your address at checkout for a
-              quote in naira. For Lagos, select your exact neighbourhood.
-              Contact us if your area needs a confirmed rate. The estimate at
-              checkout includes extra transit days. Orders with any tailored
-              piece use the longer tailoring window.
+              We ship to supported destinations across Africa. International
+              deliveries may incur duties or local fees on arrival. Check your
+              address at checkout for a quote in naira. For Lagos, select your
+              exact neighbourhood. Contact us if your area needs a confirmed
+              rate. The estimate at checkout includes extra transit days. Orders
+              with any tailored piece ship together after tailoring. Allow 5–7
+              working days for sewing, or 7–10 and occasionally up to 14 in busy
+              periods. Check the current window at checkout.
             </p>
             <p>
               Need an unavailable size or fabric? Request a check on the product

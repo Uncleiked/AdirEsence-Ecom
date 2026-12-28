@@ -13,6 +13,7 @@ import { ProductGallery } from "@/components/app/ProductGallery";
 import { ProductInfo } from "@/components/app/ProductInfo";
 import { ProductCard } from "@/components/app/ProductCard";
 import { pageMetadata, siteUrl, structuredData } from "@/lib/seo";
+import { pricedOptions } from "@/lib/commerce/costs";
 import { ProductCustomization } from "@/components/storefront/ProductCustomization";
 import { FABRIC_MATERIALS_QUERY } from "@/lib/sanity/queries/fabrics";
 import { client } from "@/sanity/lib/client";
@@ -61,9 +62,12 @@ export default async function ProductPage({ params }: Props) {
     .catch(() => undefined);
   const materials = product.customizationEnabled
     ? await client
-        .fetch<
-          FabricMaterial[]
-        >(FABRIC_MATERIALS_QUERY, {}, { cache: "no-store", stega: false })
+        .fetch<FabricMaterial[]>(
+          FABRIC_MATERIALS_QUERY,
+          {},
+          { cache: "no-store", stega: false },
+        )
+        .then((rows) => pricedOptions(product, rows))
         .catch(() => [] as FabricMaterial[])
     : [];
   const { data: related } = await sanityFetch({

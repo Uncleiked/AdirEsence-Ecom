@@ -228,6 +228,13 @@ export type Order = {
   _createdAt: string;
   _updatedAt: string;
   _rev: string;
+  workingDays?: boolean;
+  carrierStatus?: string;
+  terminalShipmentId?: string;
+  terminalService?: string;
+  terminalMode?: string;
+  terminalState?: string;
+  terminalAmount?: number;
   deliveryDays?: number;
   readyDays?: number;
   customMin?: number;
@@ -262,6 +269,8 @@ export type Order = {
       [internalGroqTypeReferenceTo]?: "product";
     };
     quantity?: number;
+    shippingGrams?: number;
+    hsCode?: string;
     priceAtPurchase?: number;
     sizing?: {
       version?: number;
@@ -352,6 +361,8 @@ export type Product = {
     [internalGroqTypeReferenceTo]?: "fabricPattern";
   };
   originalColorHex?: string;
+  shippingGrams?: number;
+  hsCode?: string;
   fabricRequiredMeters?: number;
   name?: string;
   slug?: Slug;
@@ -758,13 +769,15 @@ export type SITE_SETTINGS_QUERYResult = {
 
 // Source: ./lib/sanity/queries/orders.ts
 // Variable: ORDERS_BY_USER_QUERY
-// Query: *[  _type == "order"  && clerkUserId == $clerkUserId] | order(createdAt desc) {  _id,  orderNumber,  total,  status,  createdAt,  readyDays,customMin,customMax,packageStage,deliveryDays, tailoringStage, trackingCode, estimatedDate,  "itemCount": count(items),  "itemNames": items[].product->name,  "itemImages": items[].product->images[0].asset->url}
+// Query: *[  _type == "order"  && clerkUserId == $clerkUserId] | order(createdAt desc) {  _id,  orderNumber,  total,  status,  createdAt,  workingDays,carrierStatus,readyDays,customMin,customMax,packageStage,deliveryDays, tailoringStage, trackingCode, estimatedDate,  "itemCount": count(items),  "itemNames": items[].product->name,  "itemImages": items[].product->images[0].asset->url}
 export type ORDERS_BY_USER_QUERYResult = Array<{
   _id: string;
   orderNumber: string | null;
   total: number | null;
   status: "cancelled" | "delivered" | "inventory_issue" | "paid" | "shipped" | null;
   createdAt: string | null;
+  workingDays: boolean | null;
+  carrierStatus: string | null;
   readyDays: number | null;
   customMin: number | null;
   customMax: number | null;
@@ -778,7 +791,7 @@ export type ORDERS_BY_USER_QUERYResult = Array<{
   itemImages: Array<string | null> | null;
 }>;
 // Variable: ORDER_BY_ID_QUERY
-// Query: *[  _type == "order"  && _id == $id && clerkUserId==$clerkUserId][0] {  _id,  orderNumber,  clerkUserId,  deliveryCalculation,trackingUrl,courierName,publicNote,trackingUpdatedAt,trackingEvents[]{stage,at},  readyDays,customMin,customMax,packageStage,deliveryDays, tailoringStage, trackingCode, estimatedDate,  email,  items[]{    _key,    quantity,    priceAtPurchase,    sizing{      version,      mode,      fitProfile,      unit,      waist,      hip,      length,      lengthType    },    alphaSize, heightCm, colour, fulfilment,customization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm},    product->{      _id,      name,      "slug": slug.current,      "image": images[0]{        asset->{          _id,          url        }      }    }  },  total,  status,  address{    name,    line1,    line2,    city,    state,    postcode,    country,    email,    phone  },  paymentId,  paymentProvider,  shippingFee,  serviceCharge,  createdAt}
+// Query: *[  _type == "order"  && _id == $id && clerkUserId==$clerkUserId][0] {  _id,  orderNumber,  clerkUserId,  deliveryCalculation,trackingUrl,courierName,publicNote,trackingUpdatedAt,trackingEvents[]{stage,at},  workingDays,carrierStatus,readyDays,customMin,customMax,packageStage,deliveryDays, tailoringStage, trackingCode, estimatedDate,  email,  items[]{    _key,    quantity,    priceAtPurchase,    sizing{      version,      mode,      fitProfile,      unit,      waist,      hip,      length,      lengthType    },    alphaSize, heightCm, colour, fulfilment,customization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm},    product->{      _id,      name,      "slug": slug.current,      "image": images[0]{        asset->{          _id,          url        }      }    }  },  total,  status,  address{    name,    line1,    line2,    city,    state,    postcode,    country,    email,    phone  },  paymentId,  paymentProvider,  shippingFee,  serviceCharge,  createdAt}
 export type ORDER_BY_ID_QUERYResult = {
   _id: string;
   orderNumber: string | null;
@@ -792,6 +805,8 @@ export type ORDER_BY_ID_QUERYResult = {
     stage: string | null;
     at: string | null;
   }> | null;
+  workingDays: boolean | null;
+  carrierStatus: string | null;
   readyDays: number | null;
   customMin: number | null;
   customMax: number | null;
@@ -1250,7 +1265,7 @@ export type FILTER_PRODUCTS_BY_RELEVANCE_QUERYResult = Array<{
   openOrders: boolean | null;
 }>;
 // Variable: PRODUCTS_BY_IDS_QUERY
-// Query: *[  _type == "product" && catalogVisible != false  && _id in $ids] {  _id,  name,  "slug": slug.current,  price,  "image": images[0]{    alt,    crop,    asset->{      _id,      url    },    hotspot  },  stock,  availableSizes, customOnly, openOrders, sizeStock, color,  catalogVisible,  customizationEnabled,  fabricRequiredMeters,  originalColorHex,  "previewPatternId": previewPattern._ref,  category->{    "slug": slug.current,    sizingMode  }}
+// Query: *[  _type == "product" && catalogVisible != false  && _id in $ids] {  _id,  name,  "slug": slug.current,  price,  "image": images[0]{    alt,    crop,    asset->{      _id,      url    },    hotspot  },  stock,  availableSizes, customOnly, openOrders, sizeStock, color, shippingGrams, hsCode,  catalogVisible,  customizationEnabled,  fabricRequiredMeters,  originalColorHex,  "previewPatternId": previewPattern._ref,  category->{    "slug": slug.current,    sizingMode  }}
 export type PRODUCTS_BY_IDS_QUERYResult = Array<{
   _id: string;
   name: string | null;
@@ -1279,6 +1294,8 @@ export type PRODUCTS_BY_IDS_QUERYResult = Array<{
     size4XL?: number;
   } | null;
   color: "black" | "blue" | "brown" | "green" | "grey" | "indigo" | "multicolour" | "natural" | "orange" | "pink" | "purple" | "red" | "white" | "yellow" | null;
+  shippingGrams: number | null;
+  hsCode: string | null;
   catalogVisible: boolean | null;
   customizationEnabled: boolean | null;
   fabricRequiredMeters: number | null;
@@ -1630,8 +1647,8 @@ declare module "@sanity/client" {
     "\n  *[_type == \"about\"] | order(_updatedAt desc)[0] {\n    title,\n    description,\n    assetType,\n    \"image\": image.asset->url,\n    \"video\": video.asset->url,\n    videoUrl\n  }\n": ABOUT_QUERYResult;
     "\n  *[_type == \"feature\"] | order(order asc) {\n    title,\n    description,\n    icon\n  }\n": FEATURES_QUERYResult;
     "\n  *[_type == \"siteSettings\"] | order(_updatedAt desc)[0] {\n    siteName,\n    announcement,\n    contactEmail,\n    whatsappUrl,\n    headerCtaText,\n    headerCtaLink,\n    socialLinks {\n      facebook,\n      instagram,\n      x,\n      pinterest,\n      youtube,\n      tiktok\n    },\n    footerLinks[] {\n      title,\n      url\n    },\n    shippingLagos,\n    shippingRestOfNigeria,\n    shippingAfrica,\n    shippingInternational\n  }\n": SITE_SETTINGS_QUERYResult;
-    "*[\n  _type == \"order\"\n  && clerkUserId == $clerkUserId\n] | order(createdAt desc) {\n  _id,\n  orderNumber,\n  total,\n  status,\n  createdAt,\n  readyDays,customMin,customMax,packageStage,deliveryDays, tailoringStage, trackingCode, estimatedDate,\n  \"itemCount\": count(items),\n  \"itemNames\": items[].product->name,\n  \"itemImages\": items[].product->images[0].asset->url\n}": ORDERS_BY_USER_QUERYResult;
-    "*[\n  _type == \"order\"\n  && _id == $id && clerkUserId==$clerkUserId\n][0] {\n  _id,\n  orderNumber,\n  clerkUserId,\n  deliveryCalculation,trackingUrl,courierName,publicNote,trackingUpdatedAt,trackingEvents[]{stage,at},\n  readyDays,customMin,customMax,packageStage,deliveryDays, tailoringStage, trackingCode, estimatedDate,\n  email,\n  items[]{\n    _key,\n    quantity,\n    priceAtPurchase,\n    sizing{\n      version,\n      mode,\n      fitProfile,\n      unit,\n      waist,\n      hip,\n      length,\n      lengthType\n    },\n    alphaSize, heightCm, colour, fulfilment,\ncustomization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm},\n    product->{\n      _id,\n      name,\n      \"slug\": slug.current,\n      \"image\": images[0]{\n        asset->{\n          _id,\n          url\n        }\n      }\n    }\n  },\n  total,\n  status,\n  address{\n    name,\n    line1,\n    line2,\n    city,\n    state,\n    postcode,\n    country,\n    email,\n    phone\n  },\n  paymentId,\n  paymentProvider,\n  shippingFee,\n  serviceCharge,\n  createdAt\n}": ORDER_BY_ID_QUERYResult;
+    "*[\n  _type == \"order\"\n  && clerkUserId == $clerkUserId\n] | order(createdAt desc) {\n  _id,\n  orderNumber,\n  total,\n  status,\n  createdAt,\n  workingDays,carrierStatus,readyDays,customMin,customMax,packageStage,deliveryDays, tailoringStage, trackingCode, estimatedDate,\n  \"itemCount\": count(items),\n  \"itemNames\": items[].product->name,\n  \"itemImages\": items[].product->images[0].asset->url\n}": ORDERS_BY_USER_QUERYResult;
+    "*[\n  _type == \"order\"\n  && _id == $id && clerkUserId==$clerkUserId\n][0] {\n  _id,\n  orderNumber,\n  clerkUserId,\n  deliveryCalculation,trackingUrl,courierName,publicNote,trackingUpdatedAt,trackingEvents[]{stage,at},\n  workingDays,carrierStatus,readyDays,customMin,customMax,packageStage,deliveryDays, tailoringStage, trackingCode, estimatedDate,\n  email,\n  items[]{\n    _key,\n    quantity,\n    priceAtPurchase,\n    sizing{\n      version,\n      mode,\n      fitProfile,\n      unit,\n      waist,\n      hip,\n      length,\n      lengthType\n    },\n    alphaSize, heightCm, colour, fulfilment,\ncustomization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm},\n    product->{\n      _id,\n      name,\n      \"slug\": slug.current,\n      \"image\": images[0]{\n        asset->{\n          _id,\n          url\n        }\n      }\n    }\n  },\n  total,\n  status,\n  address{\n    name,\n    line1,\n    line2,\n    city,\n    state,\n    postcode,\n    country,\n    email,\n    phone\n  },\n  paymentId,\n  paymentProvider,\n  shippingFee,\n  serviceCharge,\n  createdAt\n}": ORDER_BY_ID_QUERYResult;
     "*[\n  _type == \"order\"\n] | order(createdAt desc) [0...$limit] {\n  _id,\n  orderNumber,\n  email,\n  total,\n  status,\n  createdAt\n}": RECENT_ORDERS_QUERYResult;
     "*[\n  _type == \"order\"\n  && paymentId == $paymentId\n][0]{\n  _id,\n  orderNumber,\n  status,\n  clerkUserId\n}": ORDER_BY_PAYMENT_ID_QUERYResult;
     "*[\n  _type == \"order\"\n  && paymentId == $paymentId\n][0] {\n  _id,\n  orderNumber,\n  clerkUserId,\n  email,\n  items[]{\n    _key,\n    quantity,\n    priceAtPurchase,\n    sizing{\n      version,\n      mode,\n      fitProfile,\n      unit,\n      waist,\n      hip,\n      length,\n      lengthType\n    },\n    alphaSize, heightCm, colour, fulfilment,\ncustomization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm},\n    product->{\n      _id,\n      name,\n      \"slug\": slug.current,\n      \"image\": images[0]{\n        asset->{\n          _id,\n          url\n        }\n      }\n    }\n  },\n  total,\n  status,\n  address{\n    name,\n    line1,\n    line2,\n    city,\n    state,\n    postcode,\n    country,\n    email,\n    phone\n  },\n  paymentId,\n  paymentProvider,\n  shippingFee,\n  serviceCharge,\n  createdAt\n}": ORDER_DETAILS_BY_PAYMENT_ID_QUERYResult;
@@ -1644,7 +1661,7 @@ declare module "@sanity/client" {
     "*[\n  _type == \"product\" && catalogVisible != false\n  && ($categorySlug == \"\" || category->slug.current == $categorySlug\n    || ($categorySlug == \"bottoms\" && category->slug.current in [\"trousers\",\"skirts\",\"shorts\",\"jorts\",\"jeans\",\"leggings\",\"joggers\",\"pants\",\"denim-shorts\",\"culottes\"])\n    || ($categorySlug == \"tops\" && category->slug.current in [\"shirts\",\"t-shirts\",\"corsets\",\"blouses\",\"tank-tops\",\"singlets\",\"jackets\",\"hoodies\"])\n    || ($categorySlug == \"accessories\" && category->slug.current in [\"ties\",\"hats\",\"caps\",\"bags\",\"scarves\",\"belts\"]))\n  && ($color == \"\" || color == $color)\n  && ($material == \"\" || material == $material)\n  && ($minPrice == 0 || price >= $minPrice)\n  && ($maxPrice == 0 || price <= $maxPrice)\n  && ($searchQuery == \"\" || name match $searchQuery + \"*\" || description match $searchQuery + \"*\")\n  && ($inStock == false || (price > 0 && (stock > 0 || (customOnly && openOrders && !defined(sizeStock)))))\n] | order(price asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock, customOnly, openOrders\n}": FILTER_PRODUCTS_BY_PRICE_ASC_QUERYResult;
     "*[\n  _type == \"product\" && catalogVisible != false\n  && ($categorySlug == \"\" || category->slug.current == $categorySlug\n    || ($categorySlug == \"bottoms\" && category->slug.current in [\"trousers\",\"skirts\",\"shorts\",\"jorts\",\"jeans\",\"leggings\",\"joggers\",\"pants\",\"denim-shorts\",\"culottes\"])\n    || ($categorySlug == \"tops\" && category->slug.current in [\"shirts\",\"t-shirts\",\"corsets\",\"blouses\",\"tank-tops\",\"singlets\",\"jackets\",\"hoodies\"])\n    || ($categorySlug == \"accessories\" && category->slug.current in [\"ties\",\"hats\",\"caps\",\"bags\",\"scarves\",\"belts\"]))\n  && ($color == \"\" || color == $color)\n  && ($material == \"\" || material == $material)\n  && ($minPrice == 0 || price >= $minPrice)\n  && ($maxPrice == 0 || price <= $maxPrice)\n  && ($searchQuery == \"\" || name match $searchQuery + \"*\" || description match $searchQuery + \"*\")\n  && ($inStock == false || (price > 0 && (stock > 0 || (customOnly && openOrders && !defined(sizeStock)))))\n] | order(price desc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock, customOnly, openOrders\n}": FILTER_PRODUCTS_BY_PRICE_DESC_QUERYResult;
     "*[\n  _type == \"product\" && catalogVisible != false\n  && ($categorySlug == \"\" || category->slug.current == $categorySlug\n    || ($categorySlug == \"bottoms\" && category->slug.current in [\"trousers\",\"skirts\",\"shorts\",\"jorts\",\"jeans\",\"leggings\",\"joggers\",\"pants\",\"denim-shorts\",\"culottes\"])\n    || ($categorySlug == \"tops\" && category->slug.current in [\"shirts\",\"t-shirts\",\"corsets\",\"blouses\",\"tank-tops\",\"singlets\",\"jackets\",\"hoodies\"])\n    || ($categorySlug == \"accessories\" && category->slug.current in [\"ties\",\"hats\",\"caps\",\"bags\",\"scarves\",\"belts\"]))\n  && ($color == \"\" || color == $color)\n  && ($material == \"\" || material == $material)\n  && ($minPrice == 0 || price >= $minPrice)\n  && ($maxPrice == 0 || price <= $maxPrice)\n  && ($searchQuery == \"\" || name match $searchQuery + \"*\" || description match $searchQuery + \"*\")\n  && ($inStock == false || (price > 0 && (stock > 0 || (customOnly && openOrders && !defined(sizeStock)))))\n] | score(\n  boost(name match $searchQuery + \"*\", 3),\n  boost(description match $searchQuery + \"*\", 1)\n) | order(_score desc, name asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock, customOnly, openOrders\n}": FILTER_PRODUCTS_BY_RELEVANCE_QUERYResult;
-    "*[\n  _type == \"product\" && catalogVisible != false\n  && _id in $ids\n] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"image\": images[0]{\n    alt,\n    crop,\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  stock,\n  availableSizes, customOnly, openOrders, sizeStock, color,\n  catalogVisible,\n  customizationEnabled,\n  fabricRequiredMeters,\n  originalColorHex,\n  \"previewPatternId\": previewPattern._ref,\n  category->{\n    \"slug\": slug.current,\n    sizingMode\n  }\n}": PRODUCTS_BY_IDS_QUERYResult;
+    "*[\n  _type == \"product\" && catalogVisible != false\n  && _id in $ids\n] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"image\": images[0]{\n    alt,\n    crop,\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  stock,\n  availableSizes, customOnly, openOrders, sizeStock, color, shippingGrams, hsCode,\n  catalogVisible,\n  customizationEnabled,\n  fabricRequiredMeters,\n  originalColorHex,\n  \"previewPatternId\": previewPattern._ref,\n  category->{\n    \"slug\": slug.current,\n    sizingMode\n  }\n}": PRODUCTS_BY_IDS_QUERYResult;
     "*[_type == \"product\" && catalogVisible != false && _id != $id && defined(slug.current) && ($adireOnly == false || name match \"*adire*\")] | order((category._ref == $categoryId) desc, featured desc, name asc)[0...4] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock, customOnly, openOrders\n}": RELATED_PRODUCTS_QUERYResult;
     "*[_type == \"product\" && catalogVisible != false && _id in $ids && defined(slug.current)] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock, customOnly, openOrders\n}": WISHLIST_PRODUCTS_QUERYResult;
     "*[\n  _type == \"product\" && catalogVisible != false\n  && stock > 0\n  && stock <= 5\n] | order(stock asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  stock,\n  \"image\": images[0]{\n    alt,\n    crop,\n    asset->{\n      _id,\n      url\n    }\n  }\n}": LOW_STOCK_PRODUCTS_QUERYResult;

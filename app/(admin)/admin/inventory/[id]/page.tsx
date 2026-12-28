@@ -1,3 +1,6 @@
+import { PiecePricing } from "@/components/admin/PiecePricing";
+import { costSheet } from "@/lib/commerce/costs";
+import { fabricInventory } from "@/lib/commerce/inventory";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -37,6 +40,11 @@ export default async function ProductDetailPage({
   const product = await getProductById(id);
   if (!product) notFound();
 
+  const [costs, { materials }] = await Promise.all([
+    costSheet([product._id]),
+    fabricInventory(),
+  ]);
+  const style = costs.get(product._id);
   const categories = await client.fetch<{ _id: string; title: string }[]>(
     '*[_type=="category"]|order(title){_id,title}',
   );
@@ -274,26 +282,57 @@ export default async function ProductDetailPage({
                 Accept made-to-order pieces without a slot limit. Per-size stock
                 overrides this.
               </label>
-              <label className="block">
-                <input
-                  type="checkbox"
-                  defaultChecked={!!product.customizationEnabled}
-                  name="customizationEnabled"
-                />{" "}
-                Offer alternative fabrics
-              </label>
-              <label className="grid gap-1">
-                Metres per custom piece including cutting allowance
-                <Input
-                  name="meters"
-                  defaultValue={product.fabricRequiredMeters || ""}
-                  type="number"
-                  min="0"
-                  max="20"
-                  step="0.01"
-                  placeholder="Leave blank to take requests only"
-                />
-              </label>
+              <PiecePricing
+                enabled={!!product.customizationEnabled}
+                initial={{
+                  yards:
+                    style?.yards ??
+                    (product.fabricRequiredMeters
+                      ? Number(
+                          (product.fabricRequiredMeters / 0.9144).toFixed(2),
+                        )
+                      : undefined),
+                  tailoring: style?.tailoring ?? undefined,
+                  packaging: style?.packaging ?? undefined,
+                  profit: style?.profit ?? undefined,
+                }}
+                options={materials.flatMap((m) =>
+                  m.enabled &&
+                  m.pattern?.enabled &&
+                  m.bundleYards &&
+                  m.bundlePrice
+                    ? [
+                        {
+                          name: m.pattern.name + " / " + m.colorName,
+                          bundlePrice: m.bundlePrice,
+                          bundleYards: m.bundleYards,
+                        },
+                      ]
+                    : [],
+                )}
+              />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label>
+                  Weight per piece (g)
+                  <Input
+                    name="shippingGrams"
+                    type="number"
+                    min="1"
+                    max="50000"
+                    defaultValue={product.shippingGrams ?? ""}
+                    placeholder="Without packaging"
+                  />
+                </label>
+                <label>
+                  Customs HS code
+                  <Input
+                    name="hsCode"
+                    pattern="[0-9]{4}([0-9]{2})?"
+                    defaultValue={product.hsCode ?? ""}
+                    placeholder="4 or 6 digits"
+                  />
+                </label>
+              </div>
               <label className="grid gap-1">
                 Fit notes
                 <Textarea

@@ -90,12 +90,22 @@ export async function GET(req: Request) {
       {
         name: "Colours",
         rows: [
-          ["Material", "Colour", "Hex", "Metres", "Status"],
+          [
+            "Material",
+            "Colour",
+            "Hex",
+            "Metres",
+            "Bundle (yards)",
+            "Cost (NGN)",
+            "Status",
+          ],
           ...materials.map((m) => [
             m.pattern?.name,
             m.colorName,
             m.colorHex,
             m.stockMeters,
+            m.bundleYards ?? null,
+            m.bundlePrice ?? null,
             !m.pattern?.enabled
               ? "Material removed"
               : !m.enabled

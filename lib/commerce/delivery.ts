@@ -16,8 +16,8 @@ export const rateSchema = z
     perKm: amount,
     minimum: amount.default(2000),
     readyDays: z.number().int().min(1).max(90).default(3),
-    customMin: z.number().int().min(1).max(90).default(7),
-    customMax: z.number().int().min(1).max(90).default(14),
+    customMin: z.number().int().min(1).max(90).default(5),
+    customMax: z.number().int().min(1).max(90).default(7),
     rates: z
       .array(
         z.object({
@@ -61,6 +61,10 @@ export type Destination = {
   postcode: string;
 };
 export type Quote = {
+  service?: string;
+  carrier?: string;
+  transit?: string;
+  tailored?: boolean;
   fee: number;
   method: string;
   calculation: string;
@@ -76,8 +80,8 @@ export const defaults: Rates = {
   perKm: 200,
   minimum: 2000,
   readyDays: 3,
-  customMin: 7,
-  customMax: 14,
+  customMin: 5,
+  customMax: 7,
   areas: Object.entries({
     "Ifako Gbagada": 2,
     Gbagada: 3,

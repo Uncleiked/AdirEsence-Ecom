@@ -28,10 +28,12 @@ export function CheckoutClient({
   testMode,
   areas,
   routes,
+  courier = false,
 }: {
   testMode: boolean;
   areas: string[];
   routes: boolean;
+  courier?: boolean;
 }) {
   const router = useRouter();
   const items = useCartItems();
@@ -66,26 +68,43 @@ export function CheckoutClient({
     quote?: Quote;
     error?: string;
   }>();
-  const key = JSON.stringify({ country, state, city, line1, postcode, retry });
-  const ready = !!(line1.trim() && city.trim() && state.trim());
+  const key = JSON.stringify({
+    country,
+    state,
+    city,
+    line1,
+    postcode,
+    retry,
+    items,
+  });
+  const ready = !!(
+    items.length &&
+    line1.trim() &&
+    city.trim() &&
+    state.trim() &&
+    (!courier || postcode.trim())
+  );
   useEffect(() => {
     if (!ready) return;
     let stale = false;
-    const timer = setTimeout(() => {
-      deliveryQuote({ country, state, city, line1, postcode })
-        .then((r) => {
-          if (!stale) setResult({ ...r, key });
-        })
-        .catch(() => {
-          if (!stale)
-            setResult({ key, error: "Delivery quote failed. Try again." });
-        });
-    }, 600);
+    const timer = setTimeout(
+      () => {
+        deliveryQuote({ country, state, city, line1, postcode }, items)
+          .then((r) => {
+            if (!stale) setResult({ ...r, key });
+          })
+          .catch(() => {
+            if (!stale)
+              setResult({ key, error: "Delivery quote failed. Try again." });
+          });
+      },
+      courier ? 950 : 600,
+    );
     return () => {
       stale = true;
       clearTimeout(timer);
     };
-  }, [key, country, state, city, line1, postcode, ready]);
+  }, [key, country, state, city, line1, postcode, ready, items, courier]);
   const quote = result?.key === key ? result.quote : undefined;
   const total = subtotal + (quote?.fee || 0);
 
@@ -128,6 +147,14 @@ export function CheckoutClient({
     if (!formData.state.trim()) errors.state = "State/Region is required";
     if (!formData.country) errors.country = "Country is required";
 
+    if (courier) {
+      if (formData.name.trim().split(/\s+/).length < 2)
+        errors.name = "Enter first and last names for delivery";
+      if (!/^\+[1-9]\d{7,14}$/.test(formData.phone.replace(/[()\s.-]/g, "")))
+        errors.phone = "Include the country code, e.g. +234";
+      if (!formData.postcode.trim())
+        errors.postcode = "Enter a delivery postcode";
+    }
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -149,6 +176,7 @@ export function CheckoutClient({
         items,
         { ...formData, dropoff: pin },
         quote.fee,
+        quote.service,
       );
       if (result.success && result.url) {
         // Redirect to gateway checkout url
@@ -421,7 +449,7 @@ export function CheckoutClient({
                     {lagos ? "Neighbourhood" : "City"}{" "}
                     <span className="text-red-500">*</span>
                   </Label>
-                  {lagos && !routes ? (
+                  {lagos && !routes && !courier ? (
                     <select
                       id="city"
                       name="city"
@@ -476,7 +504,7 @@ export function CheckoutClient({
                     htmlFor="postcode"
                     className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
                   >
-                    Postcode / ZIP (optional)
+                    Postcode / ZIP {courier ? "(required)" : "(optional)"}
                   </Label>
                   <Input
                     id="postcode"
@@ -498,6 +526,13 @@ export function CheckoutClient({
             </div>
           </div>
           <div className="space-y-2 rounded-xl border p-4 mt-4 text-sm">
+            {courier && (
+              <p className="mb-3">
+                Terminal Africa checks your delivery address and parcel for
+                pickup rates. Include your country code. International orders
+                may incur duties or other fees on arrival.
+              </p>
+            )}
             <p className="font-semibold">Arrival updates · optional</p>
             <p>
               Only share if you’re at the delivery address. We’ll store a
@@ -627,11 +662,22 @@ export function CheckoutClient({
                   {quote
                     ? quote.method
                     : !ready
-                      ? "Enter your full delivery address for a quote."
+                      ? courier
+                        ? "Enter your address and postcode for a courier quote."
+                        : "Enter your full delivery address for a quote."
                       : result?.key === key
                         ? result.error
                         : "Calculating delivery…"}
                 </p>
+                {ready && quote && (
+                  <button
+                    type="button"
+                    className="underline text-sm"
+                    onClick={() => refresh((n) => n + 1)}
+                  >
+                    Refresh rate
+                  </button>
+                )}
                 {ready && !quote && result?.key === key && (
                   <div className="flex gap-5">
                     <button
@@ -649,10 +695,37 @@ export function CheckoutClient({
                 {quote && (
                   <p>
                     <strong className="block mb-2">{quote.calculation}</strong>
-                    Allow about {quote.readyDays + quote.days} days for ready
-                    pieces or {quote.customMin + quote.days}–
-                    {quote.customMax + quote.days} days if your order includes
-                    tailoring.
+                    {quote.tailored ? (
+                      <>
+                        Your order ships together. Allow {quote.customMin}–
+                        {quote.customMax} working days for tailoring
+                        {quote.customMax <= 7
+                          ? " (7–10 or up to 14 during busy periods)"
+                          : ""}
+                        .
+                      </>
+                    ) : (
+                      <>
+                        Allow about {quote.readyDays} days{" "}
+                        {quote.service
+                          ? "for preparation"
+                          : "for local delivery"}
+                        .
+                      </>
+                    )}{" "}
+                    {quote.transit
+                      ? "Courier estimate after preparation: " +
+                        quote.transit +
+                        "."
+                      : quote.days
+                        ? "Allow " + quote.days + " extra days in transit."
+                        : ""}
+                    {quote.service && (
+                      <span className="mt-1 block">
+                        Lowest eligible pickup rate. We check it again before
+                        payment.
+                      </span>
+                    )}
                   </p>
                 )}
                 <p>

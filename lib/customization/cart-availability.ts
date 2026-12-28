@@ -51,7 +51,7 @@ export function assessCartAvailability(
     if (
       product &&
       product.catalogVisible !== false &&
-      (product.price || 0) > 0
+      (!!item.customization || (product.price || 0) > 0)
     ) {
       if (item.customization) {
         const selected = canonical.get(item.lineId);

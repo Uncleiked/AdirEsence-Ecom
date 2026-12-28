@@ -13,6 +13,7 @@ export interface FabricMaterial {
   colorName: string;
   colorHex: string;
   stockMeters: number | null;
+  customPrice?: number | null;
   enabled: boolean;
   pattern: FabricPattern | null;
 }

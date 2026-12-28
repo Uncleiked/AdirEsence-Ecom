@@ -6,8 +6,11 @@ import { ProductAccordion } from "@/components/storefront/ProductAccordion";
 import { WishlistButton } from "@/components/storefront/WishlistButton";
 import { ShareButton } from "@/components/storefront/ShareButton";
 import { SizeGuide } from "@/components/storefront/SizeGuide";
-import { FabricPicker } from "@/components/storefront/FabricPicker";
-import { formatPrice } from "@/lib/utils";
+import {
+  FabricPicker,
+  SelectedPrice,
+} from "@/components/storefront/FabricPicker";
+
 import { productImage } from "@/lib/storefront";
 import { purchaseSizing } from "@/lib/sizing/garment-sizing";
 import type { PRODUCT_BY_SLUG_QUERYResult } from "@/sanity.types";
@@ -65,11 +68,7 @@ export function ProductInfo({
           <ShareButton name={product.name || "Adire piece"} />
         </div>
       </div>
-      <p className="sf-product-price">
-        {product.price && product.price > 0
-          ? formatPrice(product.price)
-          : "Price on request"}
-      </p>
+      <SelectedPrice price={product.price ?? 0} />
       {product.colourVariants?.some(
         (v) => v?.slug && v._id !== product._id,
       ) && (
@@ -107,13 +106,7 @@ export function ProductInfo({
           supply={product}
         />
       </div>
-      {!(product.price && product.price > 0) && (
-        <p className="sf-product-note">
-          <Link href="/contact" className="sf-link">
-            Ask about availability & pricing
-          </Link>
-        </p>
-      )}
+
       <p className="sf-product-note">
         <Truck aria-hidden="true" />
         <span>

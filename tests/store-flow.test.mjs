@@ -69,6 +69,15 @@ const db = {
     if (!docs.has(doc._id)) docs.set(doc._id, doc);
   },
   async fetch(query, params) {
+    if (query.includes("source in $ids"))
+      return [...docs.values()].filter(
+        (r) => r._type === "pieceCost" && params.ids.includes(r.source),
+      );
+    if (query.includes("terminalShipmentId==$id"))
+      return [...docs.values()].find(
+        (r) =>
+          r.terminalShipmentId === params.id && r.terminalMode === params.mode,
+      );
     if (query.includes("slug.current in $slugs"))
       return [{ id: "cargo", slug: "forest-cargo" }];
     if (query.includes('"interest":*')) {
@@ -82,6 +91,7 @@ const db = {
         orders: [],
       };
     }
+    if (query === "fabric" && docs.has("twill")) return [docs.get("twill")];
     if (query === "fabric")
       return [
         {
@@ -189,6 +199,8 @@ const fx = (globalThis.shopFixture = { db, user: user(email) });
 process.env.PAYSTACK_SECRET_KEY = "sk_test_offline";
 process.env.NEXT_PUBLIC_BASE_URL = "https://store.example.com";
 delete process.env.GOOGLE_ROUTES_API_KEY;
+delete process.env.TERMINAL_MODE;
+delete process.env.TERMINAL_SECRET_KEY;
 delete process.env.SANITY_API_WRITE_TOKEN;
 globalThis.fetch = async (url, options) => {
   assert.equal(url, "https://api.paystack.co/transaction/initialize");
@@ -582,4 +594,308 @@ test("rider updates expire and cannot use GPS without an opted-in drop-off", asy
   assert.equal((await sendRiderUpdate(token, manual)).ok, true);
   docs.get(dispatchId(id)).expires = Date.now() - 1;
   assert.equal((await sendRiderUpdate(token, manual)).ok, false);
+});
+
+test("priced custom order travels from a server quote to signed Paystack and Terminal events with one wallet debit", async (t) => {
+  const { deliveryQuote } = await import("../lib/actions/delivery.ts");
+  const {
+    saveShippingProfile,
+    connectShippingUpdates,
+    arrangeCourier,
+    setCourierCheckout,
+  } = await import("../lib/actions/terminal.ts");
+  const { POST: webhook } = await import("../app/webhook/terminal/route.ts");
+  const { setTracking } = await import("../lib/actions/operations.ts");
+  const { describeFabric } = await import("../lib/customization/fabrics.ts");
+  const { pricedOptions } = await import("../lib/commerce/costs.ts");
+  const { profileId, courierCheckout } =
+    await import("../lib/commerce/terminal.ts");
+  const save = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = save;
+    delete process.env.TERMINAL_MODE;
+    delete process.env.TERMINAL_SECRET_KEY;
+    docs.delete("twill");
+  });
+  process.env.TERMINAL_MODE = "sandbox";
+  process.env.TERMINAL_SECRET_KEY = "fake-test-only";
+  let charge = 0,
+    price = 7200,
+    state = "confirmed",
+    last,
+    profileCalls = 0,
+    calls = 0;
+  const service = {
+    carrier_name: "Test Express",
+    rate_id: "RT-A",
+    carrier_slug: "express",
+    currency: "NGN",
+    delivery_eta: 2880,
+    pickup_options: [{ type: "pickup" }],
+    pickup_address: "AD-A",
+    delivery_address: "AD-B",
+    parcel: "PC-1",
+  };
+  globalThis.fetch = async (url, req) => {
+    if (url.startsWith("https://api.paystack.co/")) return save(url, req);
+    assert.ok(url.startsWith("https://sandbox.terminal.africa/v1/"));
+    assert.equal(req.headers.Authorization, "Bearer fake-test-only");
+    const body = req.body && JSON.parse(req.body);
+    const ok = (data) => Response.json({ status: true, data });
+    if (url.endsWith("/packaging")) {
+      profileCalls++;
+      return ok({ packaging_id: "PA-1" });
+    }
+    if (url.endsWith("/webhooks")) {
+      assert.equal(body.live, false);
+      return ok({ webhook_id: "WA-1" });
+    }
+    if (url.endsWith("/rates/shipment/quotes")) {
+      last = body;
+      calls++;
+      return ok(price ? [{ ...service, amount: price }] : []);
+    }
+    if (url.endsWith("/shipments")) {
+      assert.equal(body.shipment_purpose, "commercial");
+      return ok({ shipment_id: "SH-A" });
+    }
+    if (url.endsWith("/shipments/pickup")) {
+      assert.equal(body.shipment_id, "SH-A");
+      assert.equal(body.rate_id, "RT-A");
+      charge++;
+    } else assert.ok(url.endsWith("/shipments/SH-A"));
+    return ok({
+      shipment_id: "SH-A",
+      status: state,
+      extras: {
+        tracking_number: "WAY-1",
+        tracking_url: "https://track.terminal.africa/SH-A",
+      },
+    });
+  };
+  const form = new FormData();
+  for (const [k, v] of Object.entries({
+    name: "Mail bag",
+    type: "box",
+    height: 4,
+    width: 23,
+    length: 35,
+    weight: 0.05,
+    maxGrams: 3000,
+    rev: "",
+    line1: "12 Example Street",
+    city: "Gbagada",
+    first_name: "Demo",
+    last_name: "Name",
+    zip: "100001",
+    phone: "+2348123456789",
+    email,
+  }))
+    form.set(k, String(v));
+  fx.user = user(email);
+  await assert.rejects(() => saveShippingProfile(form));
+  fx.user = user(OWNER);
+  assert.equal((await saveShippingProfile(form)).ok, true);
+  assert.equal(
+    (await connectShippingUpdates(docs.get(profileId())._rev)).ok,
+    true,
+  );
+  assert.equal(await courierCheckout(), false);
+  const revBefore = docs.get(profileId())._rev;
+  fx.user = user(email);
+  await assert.rejects(() => setCourierCheckout(revBefore, true));
+  fx.user = user(OWNER);
+  assert.equal((await setCourierCheckout(revBefore, true)).ok, true);
+  assert.equal(await courierCheckout(), true);
+  assert.equal(profileCalls, 1);
+  const cloth = {
+    _id: "twill",
+    _rev: "clothv",
+    _type: "fabricMaterial",
+    stockMeters: 5.49,
+    colorHex: "#120909",
+    colorName: "Brown",
+    enabled: true,
+    pattern: { _id: "batik", name: "Cotton", enabled: true },
+  };
+  const skirt = {
+    ...product,
+    _id: "cut",
+    name: "Skirt",
+    price: 0,
+    category: { slug: "skirts" },
+    customOnly: false,
+    stock: 0,
+    customizationEnabled: true,
+    fabricRequiredMeters: 2.74,
+    shippingGrams: 360,
+  };
+  docs.set("cut", skirt);
+  docs.set("twill", cloth);
+  docs.set("style", {
+    _type: "pieceCost",
+    source: "cut",
+    yards: 3,
+    tailoring: 5000,
+    packaging: 1000,
+    profit: 7000,
+  });
+  docs.set("cost", {
+    _type: "pieceCost",
+    source: "twill",
+    bundleYards: 6,
+    bundlePrice: 24000,
+  });
+  const options = await pricedOptions(skirt, [cloth]);
+  assert.equal(options[0].customPrice, 25000);
+  assert.ok(
+    !/"profit"|"tailoring"|"bundlePrice"/.test(JSON.stringify(options)),
+  );
+  const customization = describeFabric(cloth, skirt);
+  const piece = {
+    ...line,
+    name: "Skirt",
+    price: 25000,
+    productId: "cut",
+    customization,
+    lineId: createCartLineId("cut", undefined, "L", customization, 166),
+  };
+  const ship = {
+    ...address,
+    name: "Test Order",
+    postcode: "00233",
+    country: "GH",
+    state: "Greater Accra",
+    city: "Accra",
+  };
+  fx.user = user(email);
+  const destination = {
+    line1: ship.line1,
+    state: ship.state,
+    city: ship.city,
+    country: ship.country,
+    postcode: ship.postcode,
+  };
+  const quoted = await deliveryQuote(destination, [piece]);
+  assert.ok(quoted.quote, quoted.error);
+  assert.equal(quoted.quote.fee, 7200);
+  assert.equal(quoted.quote.tailored, true);
+  assert.equal(last.parcel.items[0].weight, 0.36);
+  assert.equal(last.delivery_address.country, "GH");
+  assert.equal(last.delivery_address.email, undefined);
+  assert.equal(last.persist_data, false);
+  const ref = quoted.quote.service;
+  assert.equal(
+    (await createCheckoutSession([{ ...piece, price: 1 }], ship, 7200, ref))
+      .success,
+    false,
+  );
+  assert.equal(
+    (await createCheckoutSession([piece], ship, 7200, "other")).success,
+    false,
+  );
+  price = 0;
+  assert.ok((await deliveryQuote(destination, [piece])).error);
+  price = 7900;
+  assert.equal(
+    (await createCheckoutSession([piece], ship, 7200, ref)).success,
+    false,
+  );
+  assert.equal(
+    (await createCheckoutSession([piece], ship, 7900, ref)).success,
+    true,
+  );
+  assert.equal(initialized.amount, 3290000);
+  assert.equal(charge, 0);
+  const body = JSON.stringify({
+    event: "charge.success",
+    data: { ...initialized, status: "success", customer: { email } },
+  });
+  const sig = createHmac("sha512", process.env.PAYSTACK_SECRET_KEY)
+    .update(body)
+    .digest("hex");
+  assert.equal(
+    (
+      await POST(
+        new Request("https://store.example.com/webhook/paystack", {
+          method: "POST",
+          body,
+          headers: { "x-paystack-signature": sig },
+        }),
+      )
+    ).status,
+    200,
+  );
+  const order = [...docs.values()].find((o) => o.terminalService === ref);
+  const id = order._id;
+  assert.equal(order.tailoringStage, "queued");
+  assert.equal(order.workingDays, true);
+  assert.equal(docs.get("twill").stockMeters, 2.75);
+  await assert.rejects(() => arrangeCourier(id, "rev"));
+  fx.user = user(OWNER);
+  order._rev = "rev";
+  assert.equal((await arrangeCourier(id, "rev")).ok, false);
+  const task = new FormData();
+  task.set("id", id);
+  async function step(stage, update = setTracking) {
+    task.set("rev", docs.get(id)._rev);
+    task.set("stage", stage);
+    await update(task);
+  }
+  await step("ready", tailoring);
+  await step("packing");
+  await step("packed");
+  const rev = docs.get(id)._rev;
+  const review = await arrangeCourier(id, rev);
+  assert.equal(review.preview.fee, 7900);
+  const approve = { approved: true, fee: 7900, service: ref };
+  price = 8500;
+  const delta = await arrangeCourier(id, rev, approve);
+  assert.equal(delta.preview.fee, 8500);
+  assert.equal(charge, 0);
+  assert.equal(
+    (await arrangeCourier(id, rev, { ...approve, fee: 8500 })).ok,
+    true,
+  );
+  assert.equal(last.persist_data, true);
+  assert.equal(last.delivery_address.email, email);
+  assert.equal((await arrangeCourier(id, rev, approve)).ok, false);
+  assert.equal(charge, 1);
+  assert.equal(docs.get(id).trackingCode, "WAY-1");
+  assert.equal(docs.get(id).status, "paid");
+  assert.equal(docs.get(id).shippingFee, 7900);
+  assert.equal(docs.get(id).terminalAmount, 8500);
+  const json = JSON.stringify({
+    event: "shipment.updated",
+    data: { shipment_id: "SH-A", status: "delivered" },
+  });
+  const valid = createHmac("sha512", process.env.TERMINAL_SECRET_KEY)
+    .update(json)
+    .digest("hex");
+  const event = (signature) =>
+    webhook(
+      new Request("https://store.example.com/webhook/terminal", {
+        method: "POST",
+        body: json,
+        headers: { "x-terminal-signature": signature },
+      }),
+    );
+  assert.equal((await event("0".repeat(128))).status, 401);
+  assert.equal(
+    (await setCourierCheckout(docs.get(profileId())._rev, false)).ok,
+    true,
+  );
+  assert.equal(await courierCheckout(), false);
+  state = "in-transit";
+  assert.equal((await event(valid)).status, 200);
+  assert.equal(docs.get(id).status, "shipped");
+  state = "delivered";
+  assert.equal((await event(valid)).status, 200);
+  assert.equal((await event(valid)).status, 200);
+  assert.equal(docs.get(id).status, "delivered");
+  assert.equal(
+    docs.get(id).trackingEvents.filter((e) => e.stage === "delivered").length,
+    1,
+  );
+  assert.ok(calls >= 5);
 });

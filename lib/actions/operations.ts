@@ -1,4 +1,6 @@
 "use server";
+import { bundleSchema } from "@/lib/commerce/pricing";
+import { costDocument } from "@/lib/commerce/costs";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { OWNER, requireAdminAccess } from "@/sanity/lib/auth";
@@ -75,7 +77,7 @@ async function loadOrder(form: FormData, guard = "true") {
   const id = docId.parse(text(form, "id")),
     rev = docId.parse(text(form, "rev"));
   const order = await writeClient.fetch<Timeline | null>(
-    `*[_type==$type&&_id==$id&&_rev==$rev&&(${guard})][0]{status,tailoringStage,packageStage,trackingEvents,items[]{fulfilment,customization{materialId}}}`,
+    `*[_type==$type&&_id==$id&&_rev==$rev&&(${guard})][0]{status,terminalShipmentId,terminalService,tailoringStage,packageStage,trackingEvents,items[]{fulfilment,customization{materialId}}}`,
     { id, type: "order", rev },
     { cache: "no-store" },
   );
@@ -138,6 +140,9 @@ export async function setTracking(form: FormData) {
     .parse(text(form, "trackingUrl"));
   await record(target, stage, {
     ...patch,
+    ...(target.order.terminalShipmentId && stage === "delivered"
+      ? { carrierStatus: "Delivery confirmed by the store." }
+      : {}),
     trackingCode: z.string().max(100).parse(text(form, "trackingCode")) || null,
     courierName: z.string().max(80).parse(text(form, "courierName")) || null,
     trackingUrl: url || null,
@@ -237,19 +242,38 @@ export async function updateCloth(form: FormData) {
     colorHex,
     stockMeters,
   };
+  const key = id || crypto.randomUUID();
+  const cost = costDocument(
+    key,
+    bundleSchema.parse({
+      bundleYards: Number(text(form, "bundleYards")),
+      bundlePrice: Number(text(form, "bundlePrice")),
+    }),
+  );
+  const tx = writeClient.transaction();
   if (id) {
-    const doc = await writeClient.getDocument<{ pattern?: { _ref: string } }>(
-      id,
+    const doc = await writeClient.getDocument<{
+      pattern?: { _ref: string };
+      enabled: boolean;
+    }>(id);
+    if (
+      doc?._type !== "fabricMaterial" ||
+      !doc.enabled ||
+      doc.pattern?._ref !== patternId
+    )
+      throw Error("Material changed");
+    tx.patch(id, (p) =>
+      p.ifRevisionId(docId.parse(text(form, "rev"))).set(data),
     );
-    if (doc?.pattern?._ref !== patternId) throw Error("Material changed");
-    await change("fabricMaterial", form, data, "enabled==true");
   } else
-    await writeClient.create({
+    tx.create({
+      _id: key,
       _type: "fabricMaterial",
       ...data,
       enabled: true,
       pattern: { _type: "reference", _ref: patternId },
     });
+  await tx.createOrReplace(cost).commit({ visibility: "sync" });
   refreshCloth();
 }
 export async function addFabric(form: FormData) {

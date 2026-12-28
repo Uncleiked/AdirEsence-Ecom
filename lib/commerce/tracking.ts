@@ -1,6 +1,6 @@
 export const stages = ["queued", "cutting", "sewing", "ready"] as const;
 export const stageName = {
-  queued: "With the tailor",
+  queued: "Being tailored",
   cutting: "Cutting",
   sewing: "Sewing",
   ready: "Tailoring complete",
@@ -11,7 +11,7 @@ export const labels = {
   ...stageName,
   packing: "Being packed",
   packed: "Awaiting pickup",
-  shipped: "With courier",
+  shipped: "With carrier",
   nearby: "Rider nearby",
   delivered: "Delivered",
   cancelled: "Cancelled",
@@ -19,6 +19,10 @@ export const labels = {
 } as const;
 export type Step = keyof typeof labels;
 export type Timeline = {
+  terminalService?: string | null;
+  terminalShipmentId?: string | null;
+  workingDays?: boolean | null;
+  carrierStatus?: string | null;
   readyDays?: number | null;
   customMin?: number | null;
   customMax?: number | null;
@@ -49,8 +53,18 @@ export function estimate(o: Timeline) {
       month: "short",
       timeZone: "Africa/Lagos",
     });
-  const date = (days: number) =>
-    fmt(d + (days + (o.deliveryDays || 0)) * 86400000);
+  const date = (days: number) => {
+    let t = d;
+    if (custom && o.workingDays) {
+      // The day after payment is the first possible workday. Lagos is UTC+1 year-round.
+      for (let n = 0; n < days; ) {
+        t += 86400000;
+        const weekday = new Date(t + 3600000).getUTCDay();
+        if (weekday !== 0 && weekday !== 6) n++;
+      }
+    } else t += days * 86400000;
+    return fmt(t + (o.deliveryDays || 0) * 86400000);
+  };
   if (o.estimatedDate && Number.isFinite(Date.parse(o.estimatedDate)))
     return fmt(Date.parse(o.estimatedDate));
   if (!Number.isFinite(d)) return "Awaiting an update";
@@ -81,11 +95,15 @@ export function currentStep(o: Timeline): Step {
     ? (stages.find((s) => s === o.tailoringStage) ?? "queued")
     : "paid";
 }
+export function milestone(o: Timeline): Step {
+  const stage = currentStep(o);
+  return stages.some((s) => s === stage) ? "queued" : stage;
+}
 export function stepsFor(o: Timeline): Step[] {
   return [
     "paid",
     ...(o.status === "inventory_issue" ? ["inventory_issue" as const] : []),
-    ...(isTailored(o) ? stages : []),
+    ...(isTailored(o) ? (["queued"] as const) : []),
     "packing",
     "packed",
     "shipped",
@@ -101,12 +119,15 @@ export function dispatchOptions(o: Timeline): Step[] {
   if (step === "inventory_issue")
     return [step, isTailored(o) ? "queued" : "paid", "cancelled"];
   if (step === "shipped" || step === "nearby")
-    return ["shipped", "nearby", "delivered", "cancelled"];
+    return o.terminalShipmentId
+      ? ["shipped", "nearby", "delivered"]
+      : ["shipped", "nearby", "delivered", "cancelled"];
   if (step === "queued" || step === "cutting" || step === "sewing")
     return [step, "cancelled"];
-  return [
-    ...new Set<Step>([step, "packing", "packed", "shipped", "cancelled"]),
-  ];
+  if (o.terminalShipmentId) return [step];
+  const options: Step[] = [step, "packing", "packed", "cancelled"];
+  if (!o.terminalService) options.splice(3, 0, "shipped");
+  return [...new Set(options)];
 }
 export function dispatchUpdate(o: Timeline, next: Step) {
   if (!dispatchOptions(o).includes(next))

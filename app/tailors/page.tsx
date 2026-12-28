@@ -43,7 +43,7 @@ export default async function Tailors() {
   if (!(await tailorAccess())) notFound();
   const admin = (await getAdminAccess()).authorized;
   const jobs = await writeClient.fetch<Job[]>(
-    `*[${pendingWork}]|order(createdAt asc){_id,_rev,orderNumber,createdAt,customMin,customMax,deliveryDays,estimatedDate,"tailoringStage":coalesce(tailoringStage,"queued"),"items":items[${customLine}]{_key,"name":coalesce(productName,product->name),"slug":product->slug.current,quantity,heightCm,alphaSize,"colour":coalesce(customization.colorName,colour,product->color),"pattern":customization.patternName,"meters":customization.fabricUsageCm/100}}`,
+    `*[${pendingWork}]|order(createdAt asc){_id,_rev,orderNumber,createdAt,workingDays,customMin,customMax,deliveryDays,estimatedDate,"tailoringStage":coalesce(tailoringStage,"queued"),"items":items[${customLine}]{_key,"name":coalesce(productName,product->name),"slug":product->slug.current,quantity,heightCm,alphaSize,"colour":coalesce(customization.colorName,colour,product->color),"pattern":customization.patternName,"meters":customization.fabricUsageCm/100}}`,
     {},
     { cache: "no-store" },
   );

@@ -166,6 +166,11 @@ export const paystackOrderItemSchema = z
     name: requiredText("Product name", 200),
     quantity: z.number().int().positive().max(100),
     unitPrice: z.number().finite().nonnegative(),
+    shippingGrams: z.number().int().min(1).max(50000).optional(),
+    hsCode: z
+      .string()
+      .regex(/^\d{4}(\d{2})?$/)
+      .optional(),
     sizing: checkoutItemSchema.shape.sizing,
     alphaSize: checkoutItemSchema.shape.alphaSize,
     heightCm: checkoutItemSchema.shape.heightCm,
@@ -184,6 +189,10 @@ export const paystackCheckoutMetadataSchema = z
     items: z.array(paystackOrderItemSchema).min(1).max(50),
     shippingFee: z.number().finite().nonnegative(),
     deliveryCalculation: z.string().max(500).optional(),
+    workingDays: z.boolean().optional(),
+    terminalService: z.string().min(1).max(300).optional(),
+    terminalMode: z.enum(["sandbox", "live"]).optional(),
+    courierName: z.string().min(1).max(80).optional(),
     readyDays: z.number().int().min(1).max(90).optional(),
     customMin: z.number().int().min(1).max(90).optional(),
     customMax: z.number().int().min(1).max(90).optional(),
