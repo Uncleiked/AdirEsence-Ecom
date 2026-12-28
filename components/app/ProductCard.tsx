@@ -5,6 +5,7 @@ import Image from "@/components/storefront/SanityImage";
 import Link from "next/link";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
+import { listingOffer } from "@/lib/customization/purchase";
 import { formatPrice } from "@/lib/utils";
 import { productImage } from "@/lib/storefront";
 import { AddToCartButton } from "@/components/app/AddToCartButton";
@@ -25,6 +26,7 @@ export function ProductCard({ product }: { product: Product }) {
   const alternate = productImage(images[1], 750);
   const sizingMode = purchaseSizing(product.category);
   const stock = product.stock ?? 0;
+  const offer = listingOffer(product);
   useGSAP(
     (_context, contextSafe) => {
       if (!contextSafe || !enabled) return;
@@ -145,23 +147,24 @@ export function ProductCard({ product }: { product: Product }) {
       </div>
       <p className="sf-card-category">
         {product.category?.title || "The collection"}
+        {product.previewPatternName && " · " + product.previewPatternName}
       </p>
       <div className="sf-card-description">
         <Link href={`/shop/products/${product.slug}`}>
           <h3>{product.name}</h3>
         </Link>
         <p>
-          {product.price && product.price > 0
-            ? formatPrice(product.price)
-            : "Price on request"}
+          {offer.price
+            ? (offer.variable ? "From " : "") + formatPrice(offer.price)
+            : offer.hasCuts
+              ? "Check fabrics"
+              : "Not available"}
         </p>
       </div>
       <div className="sf-card-purchase">
-        {!product.price || stock <= 0 || product.customOnly ? (
+        {!offer.price || product.customOnly ? (
           <MotionLink href={`/shop/products/${product.slug}`}>
-            {product.customOnly &&
-            product.price &&
-            (product.openOrders || stock > 0)
+            {offer.hasCuts || offer.price
               ? "Choose your fit"
               : "Explore this design"}
           </MotionLink>

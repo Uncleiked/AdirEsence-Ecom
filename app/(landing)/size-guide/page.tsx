@@ -6,7 +6,7 @@ export function generateMetadata() {
   return careMetadata(
     "size-guide",
     "Size guide",
-    "Find your fit with AdirEssence. Compare letter sizes, waist, hips and height for tops, trousers, jorts and skirts.",
+    "Find your fit with AdirEssence. Compare chest and waist measurements for tops, and check sizing and lengths for dresses and bottoms.",
   );
 }
 export default function Page() {

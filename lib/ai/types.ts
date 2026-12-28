@@ -20,8 +20,7 @@ export interface SearchProduct {
     | "low_stock"
     | "out_of_stock"
     | "unknown"
-    | "made_to_order"
-    | "on_request";
+    | "made_to_order";
   stockMessage: string;
   featured: boolean;
   assemblyRequired: boolean;

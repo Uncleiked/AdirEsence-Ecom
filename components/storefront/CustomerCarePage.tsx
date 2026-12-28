@@ -43,11 +43,11 @@ const defaults: Record<
     sections: [
       {
         heading: "How do I choose a size?",
-        body: "Choose a letter size for tops and bottoms. Refer to the size guide and include your height for custom work.",
+        body: "Choose S to 4XL. Tops and corsets only need a size. For dresses and bottoms, height is optional for ready pieces and required for tailoring.",
       },
       {
         heading: "Can I order the same piece in different sizes?",
-        body: "Yes. Add the piece once with the first size and height, then choose the next size and add it again. Each version appears as a separate item in your bag and order.",
+        body: "Yes. Add the piece once with the first size and any requested height, then choose the next size and add it again. Each version appears as a separate item in your bag and order.",
       },
       {
         heading: "How do I pay?",
@@ -205,9 +205,11 @@ export async function CustomerCarePage({ page }: { page: CarePage }) {
               periods. Check the current window at checkout.
             </p>
             <p>
-              Need an unavailable size or fabric? Request a check on the product
-              page. Follow our reply under My orders within 7 days. There is no
-              payment for a request.
+              Choose your colour to see available sizes and prices. Tops,
+              corsets and dresses use the fabric shown. The hand-dyed pattern
+              may vary with size or colour. If we have enough fabric, we can
+              tailor a size that isn’t ready. We ask for height on made-to-order
+              dresses and bottoms. Tops and corsets only need a size.
             </p>
           </div>
         )}

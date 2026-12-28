@@ -44,7 +44,9 @@ const FILTERED_PRODUCT_PROJECTION = `{
   },
   material,
   color,
-  stock, customOnly, openOrders
+  stock, customOnly, openOrders, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
+  "previewPatternName":coalesce(originalMaterial->pattern->name, previewPattern->name),
+  "previewPatternId":coalesce(originalMaterial->pattern._ref, previewPattern._ref)
 }`;
 
 /** Scoring for relevance-based search */
@@ -122,7 +124,9 @@ export const FEATURED_PRODUCTS_QUERY = defineQuery(`*[
     "slug": slug.current,
     sizingMode
   },
-  stock
+  stock, customOnly, openOrders, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
+  "previewPatternName":coalesce(originalMaterial->pattern->name, previewPattern->name),
+  "previewPatternId":coalesce(originalMaterial->pattern._ref, previewPattern._ref)
 }`);
 
 /**
@@ -183,10 +187,17 @@ export const PRODUCT_BY_SLUG_QUERY = defineQuery(`*[
 "previewPatternId": coalesce(originalMaterial->pattern._ref,previewPattern._ref),
   originalColorHex,
   seo{title, description},
-  colourVariants[]->{_id, name, "slug": slug.current, "image": images[0]{alt, crop, hotspot, asset->{_id, url}}},
+  sampleSize,
+  "colourVariants": *[_type == "product" && _id in ^.colourVariants[]._ref && catalogVisible != false && defined(slug.current)]{
+    _id, name, "slug": slug.current, color, sampleSize, catalogVisible,
+    "categorySlug": category->slug.current,
+    "originalMaterialId": originalMaterial._ref,
+    "previewPatternId": coalesce(originalMaterial->pattern._ref,previewPattern._ref),
+    "image": images[0]{_key, alt, crop, hotspot, photoSize, "photoMaterialId":photoMaterial._ref, asset->{_id, url}}
+  },
   price,
   "images": images[]{
-    _key,
+    _key, photoSize, "photoMaterialId":photoMaterial._ref,
     alt,
     crop,
     asset->{
@@ -420,7 +431,9 @@ export const AI_SEARCH_PRODUCTS_QUERY = defineQuery(`*[
   material,
   color,
   dimensions,
-  stock, customOnly, openOrders,
+  stock, customOnly, openOrders, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
+  "previewPatternName":coalesce(originalMaterial->pattern->name, previewPattern->name),
+  "previewPatternId":coalesce(originalMaterial->pattern._ref, previewPattern._ref),
   featured,
   assemblyRequired
 }`);

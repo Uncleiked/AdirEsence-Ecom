@@ -32,6 +32,8 @@ export interface AdminProductSummary {
 export interface AdminProductImage {
   _key: string;
   assetRef: string;
+  photoMaterialId?: string | null;
+  photoSize?: string | null;
   url: string | null;
 }
 
@@ -39,6 +41,7 @@ export interface AdminProductDetail extends AdminProductSummary {
   _rev: string;
   sizeStock?: Record<string, number> | null;
   categoryId?: string;
+  sampleSize?: string | null;
   availableSizes?: string[];
   originalMaterialId?: string | null;
   previewPatternId?: string | null;
@@ -203,7 +206,7 @@ export async function getProductById(
 
   return writeClient.fetch<AdminProductDetail | null>(
     groq`*[_type == "product" && _id == $id][0]{catalogVisible,
-      _id,_rev,sizeStock,customOnly,openOrders,"categoryId":category._ref,availableSizes,customizationEnabled,fabricRequiredMeters,shippingGrams,hsCode,sizeAndFit,originalColorHex,"originalMaterialId": originalMaterial._ref,
+      _id,_rev,sampleSize,sizeStock,customOnly,openOrders,"categoryId":category._ref,availableSizes,customizationEnabled,fabricRequiredMeters,shippingGrams,hsCode,sizeAndFit,originalColorHex,"originalMaterialId": originalMaterial._ref,
 "previewPatternName": coalesce(originalMaterial->pattern->name,previewPattern->name),
 "previewPatternId": coalesce(originalMaterial->pattern._ref,previewPattern._ref),
       name,
@@ -220,7 +223,7 @@ export async function getProductById(
       assemblyRequired,
       "images": images[]{
         _key,
-        "assetRef": asset._ref,
+        "assetRef": asset._ref, photoSize, "photoMaterialId":photoMaterial._ref,
         "url": asset->url
       }
     }`,

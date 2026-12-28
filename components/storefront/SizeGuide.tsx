@@ -1,5 +1,9 @@
 "use client";
 import Link from "next/link";
+import {
+  garmentPolicy,
+  type GarmentCategory,
+} from "@/lib/commerce/garment-policy";
 import { useState } from "react";
 import {
   Dialog,
@@ -29,15 +33,18 @@ const cuts = {
 };
 
 export function FitChart({
+  category,
   skirt = false,
   selected,
 }: {
   skirt?: boolean;
+  category?: GarmentCategory | null;
   selected?: string;
 }) {
+  const { top, dress, corset } = garmentPolicy(category);
   const [unit, setUnit] = useState<"cm" | "in">("cm");
   const [cut, setCut] = useState<keyof typeof cuts>(
-    skirt ? "curved" : "straight",
+    skirt || dress || corset ? "curved" : "straight",
   );
   const value = (n: number) =>
     unit === "cm" ? n : Math.round((n / 2.54) * 10) / 10;
@@ -57,7 +64,7 @@ export function FitChart({
             }
           >
             <option value="straight">Straight / unisex</option>
-            <option value="curved">Curved / skirts</option>
+            <option value="curved">Curved</option>
           </select>
         </label>
         <div className="inline-flex rounded-md border">
@@ -75,7 +82,9 @@ export function FitChart({
         </div>
       </div>
       <p>
-        Measure your natural waist, fullest hip and chest with the tape level.
+        {top
+          ? "Measure the fullest part of your chest and your natural waist with the tape level."
+          : "Measure your natural waist, fullest hip and chest with the tape level."}{" "}
         These are approximate body ranges. Check the cut of your piece before
         ordering.
       </p>
@@ -85,7 +94,10 @@ export function FitChart({
         </caption>
         <thead>
           <tr>
-            {["Size", "Waist", "Hip", "Chest"].map((c) => (
+            {(top
+              ? ["Size", "Chest", "Waist"]
+              : ["Size", "Waist", "Hip", "Chest"]
+            ).map((c) => (
               <th key={c} scope="col" className="pb-2">
                 {c}
               </th>
@@ -104,7 +116,7 @@ export function FitChart({
               <th scope="row" className="py-2">
                 {s}
               </th>
-              {cuts[cut].map((row) => (
+              {(top ? [cuts[cut][2], cuts[cut][0]] : cuts[cut]).map((row) => (
                 <td key={row[0]}>
                   {value(row[i])}–{value(row[i + 1])}
                 </td>
@@ -113,57 +125,69 @@ export function FitChart({
           ))}
         </tbody>
       </table>
-      <p>
-        <strong>Fixed waistband or belt loops</strong> · Allow room at both the
-        waist and hip. If you are on a boundary or between sizes, choose the
-        larger size.
-      </p>
-      <p>
-        <strong>Elastic waist</strong> · For cargos, jorts and shorts, check
-        your hips first. A stretchy waist still needs enough room through the
-        seat.
-      </p>
-      <div className="border-t pt-4">
-        <h3 className="font-semibold">Height and hem length</h3>
-        <p className="my-2">
-          Stand barefoot against a wall. Your height helps us place the hem
-          independently of your letter size.
-        </p>
-        <table className="w-full text-left tabular-nums">
-          <thead>
-            <tr>
-              <th>Length</th>
-              <th>Height ({unit})</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[
-              [90, 159],
-              [160, 174],
-              [175, 189],
-              [190, 250],
-            ].map(([a, b], i) => (
-              <tr key={a} className="border-t">
-                <td className="py-1.5">
-                  {["Petite", "Regular", "Tall", "Extra tall"][i]}
-                </td>
-                <td>
-                  {value(a)}–{value(b)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p>
-        Trouser length runs from crotch to ankle. For shorts and jorts, measure
-        to the desired hem. Measure skirts from the waist down. Height is
-        required for custom pieces and optional for ready stock.
-      </p>
+      {!top && !dress && (
+        <>
+          <p>
+            <strong>Fixed waistband or belt loops</strong> · Allow room at both
+            the waist and hip. If you are on a boundary or between sizes, choose
+            the larger size.
+          </p>
+          <p>
+            <strong>Elastic waist</strong> · For cargos, jorts and shorts, check
+            your hips first. A stretchy waist still needs enough room through
+            the seat.
+          </p>
+        </>
+      )}
+      {!top && (
+        <>
+          <div className="border-t pt-4">
+            <h3 className="font-semibold">Height and hem length</h3>
+            <p className="my-2">
+              Stand barefoot against a wall. Your height helps us place the hem
+              independently of your letter size.
+            </p>
+            <table className="w-full text-left tabular-nums">
+              <thead>
+                <tr>
+                  <th>Length</th>
+                  <th>Height ({unit})</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  [90, 159],
+                  [160, 174],
+                  [175, 189],
+                  [190, 250],
+                ].map(([a, b], i) => (
+                  <tr key={a} className="border-t">
+                    <td className="py-1.5">
+                      {["Petite", "Regular", "Tall", "Extra tall"][i]}
+                    </td>
+                    <td>
+                      {value(a)}–{value(b)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p>
+            {dress
+              ? "For dress length, measure from the top of your shoulder to the desired hem."
+              : "Trouser length runs from crotch to ankle. For shorts and jorts, measure to the desired hem. Measure skirts from the waist down."}{" "}
+            {category
+              ? "Height is required for tailoring and optional for ready stock."
+              : "Tops and corsets only need a letter size. For dresses and bottoms, height is required for tailoring and optional for ready stock."}
+          </p>
+        </>
+      )}
     </section>
   );
 }
 export function SizeGuide({
+  category,
   mode,
   notes,
   skirt,
@@ -172,6 +196,7 @@ export function SizeGuide({
   mode: GarmentSizingMode;
   notes?: string | null;
   skirt?: boolean;
+  category?: GarmentCategory | null;
   selected?: string;
 }) {
   return (
@@ -189,7 +214,9 @@ export function SizeGuide({
             : "Compare your measurements before choosing your size."}
         </DialogDescription>
         {notes && <p className="text-sm">{notes}</p>}
-        {mode !== "none" && <FitChart skirt={skirt} selected={selected} />}
+        {mode !== "none" && (
+          <FitChart category={category} skirt={skirt} selected={selected} />
+        )}
         <Link href="/contact" className="sf-link text-sm">
           Ask us about sizing
         </Link>
@@ -288,7 +315,7 @@ export function BottomChart({
                 <button
                   type="button"
                   className="after:absolute after:inset-0 disabled:cursor-not-allowed disabled:line-through disabled:opacity-50"
- disabled={disabledSizes.includes(size)}
+                  disabled={disabledSizes.includes(size)}
                   aria-label={"Select size " + size}
                   aria-pressed={selected === size}
                   onClick={() => onSize(size)}

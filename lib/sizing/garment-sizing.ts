@@ -1,3 +1,5 @@
+import { garmentPolicy } from "../commerce/garment-policy.ts";
+
 export const GARMENT_SIZING_VERSION = 1 as const;
 
 export const GARMENT_SIZING_MODES = [
@@ -123,6 +125,7 @@ export function resolveGarmentSizingMode(
 
 /** Old measurement modes are still used when displaying historical orders. */
 export function purchaseSizing(category?: CategorySizingInput | null) {
+  if (garmentPolicy(category).singleFabric) return "alpha";
   const slug = category?.slug || "";
   if (
     [

@@ -95,7 +95,7 @@ export default async function InventoryPage({
           >
             <Link href="/admin/inventory?filter=low-stock">Low stock</Link>
           </Button>
-          {["requests", "custom", "hidden"].map((value) => (
+          {["unpriced", "custom", "hidden"].map((value) => (
             <Button
               asChild
               key={value}
@@ -107,7 +107,7 @@ export default async function InventoryPage({
                   ? "Custom"
                   : value === "hidden"
                     ? "Hidden"
-                    : "On request"}
+                    : "No base price"}
               </Link>
             </Button>
           ))}
@@ -177,14 +177,14 @@ export default async function InventoryPage({
                         <span className="text-xs text-zinc-500 md:hidden">
                           {product.price
                             ? formatPrice(product.price)
-                            : "On request"}
+                            : "No base price"}
                         </span>
                       </div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
                       {product.price
                         ? formatPrice(product.price)
-                        : "On request"}
+                        : "No base price"}
                     </TableCell>
                     <TableCell>
                       <Badge
@@ -200,7 +200,7 @@ export default async function InventoryPage({
                         }
                       >
                         {!product.price
-                          ? "Enquiry"
+                          ? "No base price"
                           : open
                             ? "Made to order"
                             : stock}

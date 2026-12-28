@@ -1,5 +1,6 @@
 import { getRates } from "@/lib/commerce/quotes";
-import { onDemand, type Supply } from "@/lib/commerce/stock";
+import { purchaseOptions } from "@/lib/customization/purchase";
+import { purchaseSizing } from "@/lib/sizing/garment-sizing";
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -78,6 +79,13 @@ export default async function ProductPage({ params }: Props) {
       adireOnly: /adire/i.test(product.name || ""),
     },
   });
+  const offer = purchaseOptions(
+    product,
+    materials,
+    [],
+    purchaseSizing(product.category) === "alpha",
+    true,
+  );
   const url = siteUrl(`/shop/products/${slug}`);
   return (
     <>
@@ -99,18 +107,18 @@ export default async function ProductPage({ params }: Props) {
                   `${product.name} from the AdirEssence collection.`,
                 ...(product.sku ? { sku: product.sku } : {}),
                 brand: { "@type": "Brand", name: "AdirEssence" },
-                ...(typeof product.price === "number" && product.price > 0
+                ...(offer.low > 0
                   ? {
                       offers: {
                         "@type": "Offer",
                         url,
-                        price: product.price,
+                        price: offer.low,
                         priceCurrency: "NGN",
-                        availability:
-                          onDemand(product as Supply) ||
-                          (product.stock || 0) > 0
-                            ? "https://schema.org/InStock"
-                            : "https://schema.org/OutOfStock",
+                        availability: offer.selected?.available.some(
+                          (o) => o.kind === "ready",
+                        )
+                          ? "https://schema.org/InStock"
+                          : "https://schema.org/PreOrder",
                         itemCondition: "https://schema.org/NewCondition",
                       },
                     }
@@ -165,10 +173,7 @@ export default async function ProductPage({ params }: Props) {
           key={product._id}
         >
           <div className="sf-product-detail">
-            <ProductGallery
-              images={product.images}
-              productName={product.name}
-            />
+            <ProductGallery />
             <ProductInfo product={product} schedule={schedule} />
           </div>
         </ProductCustomization>

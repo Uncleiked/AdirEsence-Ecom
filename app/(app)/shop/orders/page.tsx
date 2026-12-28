@@ -1,5 +1,4 @@
 import { OrderRefresh } from "@/components/app/OrderRefresh";
-import { RequestHistory } from "@/components/app/RequestHistory";
 import { currentStep, labels, estimate } from "@/lib/commerce/tracking";
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
@@ -36,7 +35,6 @@ export default async function OrdersPage() {
         </Link>
         <div className="mt-8">
           <OrderRefresh seconds={25} />
-          <RequestHistory />
           <EmptyState
             icon={Package}
             title="No orders yet"
@@ -69,7 +67,6 @@ export default async function OrdersPage() {
 
       <div className="space-y-4">
         <OrderRefresh seconds={25} />
-        <RequestHistory />
         {orders.map((order) => {
           const status = getOrderStatus(order.status);
           const StatusIcon = status.icon;

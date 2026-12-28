@@ -1,3 +1,4 @@
+import { ProductFabric } from "@/components/admin/ProductFabric";
 import { PiecePricing } from "@/components/admin/PiecePricing";
 import { costSheet } from "@/lib/commerce/costs";
 import { fabricInventory } from "@/lib/commerce/inventory";
@@ -24,6 +25,7 @@ import {
   MATERIALS as fabrics,
 } from "@/lib/constants/filters";
 import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
+import { matchesOriginal } from "@/lib/customization/fabrics";
 import { sizeKey } from "@/lib/commerce/stock";
 import { client } from "@/sanity/lib/client";
 const MATERIALS = fabrics.map((m) => m.value);
@@ -45,9 +47,12 @@ export default async function ProductDetailPage({
     fabricInventory(),
   ]);
   const style = costs.get(product._id);
-  const categories = await client.fetch<{ _id: string; title: string }[]>(
-    '*[_type=="category"]|order(title){_id,title}',
+  const photo = materials.find(
+    (m) => m.enabled && m.pattern?.enabled && matchesOriginal(product, m),
   );
+  const categories = await client.fetch<
+    { _id: string; title: string; slug: string }[]
+  >('*[_type=="category"]|order(title){_id,title,"slug":slug.current}');
   const saveAction = saveProductFromForm.bind(null, product._id);
   const deleteAction = deleteProductAndRedirect.bind(null, product._id);
   const uploadAction = uploadProductImage.bind(null, product._id);
@@ -69,7 +74,7 @@ export default async function ProductDetailPage({
           </h1>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
             {product.catalogVisible === false
-              ? "Hidden from the shop. Tick Visible in shop and save to publish."
+              ? "Hidden from the shop. Set the fabric and category under Options, then tick Visible in shop."
               : "Visible in the shop."}
           </p>
         </div>
@@ -109,7 +114,7 @@ export default async function ProductDetailPage({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3 lg:gap-8">
-        <form action={saveAction} className="space-y-6 lg:col-span-2">
+        <form action={saveAction} className="min-w-0 space-y-6 lg:col-span-2">
           <input type="hidden" name="revision" value={product._rev} />
           <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
             <h2 className="mb-4 font-semibold text-zinc-900 dark:text-zinc-100">
@@ -117,14 +122,6 @@ export default async function ProductDetailPage({
             </h2>
             <div className="space-y-4">
               <div className="space-y-2">
-                <label className="flex items-center gap-2 pb-3 font-semibold">
-                  <input
-                    type="checkbox"
-                    name="catalogVisible"
-                    defaultChecked={product.catalogVisible !== false}
-                  />{" "}
-                  Visible in shop
-                </label>
                 <Label htmlFor="name">Name</Label>
                 <Input
                   id="name"
@@ -160,7 +157,9 @@ export default async function ProductDetailPage({
             </h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="price">Price (₦, zero for enquiries)</Label>
+                <Label htmlFor="price">
+                  Base price for ready stock (₦, 0 disables ready sales)
+                </Label>
                 <Input
                   id="price"
                   name="price"
@@ -192,7 +191,7 @@ export default async function ProductDetailPage({
             </h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="material">Material</Label>
+                <Label htmlFor="material">Fabric type</Label>
                 <select
                   id="material"
                   name="material"
@@ -214,7 +213,7 @@ export default async function ProductDetailPage({
                 </select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="color">Color</Label>
+                <Label htmlFor="color">Colour when unlinked</Label>
                 <select
                   id="color"
                   name="color"
@@ -250,28 +249,36 @@ export default async function ProductDetailPage({
               Options
             </h2>
             <div className="space-y-4">
-              <label className="grid gap-2">
-                Category
-                <select
-                  name="categoryId"
-                  className="rounded border bg-background p-2"
-                  defaultValue={product.categoryId || ""}
-                >
-                  <option value="">Choose category</option>
-                  {categories.map((c) => (
-                    <option value={c._id} key={c._id}>
-                      {c.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <ProductFabric
+                key={product._rev}
+                categories={categories}
+                categoryId={product.categoryId}
+                visible={product.catalogVisible !== false}
+                sampleSize={
+                  product.images?.[0]?.photoSize || product.sampleSize
+                }
+                materialId={photo?._id}
+                images={product.images || []}
+                colours={materials.flatMap((m) =>
+                  m.enabled && m.pattern?.enabled
+                    ? [
+                        {
+                          id: m._id,
+                          patternId: m.pattern._id,
+                          pattern: m.pattern.name,
+                          colour: m.colorName,
+                        },
+                      ]
+                    : [],
+                )}
+              />
               <label className="block">
                 <input
                   type="checkbox"
                   defaultChecked={!!product.customOnly}
                   name="customOnly"
                 />{" "}
-                Made to order · require height
+                Made to order
               </label>
               <label className="block">
                 <input
@@ -292,6 +299,7 @@ export default async function ProductDetailPage({
                           (product.fabricRequiredMeters / 0.9144).toFixed(2),
                         )
                       : undefined),
+                  cuts: style?.cuts,
                   tailoring: style?.tailoring ?? undefined,
                   packaging: style?.packaging ?? undefined,
                   profit: style?.profit ?? undefined,
@@ -343,9 +351,10 @@ export default async function ProductDetailPage({
               <fieldset className="space-y-3 border-y py-4">
                 <legend className="font-medium">Sizes for this colour</legend>
                 <p className="text-sm">
-                  Tick the sizes you offer. Other sizes accept requests only.
-                  For ties and other one-size pieces, leave all sizes ticked and
-                  use total stock.
+                  Tick the sizes you have ready or offer at the original price.
+                  Other sizes need a priced cut and available cloth. For ties
+                  and other one-size pieces, leave all sizes ticked and use
+                  total stock.
                 </p>
                 <label className="block">
                   <input

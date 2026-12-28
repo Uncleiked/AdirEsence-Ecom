@@ -1,3 +1,4 @@
+import { garmentPolicy } from "@/lib/commerce/garment-policy";
 import { OrderRefresh } from "@/components/app/OrderRefresh";
 import { getAdminAccess } from "@/sanity/lib/auth";
 import { ArrowLeft } from "lucide-react";
@@ -32,6 +33,7 @@ type Job = Omit<Timeline, "items"> & {
     name: string;
     alphaSize?: string;
     heightCm?: number;
+    categorySlug?: string;
     quantity: number;
     colour?: string;
     pattern?: string;
@@ -43,7 +45,7 @@ export default async function Tailors() {
   if (!(await tailorAccess())) notFound();
   const admin = (await getAdminAccess()).authorized;
   const jobs = await writeClient.fetch<Job[]>(
-    `*[${pendingWork}]|order(createdAt asc){_id,_rev,orderNumber,createdAt,workingDays,customMin,customMax,deliveryDays,estimatedDate,"tailoringStage":coalesce(tailoringStage,"queued"),"items":items[${customLine}]{_key,"name":coalesce(productName,product->name),"slug":product->slug.current,quantity,heightCm,alphaSize,"colour":coalesce(customization.colorName,colour,product->color),"pattern":customization.patternName,"meters":customization.fabricUsageCm/100}}`,
+    `*[${pendingWork}]|order(createdAt asc){_id,_rev,orderNumber,createdAt,workingDays,customMin,customMax,deliveryDays,estimatedDate,"tailoringStage":coalesce(tailoringStage,"queued"),"items":items[${customLine}]{_key,"name":coalesce(productName,product->name),"slug":product->slug.current,"categorySlug":product->category->slug.current,quantity,heightCm,alphaSize,"colour":coalesce(customization.colorName,colour,product->color),"pattern":customization.patternName,"meters":customization.fabricUsageCm/100}}`,
     {},
     { cache: "no-store" },
   );
@@ -101,16 +103,25 @@ export default async function Tailors() {
                     )}
                   </p>
                   <p>
-                    {item.alphaSize && "Size " + item.alphaSize + " · "}
-                    {item.heightCm
-                      ? item.heightCm + " cm tall"
-                      : "Check height with the store"}
+                    {[
+                      item.alphaSize && "Size " + item.alphaSize,
+                      !garmentPolicy({ slug: item.categorySlug }).top &&
+                        (item.heightCm
+                          ? item.heightCm + " cm tall"
+                          : "Check height with the store"),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                   <p>
                     {item.pattern || "Original fabric"} ·{" "}
                     {item.colour || "Check colour"}{" "}
                     {item.meters
-                      ? " · " + Number((item.meters / 0.9144).toFixed(2)) + " yd each · " + Number((item.meters * item.quantity).toFixed(2)) + " m total"
+                      ? " · " +
+                        Number((item.meters / 0.9144).toFixed(2)) +
+                        " yd each · " +
+                        Number((item.meters * item.quantity).toFixed(2)) +
+                        " m total"
                       : ""}
                   </p>
                 </div>

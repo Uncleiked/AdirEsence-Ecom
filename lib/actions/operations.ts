@@ -151,16 +151,6 @@ export async function setTracking(form: FormData) {
       z.union([z.iso.date(), z.literal("")]).parse(text(form, "date")) || null,
   });
 }
-export async function reply(form: FormData) {
-  await requireAdminAccess();
-  const state = z
-    .enum(["checking", "available", "unavailable"])
-    .parse(text(form, "state"));
-  const message = z.string().max(400).parse(text(form, "reply"));
-  await change("pieceRequest", form, { state, reply: message });
-  revalidatePath("/admin/requests");
-  revalidatePath("/shop/orders");
-}
 export async function updateRates(form: FormData) {
   await requireAdminAccess();
   const config = rateSchema.parse(

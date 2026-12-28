@@ -53,7 +53,7 @@ export async function GET(req: Request) {
           p.catalogVisible === false ? "Hidden" : "Visible",
           p.price || null,
           !p.price
-            ? "On request"
+            ? "No base price"
             : p.customOnly
               ? p.openOrders
                 ? "Open tailoring"

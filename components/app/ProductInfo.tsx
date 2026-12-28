@@ -41,9 +41,10 @@ export function ProductInfo({
   const inheritedAttributes =
     /adire/i.test(product.name || "") &&
     ["metal", "wood", "glass"].includes(product.material || "");
-  const verifiedMaterial = product.previewPatternName || (
-    !inheritedCopy &&
-    !["metal", "wood", "glass","fabric"].includes(product.material || "")
+  const verifiedMaterial =
+    product.previewPatternName ||
+    (!inheritedCopy &&
+    !["metal", "wood", "glass", "fabric"].includes(product.material || "")
       ? product.material
       : null);
   return (
@@ -164,6 +165,7 @@ export function ProductInfo({
           <div className="mt-3">
             <SizeGuide
               mode={mode}
+              category={product.category}
               skirt={product.category?.slug === "skirts"}
               notes={product.sizeAndFit}
             />

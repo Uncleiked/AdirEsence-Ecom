@@ -2,6 +2,7 @@ import { tool } from "ai";
 import { z } from "zod";
 import { client } from "@/sanity/lib/client";
 import { AI_SEARCH_PRODUCTS_QUERY } from "@/lib/sanity/queries/products";
+import { listingOffer } from "@/lib/customization/purchase";
 import { formatPrice } from "@/lib/utils";
 import { productImage } from "@/lib/storefront";
 import { getStockStatus, getStockMessage } from "@/lib/constants/stock";
@@ -100,34 +101,43 @@ export const searchProductsTool = tool({
       // Format the results with stock status for the AI to communicate
       const formattedProducts: SearchProduct[] = (
         products as AI_SEARCH_PRODUCTS_QUERYResult
-      ).map((product) => ({
-        id: product._id,
-        name: product.name ?? null,
-        slug: product.slug ?? null,
-        description: product.description ?? null,
-        price: product.price ?? null,
-        priceFormatted: product.price ? formatPrice(product.price) : null,
-        category: product.category?.title ?? null,
-        categorySlug: product.category?.slug ?? null,
-        material: product.material ?? null,
-        color: product.color ?? null,
-        dimensions: product.dimensions ?? null,
-        stockCount: product.stock ?? 0,
-        stockStatus: !product.price
-          ? "on_request"
-          : product.customOnly && product.openOrders
-            ? "made_to_order"
-            : getStockStatus(product.stock),
-        stockMessage: !product.price
-          ? "Price on request"
-          : product.customOnly && product.openOrders
-            ? "Available made to order. Height required."
-            : getStockMessage(product.stock),
-        featured: product.featured ?? false,
-        assemblyRequired: product.assemblyRequired ?? false,
-        imageUrl: productImage(product.image, 600) ?? null,
-        productUrl: product.slug ? `/shop/products/${product.slug}` : null,
-      }));
+      ).map((product) => {
+        const offer = listingOffer(product);
+        return {
+          id: product._id,
+          name: product.name ?? null,
+          slug: product.slug ?? null,
+          description: product.description ?? null,
+          price: offer.price ?? null,
+          priceFormatted: offer.price
+            ? (offer.variable ? "From " : "") + formatPrice(offer.price)
+            : null,
+          category: product.category?.title ?? null,
+          categorySlug: product.category?.slug ?? null,
+          material: product.previewPatternName || product.material || null,
+          color: product.color ?? null,
+          dimensions: product.dimensions ?? null,
+          stockCount: product.stock ?? 0,
+          stockStatus: !offer.price
+            ? offer.hasCuts
+              ? "unknown"
+              : "out_of_stock"
+            : product.customOnly && product.openOrders
+              ? "made_to_order"
+              : getStockStatus(product.stock),
+          stockMessage: !offer.price
+            ? offer.hasCuts
+              ? "Check fabric, size and colour on the product page."
+              : "Not available"
+            : product.customOnly && product.openOrders
+              ? "Available made to order."
+              : getStockMessage(product.stock),
+          featured: product.featured ?? false,
+          assemblyRequired: product.assemblyRequired ?? false,
+          imageUrl: productImage(product.image, 600) ?? null,
+          productUrl: product.slug ? `/shop/products/${product.slug}` : null,
+        };
+      });
 
       return {
         found: true,

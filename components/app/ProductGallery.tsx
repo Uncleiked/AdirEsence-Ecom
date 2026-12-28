@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState, type TouchEvent } from "react";
+import { useRef, type TouchEvent } from "react";
 import Image from "@/components/storefront/SanityImage";
 import { ChevronLeft, ChevronRight, ZoomIn } from "lucide-react";
 import gsap from "gsap";
@@ -11,29 +11,23 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { useProductCustomization } from "@/components/storefront/ProductCustomization";
 import { productImage } from "@/lib/storefront";
 import { useStorefrontMotion } from "@/components/storefront/MotionProvider";
-import type { PRODUCT_BY_SLUG_QUERYResult } from "@/sanity.types";
-
 gsap.registerPlugin(useGSAP);
-type Images = NonNullable<NonNullable<PRODUCT_BY_SLUG_QUERYResult>["images"]>;
 
-export function ProductGallery({
-  images,
-  productName,
-}: {
-  images: Images | null;
-  productName: string | null;
-}) {
-  const gallery = (images ?? []).filter((image) => image.asset?.url);
-  const [index, setIndex] = useState(0);
+export function ProductGallery() {
+  const state = useProductCustomization();
+  const productName = state?.product.name;
+  const gallery = state?.photos.images ?? [];
+  const index = state?.photos.index ?? 0;
   const root = useRef<HTMLDivElement>(null);
   const { enabled } = useStorefrontMotion();
   const touchStart = useRef<{ x: number; y: number } | null>(null);
-  const selected = gallery[index] || gallery[0];
+  const selected = state?.photos.active;
   const source = productImage(selected, 1600);
   const select = (next: number) =>
-    setIndex((next + gallery.length) % gallery.length);
+    state?.viewPhoto((next + gallery.length) % gallery.length);
   const onTouchEnd = (event: TouchEvent) => {
     const start = touchStart.current;
     const end = event.changedTouches[0];
@@ -58,7 +52,7 @@ export function ProductGallery({
     },
     {
       scope: root,
-      dependencies: [index, enabled],
+      dependencies: [source, enabled],
       revertOnUpdate: true,
     },
   );
@@ -69,7 +63,11 @@ export function ProductGallery({
       </div>
     );
   return (
-    <div ref={root} className="sf-product-gallery">
+    <div
+      ref={root}
+      id="piece-gallery"
+      className="sf-product-gallery scroll-mt-24"
+    >
       <div
         className="sf-gallery-main"
         role="group"

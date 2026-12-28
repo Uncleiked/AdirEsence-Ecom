@@ -9,13 +9,17 @@ export const STOREFRONT_QUERY = defineQuery(`{
       "backImage": images[1]{alt, crop, hotspot, asset->{_id, url}}
     },
     featuredProducts[]->{
-      _id, name, "slug": slug.current, price, stock, customOnly, openOrders, material, color,
+      _id, name, "slug": slug.current, price, stock, customOnly, openOrders, material, color, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
+  "previewPatternName":coalesce(originalMaterial->pattern->name, previewPattern->name),
+  "previewPatternId":coalesce(originalMaterial->pattern._ref, previewPattern._ref),
       "images": images[0...4]{_key, alt, crop, hotspot, asset->{_id, url}},
       category->{_id, title, "slug": slug.current, sizingMode}
     }
   },
   "products": *[_type == "product" && catalogVisible != false && defined(slug.current)] | order(featured desc, name asc)[0...8] {
-    _id, name, "slug": slug.current, price, stock, customOnly, openOrders, material, color,
+    _id, name, "slug": slug.current, price, stock, customOnly, openOrders, material, color, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
+  "previewPatternName":coalesce(originalMaterial->pattern->name, previewPattern->name),
+  "previewPatternId":coalesce(originalMaterial->pattern._ref, previewPattern._ref),
     "images": images[0...4]{_key, alt, crop, hotspot, asset->{_id, url}},
     category->{_id, title, "slug": slug.current, sizingMode}
   },

@@ -1,3 +1,4 @@
+import { garmentPolicy, type GarmentCategory } from "./garment-policy.ts";
 import { ALPHA_SIZES, type AlphaSize } from "../sizing/garment-sizing.ts";
 export type SizeStock = Partial<Record<string, number | null>>;
 export interface Supply {
@@ -35,8 +36,14 @@ export function consumeSizes(
 }
 export const MIN_HEIGHT = 90,
   MAX_HEIGHT = 250;
-export function needsHeight(product: Supply, material: unknown) {
+export function isTailored(product: Supply, material: unknown) {
   return !!product.customOnly || !!material;
+}
+export function needsHeight(
+  product: Supply & { category?: GarmentCategory | null },
+  material: unknown,
+) {
+  return !garmentPolicy(product.category).top && isTailored(product, material);
 }
 export function validHeight(n: unknown): n is number {
   return (

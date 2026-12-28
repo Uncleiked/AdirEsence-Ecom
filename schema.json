@@ -2509,6 +2509,73 @@
                 },
                 "optional": true
               },
+              "photoMaterial": {
+                "type": "objectAttribute",
+                "value": {
+                  "type": "object",
+                  "attributes": {
+                    "_ref": {
+                      "type": "objectAttribute",
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "_type": {
+                      "type": "objectAttribute",
+                      "value": {
+                        "type": "string",
+                        "value": "reference"
+                      }
+                    },
+                    "_weak": {
+                      "type": "objectAttribute",
+                      "value": {
+                        "type": "boolean"
+                      },
+                      "optional": true
+                    }
+                  },
+                  "dereferencesTo": "fabricMaterial"
+                },
+                "optional": true
+              },
+              "photoSize": {
+                "type": "objectAttribute",
+                "value": {
+                  "type": "union",
+                  "of": [
+                    {
+                      "type": "string",
+                      "value": "S"
+                    },
+                    {
+                      "type": "string",
+                      "value": "M"
+                    },
+                    {
+                      "type": "string",
+                      "value": "L"
+                    },
+                    {
+                      "type": "string",
+                      "value": "XL"
+                    },
+                    {
+                      "type": "string",
+                      "value": "2XL"
+                    },
+                    {
+                      "type": "string",
+                      "value": "3XL"
+                    },
+                    {
+                      "type": "string",
+                      "value": "4XL"
+                    }
+                  ]
+                },
+                "optional": true
+              },
               "alt": {
                 "type": "objectAttribute",
                 "value": {
@@ -2638,6 +2705,43 @@
         "type": "objectAttribute",
         "value": {
           "type": "boolean"
+        },
+        "optional": true
+      },
+      "sampleSize": {
+        "type": "objectAttribute",
+        "value": {
+          "type": "union",
+          "of": [
+            {
+              "type": "string",
+              "value": "S"
+            },
+            {
+              "type": "string",
+              "value": "M"
+            },
+            {
+              "type": "string",
+              "value": "L"
+            },
+            {
+              "type": "string",
+              "value": "XL"
+            },
+            {
+              "type": "string",
+              "value": "2XL"
+            },
+            {
+              "type": "string",
+              "value": "3XL"
+            },
+            {
+              "type": "string",
+              "value": "4XL"
+            }
+          ]
         },
         "optional": true
       },

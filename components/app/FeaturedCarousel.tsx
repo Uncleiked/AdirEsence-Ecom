@@ -12,6 +12,7 @@ import { MotionLink } from "@/components/storefront/MotionLink";
 import { useStorefrontMotion } from "@/components/storefront/MotionProvider";
 import { useElementActivity } from "@/hooks/use-element-activity";
 import { productImage } from "@/lib/storefront";
+import { listingOffer } from "@/lib/customization/purchase";
 import { formatPrice } from "@/lib/utils";
 import type { FEATURED_PRODUCTS_QUERYResult } from "@/sanity.types";
 
@@ -128,6 +129,7 @@ export function FeaturedCarousel({
         <div className="sf-featured-track">
           {products.map((product, slide) => {
             const source = productImage(product.images?.[0], 1000);
+            const offer = listingOffer(product);
             return (
               <div
                 key={product._id}
@@ -160,9 +162,12 @@ export function FeaturedCarousel({
                     </p>
                     <h2 className="sf-display">{product.name}</h2>
                     <p className="sf-featured-price">
-                      {product.price && product.price > 0
-                        ? formatPrice(product.price)
-                        : "Price on request"}
+                      {offer.price
+                        ? (offer.variable ? "From " : "") +
+                          formatPrice(offer.price)
+                        : offer.hasCuts
+                          ? "Check fabrics"
+                          : "Not available"}
                     </p>
                     <MotionLink
                       href={`/shop/products/${product.slug}`}

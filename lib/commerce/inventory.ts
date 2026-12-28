@@ -14,7 +14,7 @@ export function selectProducts(
   return products.filter((product) => {
     if ((filter === "hidden") !== (product.catalogVisible === false))
       return false;
-    if (filter === "requests" && product.price) return false;
+    if (filter === "unpriced" && product.price) return false;
     if (filter === "custom" && !product.customOnly) return false;
     if (
       filter === "low-stock" &&

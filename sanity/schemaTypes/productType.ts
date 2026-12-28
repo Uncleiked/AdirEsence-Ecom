@@ -41,9 +41,16 @@ export const productType = defineType({
       name: "originalMaterial",
       title: "Fabric and colour in the photograph",
       type: "reference",
-      to: [{type:"fabricMaterial"}],
+      to: [{ type: "fabricMaterial" }],
       group: "customization",
-      description: "Link this exact colour to its fabric stock so sold-out ready sizes can be tailored.",
+      description:
+        "Select the fabric and colour used to make the sample before listing this product.",
+      validation: (rule) =>
+        rule.custom((value, { document }) =>
+          value || document?.catalogVisible === false
+            ? true
+            : "Select the fabric and colour in the main photo.",
+        ),
     }),
     defineField({
       name: "previewPattern",
@@ -168,6 +175,24 @@ export const productType = defineType({
           type: "image",
           fields: [
             defineField({
+              name: "photoMaterial",
+              title: "Colour shown",
+              type: "reference",
+              to: [{ type: "fabricMaterial" }],
+              description:
+                "Leave blank for the main colour. Tag other photos with the exact fabric and colour shown.",
+            }),
+            defineField({
+              name: "photoSize",
+              title: "Size shown",
+              type: "string",
+              options: {
+                list: ALPHA_SIZES.map((size) => ({ title: size, value: size })),
+              },
+              description:
+                "Only override when this sample differs from the main photo.",
+            }),
+            defineField({
               name: "alt",
               title: "Alternative Text",
               type: "string",
@@ -232,10 +257,21 @@ export const productType = defineType({
     }),
     defineField({
       name: "customOnly",
-      title: "Made to order · require height",
+      title: "Made to order",
       type: "boolean",
       group: "fit",
       initialValue: false,
+    }),
+    defineField({
+      name: "sampleSize",
+      title: "Size in the main photo",
+      type: "string",
+      group: "fit",
+      options: {
+        list: ALPHA_SIZES.map((size) => ({ title: size, value: size })),
+      },
+      description:
+        "Used to explain pattern variation. This does not change stock or preselect a size.",
     }),
     defineField({
       name: "sizeStock",

@@ -1,7 +1,11 @@
-import {available,type Supply} from "../commerce/stock.ts"
-import {getAvailableAlphaSizes} from "../sizing/garment-sizing.ts"
-import type {AlphaSize} from "../sizing/garment-sizing.ts";
-import type {Cut} from "../commerce/pricing.ts";
+import {
+  garmentPolicy,
+  type GarmentCategory,
+} from "../commerce/garment-policy.ts";
+import { available, type Supply } from "../commerce/stock.ts";
+import { getAvailableAlphaSizes } from "../sizing/garment-sizing.ts";
+import type { AlphaSize } from "../sizing/garment-sizing.ts";
+import type { Cut } from "../commerce/pricing.ts";
 
 export interface FabricPattern {
   _id: string;
@@ -19,7 +23,7 @@ export interface FabricMaterial {
   colorHex: string;
   stockMeters: number | null;
   customPrice?: number | null;
-  cuts?: Partial<Record<AlphaSize,Cut|null>>;
+  cuts?: Partial<Record<AlphaSize, Cut | null>>;
   enabled: boolean;
   pattern: FabricPattern | null;
 }
@@ -39,6 +43,8 @@ export interface FabricSelection {
 }
 
 export interface FabricProduct {
+  category?: GarmentCategory | null;
+  sampleSize?: string | null;
   _id: string;
   name?: string | null;
   catalogVisible?: boolean | null;
@@ -52,25 +58,82 @@ export interface FabricProduct {
   originalColorHex?: string | null;
 }
 
-// A stable inventory ID wins. Older products identify a dye by its pattern and swatch.
-export function matchesOriginal(product: FabricProduct, material: FabricMaterial){
- if(product.originalMaterialId)return material._id===product.originalMaterialId;
- if(!product.previewPatternId || product.previewPatternId!==material.pattern?._id)return false;
- if(product.originalColorHex)return material.colorHex.toLowerCase()===product.originalColorHex.toLowerCase();
- return !!product.color&&material.colorName.trim().toLowerCase()===product.color.trim().toLowerCase();
+// A single-fabric garment can be cut in another dye of the same pattern.
+// Without a verified pattern the finished piece is the only safe option.
+export function materialAllowed(p: FabricProduct, m: FabricMaterial) {
+  return (
+    !garmentPolicy(p.category).singleFabric ||
+    (!!p.previewPatternId && p.previewPatternId === m.pattern?._id)
+  );
 }
-export function requiresFabric(product:FabricProduct & {customOnly?:boolean|null}){
- return !!(product.customOnly && product.customizationEnabled && (product.originalMaterialId||product.previewPatternId));
+
+// A stable inventory ID wins. Older products identify a dye by its pattern and swatch.
+export function matchesOriginal(
+  product: Pick<
+    FabricProduct,
+    "originalMaterialId" | "previewPatternId" | "originalColorHex" | "color"
+  >,
+  material: FabricMaterial,
+) {
+  if (product.originalMaterialId)
+    return material._id === product.originalMaterialId;
+  if (
+    !product.previewPatternId ||
+    product.previewPatternId !== material.pattern?._id
+  )
+    return false;
+  if (product.originalColorHex)
+    return (
+      material.colorHex.toLowerCase() === product.originalColorHex.toLowerCase()
+    );
+  return (
+    !!product.color &&
+    material.colorName.trim().toLowerCase() ===
+      product.color.trim().toLowerCase()
+  );
+}
+export function requiresFabric(
+  product: FabricProduct & { customOnly?: boolean | null },
+) {
+  return !!(
+    product.customOnly &&
+    (product.originalMaterialId || product.previewPatternId)
+  );
 }
 
 export interface PurchaseProduct extends FabricProduct, Supply {
   price?: number | null;
   availableSizes?: readonly string[] | null;
 }
-export function originalCapacity(product:PurchaseProduct,size?:string){
- if(product.catalogVisible===false||!product.price||product.price<=0||requiresFabric(product))return 0;
- if(size&&!getAvailableAlphaSizes(product.availableSizes).includes(size as AlphaSize))return 0;
- return available(product,size);
+// The retail price already covers the base cut. An explicitly costed photo link
+// adds only the extra fabric on larger ready sizes, without consuming the roll twice.
+export function readyPrice(
+  p: PurchaseProduct,
+  standard?: number | null,
+  cut?: number | null,
+) {
+  if (!p.price || p.price <= 0 || requiresFabric(p)) return null;
+  const extra =
+    p.customizationEnabled && p.originalMaterialId && standard && cut
+      ? Math.max(0, cut - standard)
+      : 0;
+  const total = p.price + extra;
+  return total <= 100_000_000 ? total : null;
+}
+export function originalCapacity(product: PurchaseProduct, size?: string) {
+  if (
+    product.catalogVisible === false ||
+    !product.price ||
+    product.price <= 0 ||
+    requiresFabric(product)
+  )
+    return 0;
+  if (
+    size &&
+    !getAvailableAlphaSizes(product.availableSizes).includes(size as AlphaSize)
+  )
+    return 0;
+  return available(product, size);
 }
 export function isOriginalFabricPreview(selection: FabricSelection) {
   return (
@@ -108,6 +171,7 @@ export function materialCapacity(
   if (
     !material?.enabled ||
     !material.pattern?.enabled ||
+    !materialAllowed(product, material) ||
     !product.customizationEnabled ||
     product.catalogVisible === false ||
     available === null ||
@@ -146,16 +210,17 @@ export function resolveFabricSelection(
   product: FabricProduct,
   requested: FabricSelection,
   materials: FabricMaterial[],
-  cutCm?:number,
-  size?:string,
+  cutCm?: number,
+  size?: string,
 ): FabricSelection {
-  if(cutCm!==undefined)product={...product,fabricRequiredMeters:cutCm/100}
+  if (cutCm !== undefined)
+    product = { ...product, fabricRequiredMeters: cutCm / 100 };
   const material = materials.find(
     (value) => value._id === requested.materialId,
   );
   if (!material || !materialCapacity(material, product))
     throw new Error(
-      "This colour and pattern is currently unavailable. Please choose another fabric.",
+      "This colour and pattern is currently unavailable. Please check the options for this piece.",
     );
   if (
     material.pattern?._id !== requested.patternId ||
@@ -164,8 +229,14 @@ export function resolveFabricSelection(
     throw new Error(
       "This fabric has changed. Please choose your colour and pattern again.",
     );
-  if(cutCm!==undefined&&matchesOriginal(product,material)&&originalCapacity(product,size)>0)
-    throw new Error("This size is back in stock. Choose the ready piece again.");
+  if (
+    cutCm !== undefined &&
+    matchesOriginal(product, material) &&
+    originalCapacity(product, size) > 0
+  )
+    throw new Error(
+      "This size is back in stock. Choose the ready piece again.",
+    );
   // Prices, names, texture paths and fabric consumption from the browser are not authoritative.
   return describeFabric(material, product);
 }

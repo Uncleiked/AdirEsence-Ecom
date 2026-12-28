@@ -3,6 +3,7 @@
 import { costDocument } from "@/lib/commerce/costs";
 import { styleFromForm, cutCm } from "@/lib/commerce/pricing";
 import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
+import { garmentPolicy } from "@/lib/commerce/garment-policy";
 import { sizeKey } from "@/lib/commerce/stock";
 
 import { writeClient } from "./client";
@@ -80,10 +81,11 @@ export async function updateProductBase(
 
   try {
     if (id === "new") {
-      // Create new product
+      // New products start hidden until their category and fabric are verified.
       const newDoc = {
-        _type: "product",
         ...data,
+        _type: "product",
+        catalogVisible: false,
       };
       const result = await writeClient.create(newDoc);
       revalidatePath("/admin/inventory");
@@ -201,6 +203,57 @@ export async function createProductAndRedirect() {
   redirect(`/admin/inventory/${id}`);
 }
 
+function sizeInPhoto(form: FormData, field: string) {
+  const size = formText(form, field);
+  if (size && !ALPHA_SIZES.some((s) => s === size))
+    throw Error("Choose a photo size from S to 4XL.");
+  return size || null;
+}
+type ProductImage = {
+  _key: string;
+  photoMaterial?: { _ref: string } | null;
+  photoSize?: string | null;
+};
+
+// Only update tags on images in this revision. Preserve the asset, crop,
+// alt text, hotspot and any other image fields stored by Studio.
+async function taggedImages(
+  images: ProductImage[],
+  form: FormData,
+  patternId: string,
+  originalId: string,
+) {
+  const ids = new Set<string>();
+  const updated = images.map((image, i) => {
+    const colourKey = "photoMaterial." + image._key;
+    const sizeKey = "photoSize." + image._key;
+    if (!form.has(colourKey))
+      throw Error("Check the colour for each photo and save again.");
+    const tag = formText(form, colourKey);
+    const id = tag === originalId ? "" : tag;
+    if (id) {
+      if (!i) throw Error("Use the main colour for the first photo.");
+      assertDocumentId(id);
+      ids.add(id);
+    }
+    return {
+      ...image,
+      photoMaterial: id ? { _type: "reference", _ref: id } : null,
+      ...(form.has(sizeKey) ? { photoSize: sizeInPhoto(form, sizeKey) } : {}),
+    };
+  });
+  if (ids.size) {
+    const count = await writeClient.fetch<number>(
+      'count(*[_type=="fabricMaterial" && _id in $ids && enabled && pattern._ref==$patternId && pattern->enabled])',
+      { ids: [...ids], patternId },
+      { cache: "no-store" },
+    );
+    if (count !== ids.size)
+      throw Error("Choose photo colours of the listed fabric.");
+  }
+  return updated;
+}
+
 export async function saveProductFromForm(id: string, formData: FormData) {
   await requireAdminAccess();
   assertDocumentId(id);
@@ -224,17 +277,53 @@ export async function saveProductFromForm(id: string, formData: FormData) {
     ? Object.values(sizeStock).reduce((a, b) => a + b, 0)
     : formNumber(formData, "stock");
   const enabled = formData.has("customizationEnabled");
-  const style=enabled?styleFromForm(formData):undefined;
-  const source=formText(formData,"originalMaterial")
-  let photo={}
-  if(source==="unlink")photo={originalMaterial:null,previewPattern:null,originalColorHex:null}
-  else if(source){
-    assertDocumentId(source)
-    const material=await writeClient.fetch<{patternId:string;colorHex:string;colorName:string}|null>(
+  const hasCosts = [
+    "yards",
+    "tailoring",
+    "packaging",
+    "profit",
+    ...ALPHA_SIZES.map((s) => "cut" + s),
+  ].some((k) => formText(formData, k) !== "");
+  const style = enabled && hasCosts ? styleFromForm(formData) : undefined;
+  const source = formText(formData, "originalMaterial");
+  const publish = formData.has("catalogVisible");
+  const sampleSize = sizeInPhoto(formData, "sampleSize");
+  if (publish && (!source || source === "unlink"))
+    throw Error(
+      "Select the fabric and colour in the main photo before publishing.",
+    );
+  let photo = {};
+  let patternId: string | undefined;
+  if (source === "unlink")
+    photo = {
+      originalMaterial: null,
+      previewPattern: null,
+      originalColorHex: null,
+    };
+  else if (source) {
+    assertDocumentId(source);
+    const material = await writeClient.fetch<{
+      patternId: string;
+      colorHex: string;
+      colorName: string;
+    } | null>(
       '*[_type=="fabricMaterial"&&_id==$source&&enabled&&pattern->enabled][0]{"patternId":pattern._ref,colorName,colorHex}',
-      {source},{cache:"no-store"})
-    if(!material?.patternId||!material.colorName||!/^#[a-f0-9]{6}$/i.test(material.colorHex))throw Error("Choose an active fabric and colour.")
-    photo={originalMaterial:{_type:"reference",_ref:source},previewPattern:{_type:"reference",_ref:material.patternId},originalColorHex:material.colorHex,color:material.colorName.toLowerCase()}
+      { source },
+      { cache: "no-store" },
+    );
+    if (
+      !material?.patternId ||
+      !material.colorName ||
+      !/^#[a-f0-9]{6}$/i.test(material.colorHex)
+    )
+      throw Error("Choose an active fabric and colour.");
+    patternId = material.patternId;
+    photo = {
+      originalMaterial: { _type: "reference", _ref: source },
+      previewPattern: { _type: "reference", _ref: material.patternId },
+      originalColorHex: material.colorHex,
+      color: material.colorName.toLowerCase(),
+    };
   }
   const meters = style ? cutCm(style.yards) / 100 : 0;
   const mass = Number(formText(formData, "shippingGrams"));
@@ -259,14 +348,33 @@ export async function saveProductFromForm(id: string, formData: FormData) {
     !Number.isInteger(price)
   )
     throw Error("Invalid stock, consumption or price");
+  const category = categoryId
+    ? await writeClient.fetch<{ slug: string } | null>(
+        '*[_type=="category" && _id==$categoryId][0]{"slug":slug.current}',
+        { categoryId },
+        { cache: "no-store" },
+      )
+    : null;
+  if ((publish || categoryId) && !category?.slug)
+    throw Error("Choose a category.");
+  const current = await writeClient.getDocument<{
+    _type: string;
+    catalogVisible?: boolean;
+    images?: ProductImage[];
+  }>(id);
+  if (current?._type !== "product") throw Error("Product unavailable.");
   if (
-    categoryId &&
-    !(await writeClient.fetch(
-      'count(*[_type=="category" && _id==$categoryId])',
-      { categoryId },
-    ))
-  )
-    throw Error("Invalid category");
+    publish &&
+    current.catalogVisible === false &&
+    garmentPolicy(category).singleFabric &&
+    !sampleSize
+  ) {
+    throw Error("Select the size in the main photo before publishing.");
+  }
+  const images =
+    patternId && current.images?.length
+      ? await taggedImages(current.images, formData, patternId, source)
+      : undefined;
 
   if (!name || !slug || price < 0) {
     throw new Error("Name, slug and a non-negative price are required");
@@ -281,14 +389,16 @@ export async function saveProductFromForm(id: string, formData: FormData) {
       ...(categoryId
         ? { category: { _type: "reference", _ref: categoryId } }
         : {}),
-      catalogVisible: formData.has("catalogVisible"),
+      catalogVisible: publish,
+      ...(formData.has("sampleSize") ? { sampleSize } : {}),
+      ...(images ? { images } : {}),
       sizeStock: perSize ? sizeStock : null,
       availableSizes: sizes,
       customOnly: formData.has("customOnly"),
       openOrders:
         formData.has("customOnly") && formData.has("openOrders") && !perSize,
       customizationEnabled: formData.has("customizationEnabled"),
-      ...(style ? { fabricRequiredMeters: meters } : {}),
+      ...(enabled ? { fabricRequiredMeters: meters || null } : {}),
       slug: { _type: "slug", current: slug },
       description: formText(formData, "description"),
       price: price || null,

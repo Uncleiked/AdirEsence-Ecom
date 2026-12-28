@@ -1,5 +1,6 @@
 "use server";
 
+import { garmentPolicy } from "@/lib/commerce/garment-policy";
 import { createHash } from "node:crypto";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { headers } from "next/headers";
@@ -15,6 +16,7 @@ import { quoteDestination } from "@/lib/commerce/quotes";
 import {
   onDemand,
   needsHeight,
+  isTailored,
   consumeSizes,
   type Supply,
 } from "@/lib/commerce/stock";
@@ -191,12 +193,12 @@ export async function createCheckoutSession(
     const orderItems: PaystackCheckoutMetadata["items"] = [];
     const requestedByProduct = new Map<string, number>();
     let subtotal = 0;
-    const priceFor = await unitPricing(parsedItems);
+    const priceFor = await unitPricing(parsedItems, products);
 
     for (const item of parsedItems) {
       const product = productById.get(item.productId);
-      const priced=product?priceFor(product,item):undefined;
-      const unitPrice=priced?.price;
+      const priced = product ? priceFor(product, item) : undefined;
+      const unitPrice = priced?.price;
 
       if (!product) {
         validationErrors.push(`Product "${item.name}" is no longer available`);
@@ -220,8 +222,8 @@ export async function createCheckoutSession(
         );
         continue;
       }
-      const custom = needsHeight(product, item.customization);
-      if (custom && !item.heightCm) {
+      const custom = isTailored(product, item.customization);
+      if (needsHeight(product, item.customization) && !item.heightCm) {
         validationErrors.push(
           "Add your height to " + product.name + " before paying.",
         );
@@ -232,7 +234,7 @@ export async function createCheckoutSession(
         item.sizing,
         item.alphaSize,
         sizingMode,
-        item.customization?undefined:product.availableSizes,
+        item.customization ? undefined : product.availableSizes,
       );
       if (sizingErrors.length > 0) {
         validationErrors.push(
@@ -264,7 +266,9 @@ export async function createCheckoutSession(
         quantity: item.quantity,
         unitPrice,
         ...shippingFields(product),
-        heightCm: item.heightCm,
+        heightCm: garmentPolicy(product.category).top
+          ? undefined
+          : item.heightCm,
         fulfilment: custom ? "custom" : "ready",
         colour: customization?.colorName || product.color || undefined,
         ...(item.sizing ? { sizing: item.sizing } : {}),

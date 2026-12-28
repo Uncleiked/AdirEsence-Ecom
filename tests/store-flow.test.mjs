@@ -22,6 +22,7 @@ const adapters = new Map(
     "@/lib/sanity/queries/fabrics":
       "export const FABRIC_MATERIALS_QUERY='fabric';",
     "next/cache": "export const revalidatePath=()=>{};",
+    "next/navigation": "export const redirect=()=>{};",
     "next/headers":
       "export const headers=async()=>new Headers({origin:'https://store.example.com'});",
     "next/server": "export const NextResponse=Response;",
@@ -69,6 +70,23 @@ const db = {
     if (!docs.has(doc._id)) docs.set(doc._id, doc);
   },
   async fetch(query, params) {
+    if (query.includes("_id==$categoryId")) return { slug: params.categoryId };
+    if (query.includes("pattern._ref==$patternId"))
+      return params.ids.filter(
+        (id) =>
+          docs.get(id)?.pattern?._id === params.patternId &&
+          docs.get(id)?.enabled,
+      ).length;
+    if (query.includes("_id==$source&&enabled&&pattern->enabled")) {
+      const fabric = docs.get(params.source);
+      return fabric?.enabled && fabric.pattern?.enabled
+        ? {
+            patternId: fabric.pattern._id,
+            colorName: fabric.colorName,
+            colorHex: fabric.colorHex,
+          }
+        : null;
+    }
     if (query.includes("source in $ids"))
       return [...docs.values()].filter(
         (r) => r._type === "pieceCost" && params.ids.includes(r.source),
@@ -141,6 +159,10 @@ const db = {
   transaction() {
     const staged = new Map(docs);
     return {
+      createOrReplace(doc) {
+        staged.set(doc._id, doc);
+        return this;
+      },
       createIfNotExists(doc) {
         if (!staged.has(doc._id)) staged.set(doc._id, doc);
         return this;
@@ -216,6 +238,11 @@ globalThis.fetch = async (url, options) => {
 };
 registerHooks({
   resolve(specifier, context, next) {
+    if (
+      specifier === "./client" &&
+      context.parentURL?.endsWith("/sanity/lib/admin-actions.ts")
+    )
+      specifier = "@/sanity/lib/client";
     if (adapters.has(specifier))
       return {
         url:
@@ -751,14 +778,30 @@ test("priced custom order travels from a server quote to signed Paystack and Ter
   assert.ok(
     !/"profit"|"tailoring"|"bundlePrice"/.test(JSON.stringify(options)),
   );
-  const customization = describeFabric(cloth, skirt);
+  assert.deepEqual(options[0].cuts["4XL"], { price: 33000, usageCm: 457 });
+  const { unitPricing } = await import("../lib/commerce/parcel.ts");
+  const ready = {
+    ...skirt,
+    originalMaterialId: "twill",
+    sizeStock: null,
+    stock: 2,
+    price: 60000,
+  };
+  const readyLine = { ...line, productId: skirt._id, alphaSize: "4XL" };
+  const priceReady = await unitPricing([readyLine], [ready]);
+  assert.deepEqual(priceReady(ready, readyLine), { price: 68000 });
+  assert.deepEqual(priceReady(ready, { ...readyLine, alphaSize: "L" }), {
+    price: 60000,
+  });
+  const customization = { ...describeFabric(cloth, skirt), fabricUsageCm: 1 };
   const piece = {
     ...line,
     name: "Skirt",
-    price: 25000,
+    price: 33000,
+    alphaSize: "4XL",
     productId: "cut",
     customization,
-    lineId: createCartLineId("cut", undefined, "L", customization, 166),
+    lineId: createCartLineId("cut", undefined, "4XL", customization, 166),
   };
   const ship = {
     ...address,
@@ -776,6 +819,14 @@ test("priced custom order travels from a server quote to signed Paystack and Ter
     country: ship.country,
     postcode: ship.postcode,
   };
+  const smaller = {
+    ...piece,
+    price: 25000,
+    alphaSize: "L",
+    lineId: createCartLineId("cut", undefined, "L", customization, 166),
+  };
+  assert.ok((await deliveryQuote(destination, [smaller])).quote);
+  assert.ok((await deliveryQuote(destination, [piece, smaller])).error);
   const quoted = await deliveryQuote(destination, [piece]);
   assert.ok(quoted.quote, quoted.error);
   assert.equal(quoted.quote.fee, 7200);
@@ -786,7 +837,7 @@ test("priced custom order travels from a server quote to signed Paystack and Ter
   assert.equal(last.persist_data, false);
   const ref = quoted.quote.service;
   assert.equal(
-    (await createCheckoutSession([{ ...piece, price: 1 }], ship, 7200, ref))
+    (await createCheckoutSession([{ ...piece, price: 25000 }], ship, 7200, ref))
       .success,
     false,
   );
@@ -805,7 +856,7 @@ test("priced custom order travels from a server quote to signed Paystack and Ter
     (await createCheckoutSession([piece], ship, 7900, ref)).success,
     true,
   );
-  assert.equal(initialized.amount, 3290000);
+  assert.equal(initialized.amount, 4090000);
   assert.equal(charge, 0);
   const body = JSON.stringify({
     event: "charge.success",
@@ -830,7 +881,9 @@ test("priced custom order travels from a server quote to signed Paystack and Ter
   const id = order._id;
   assert.equal(order.tailoringStage, "queued");
   assert.equal(order.workingDays, true);
-  assert.equal(docs.get("twill").stockMeters, 2.75);
+  assert.equal(docs.get("twill").stockMeters, 0.92);
+  assert.equal(order.items[0].customization.fabricUsageCm, 457);
+  assert.equal(order.items[0].alphaSize, "4XL");
   await assert.rejects(() => arrangeCourier(id, "rev"));
   fx.user = user(OWNER);
   order._rev = "rev";
@@ -898,4 +951,256 @@ test("priced custom order travels from a server quote to signed Paystack and Ter
     1,
   );
   assert.ok(calls >= 5);
+});
+
+test("saving an inventory style links the photograph, stores private cuts and produces the same selection prices", async () => {
+  const { saveProductFromForm } =
+    await import("../sanity/lib/admin-actions.ts");
+  const { costDocument, pricedOptions } =
+    await import("../lib/commerce/costs.ts");
+  const { purchaseOptions } = await import("../lib/customization/purchase.ts");
+  const roll = {
+    _id: "oak",
+    enabled: true,
+    _type: "fabricMaterial",
+    colorName: "Green",
+    colorHex: "#28634a",
+    stockMeters: 4.14,
+    pattern: { enabled: true, _id: "stone", name: "Stone resist" },
+  };
+  docs.set(roll._id, roll);
+  await db.createOrReplace(
+    costDocument(roll._id, { bundleYards: 6, bundlePrice: 24000 }),
+  );
+  const id = "oak-cargo";
+  docs.set(id, { _id: id, _type: "product", _rev: "o1" });
+  const form = new FormData();
+  for (const [key, value] of Object.entries({
+    revision: "o1",
+    categoryId: "trousers",
+    sampleSize: "XL",
+    name: "Cargo",
+    price: 60000,
+    perSize: "on",
+    offerL: "on",
+    sizeL: 2,
+    offer4XL: "on",
+    size4XL: 1,
+    customizationEnabled: "on",
+    catalogVisible: "on",
+    originalMaterial: roll._id,
+    yards: 3,
+    tailoring: 5000,
+    packaging: 1000,
+    profit: 7000,
+    cut2XL: "4.5",
+    cutM: "0",
+  }))
+    form.set(key, String(value));
+  fx.user = user(email);
+  await assert.rejects(() => saveProductFromForm(id, form), /Forbidden/);
+  fx.user = user(OWNER);
+  await saveProductFromForm(id, form);
+  const product = docs.get(id);
+  assert.equal(product.sampleSize, "XL");
+  assert.equal(product.originalMaterial._ref, "oak");
+  assert.equal(product.color, "green");
+  assert.equal(product.previewPattern._ref, "stone");
+  assert.equal(product.stock, 3);
+  assert.equal(product.fabricRequiredMeters, 2.74);
+  assert.equal(product.cuts, undefined);
+  assert.equal(product.profit, undefined);
+  const priced = await pricedOptions(product, [roll]);
+  assert.equal(priced[0].cuts.M, null);
+  assert.equal(priced[0].cuts["2XL"].usageCm, 411);
+  const shop = {
+    ...product,
+    originalMaterialId: product.originalMaterial._ref,
+    previewPatternId: product.previewPattern._ref,
+  };
+  const options = purchaseOptions(shop, priced, [], true, true);
+  assert.equal(options.options.find((o) => o.size === "M").kind, "unavailable");
+  assert.equal(options.options.find((o) => o.size === "2XL").price, 31000);
+  assert.equal(options.options.find((o) => o.size === "4XL").price, 68000);
+  assert.equal(options.options.find((o) => o.size === "4XL").kind, "ready");
+  assert.equal(options.options.find((o) => o.size === "L").price, 60000);
+  assert.equal(options.options.find((o) => o.size === "L").kind, "ready");
+  roll.enabled = false;
+  await assert.rejects(() => saveProductFromForm(id, form), /active fabric/);
+});
+
+test("publishing a dress verifies the sample and image tags and preserves photo details", async () => {
+  const { saveProductFromForm } =
+    await import("../sanity/lib/admin-actions.ts");
+  fx.user = user(OWNER);
+  const id = "test-dress";
+  const photo = {
+    _key: "front",
+    asset: { _ref: "front1" },
+    crop: { top: 0.1 },
+    alt: "Front",
+  };
+  docs.set(id, {
+    _id: id,
+    _rev: "d1",
+    _type: "product",
+    catalogVisible: false,
+    images: [photo, { _key: "second", asset: { _ref: "back1" } }],
+  });
+  const original = {
+    _id: "dye",
+    colorName: "Moss",
+    colorHex: "#007755",
+    enabled: true,
+    pattern: { _id: "star", enabled: true },
+  };
+  docs.set("dye", original);
+  docs.set("sky", {
+    ...original,
+    _id: "sky",
+    colorName: "Blue",
+    colorHex: "#0000ff",
+  });
+  docs.set("wrong", {
+    ...original,
+    _id: "wrong",
+    pattern: { _id: "different", enabled: true },
+  });
+  const form = new FormData();
+  for (const [key, value] of Object.entries({
+    name: "Dress",
+    categoryId: "gowns",
+    revision: "d1",
+    catalogVisible: "on",
+    offerL: "on",
+    sizeL: "1",
+    price: "50000",
+    "photoMaterial.front": "",
+    "photoMaterial.second": "wrong",
+    "photoSize.second": "XL",
+  }))
+    form.set(key, value);
+  await assert.rejects(
+    () => saveProductFromForm(id, form),
+    /fabric and colour/,
+  );
+  form.set("originalMaterial", "dye");
+  await assert.rejects(
+    () => saveProductFromForm(id, form),
+    /size in the main photo/,
+  );
+  form.set("sampleSize", "5XL");
+  await assert.rejects(() => saveProductFromForm(id, form), /photo size/);
+  form.set("sampleSize", "L");
+  await assert.rejects(() => saveProductFromForm(id, form), /photo colours/);
+  assert.equal(docs.get(id).catalogVisible, false);
+  form.set("photoMaterial.second", "sky");
+  await saveProductFromForm(id, form);
+  const saved = docs.get(id);
+  assert.equal(saved.catalogVisible, true);
+  assert.equal(saved.sampleSize, "L");
+  assert.equal(saved.images[1].photoSize, "XL");
+  assert.equal(saved.images[1].photoMaterial._ref, "sky");
+  assert.deepEqual(saved.images[0].crop, photo.crop);
+  assert.equal(saved.images[0].alt, "Front");
+  assert.deepEqual(saved.images[0].asset, photo.asset);
+});
+
+test("checkout validates fabric, accepts a tailored top without height and still queues it after payment", async () => {
+  const { pricedOptions, costDocument } =
+    await import("../lib/commerce/costs.ts");
+  const { parcelForCart } = await import("../lib/commerce/parcel.ts");
+  const { describeFabric } = await import("../lib/customization/fabrics.ts");
+  fx.user = { ...user(email), id: "user_top" };
+  const cloth = {
+    _id: "twill",
+    _type: "fabricMaterial",
+    _rev: "testrev",
+    stockMeters: 6,
+    colorHex: "#0000ff",
+    colorName: "Blue",
+    enabled: true,
+    pattern: { _id: "star", name: "Star lattice", enabled: true },
+  };
+  const p = {
+    _id: "top",
+    _type: "product",
+    _rev: "s1",
+    name: "Cotton shirt",
+    color: "green",
+    material: "cotton",
+    previewPatternId: "star",
+    originalMaterialId: "dye",
+    category: { slug: "shirts" },
+    price: 20000,
+    stock: 4,
+    shippingGrams: 350,
+    customizationEnabled: true,
+    fabricRequiredMeters: 2.74,
+  };
+  docs.set("top", p);
+  docs.set("twill", cloth);
+  await db.createOrReplace(
+    costDocument("top", {
+      yards: 3,
+      tailoring: 5000,
+      packaging: 1000,
+      profit: 7000,
+    }),
+  );
+  await db.createOrReplace(
+    costDocument("twill", { bundleYards: 6, bundlePrice: 24000 }),
+  );
+  const customization = describeFabric(cloth, p);
+  const item = {
+    name: p.name,
+    productId: p._id,
+    quantity: 1,
+    price: 29000,
+    alphaSize: "2XL",
+    customization,
+    lineId: createCartLineId("top", undefined, "2XL", customization),
+  };
+  const other = { ...p, previewPatternId: "other" };
+  assert.deepEqual(await pricedOptions(other, [cloth]), []);
+  docs.set("top", other);
+  await assert.rejects(() => parcelForCart([item]), /unavailable/);
+  assert.equal(
+    (await createCheckoutSession([item], address, 2200)).success,
+    false,
+  );
+  docs.set("top", { ...p, category: { slug: "short-gowns" } });
+  const refused = await createCheckoutSession([item], address, 2200);
+  assert.equal(refused.success, false);
+  assert.match(refused.error, /height/i);
+  docs.set("top", p);
+  const [parcel] = await parcelForCart([item]);
+  assert.equal(parcel.fulfilment, "custom");
+  const checkout = await createCheckoutSession([item], address, 2200);
+  assert.ok(checkout.success, checkout.error);
+  const body = JSON.stringify({
+    event: "charge.success",
+    data: { ...initialized, status: "success", customer: { email } },
+  });
+  const signature = createHmac("sha512", process.env.PAYSTACK_SECRET_KEY)
+    .update(body)
+    .digest("hex");
+  const response = await POST(
+    new Request("https://store.example.com/webhook/paystack", {
+      method: "POST",
+      body,
+      headers: { "x-paystack-signature": signature },
+    }),
+  );
+  assert.equal(response.status, 200);
+  const order = [...docs.values()].find(
+    (d) => d._type === "order" && d.clerkUserId === "user_top",
+  );
+  assert.equal(order.tailoringStage, "queued");
+  assert.equal(order.items[0].heightCm, undefined);
+  assert.equal(order.items[0].fulfilment, "custom");
+  assert.equal(order.items[0].colour, "Blue");
+  assert.equal(order.items[0].customization.fabricUsageCm, 366);
+  assert.equal(docs.get("twill").stockMeters, 2.34);
+  assert.equal(docs.get("top").stock, 4);
 });

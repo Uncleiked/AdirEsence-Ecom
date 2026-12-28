@@ -25,7 +25,7 @@ export const isOutOfStock = (stock: number): boolean => stock <= 0;
  * @returns Stock status: "out_of_stock", "low_stock", or "in_stock"
  */
 export const getStockStatus = (
-  stock: number | null | undefined
+  stock: number | null | undefined,
 ): "out_of_stock" | "low_stock" | "in_stock" | "unknown" => {
   if (stock === null || stock === undefined) return "unknown";
   if (stock <= 0) return "out_of_stock";
@@ -42,7 +42,7 @@ export const getStockMessage = (stock: number | null | undefined): string => {
   const status = getStockStatus(stock);
   switch (status) {
     case "out_of_stock":
-      return "OUT OF STOCK - Currently unavailable";
+      return "Not available";
     case "low_stock":
       return `LOW STOCK - Only ${stock} left`;
     case "in_stock":

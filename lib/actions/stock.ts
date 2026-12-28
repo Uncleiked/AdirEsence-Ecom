@@ -1,6 +1,6 @@
 "use server";
 
-import {unitPricing} from "@/lib/commerce/parcel";
+import { unitPricing } from "@/lib/commerce/parcel";
 import { sanityFetch } from "@/sanity/lib/live";
 import { PRODUCTS_BY_IDS_QUERY } from "@/lib/sanity/queries/products";
 import { client } from "@/sanity/lib/client";
@@ -24,7 +24,7 @@ export async function fetchProductStock(productIds: string[]) {
 
 export async function fetchCartAvailability(value: unknown) {
   const items = checkoutItemsSchema.parse(value);
-  const [products, materials,priceFor] = await Promise.all([
+  const [products, materials] = await Promise.all([
     client.fetch<AvailabilityProduct[]>(
       PRODUCTS_BY_IDS_QUERY,
       { ids: [...new Set(items.map((item) => item.productId))] },
@@ -37,8 +37,13 @@ export async function fetchCartAvailability(value: unknown) {
           { cache: "no-store", stega: false },
         )
       : Promise.resolve([]),
-    unitPricing(items),
   ]);
-  const prices = new Map(items.map(i=>{const p=products.find(p=>p._id===i.productId);return [i.lineId,p?priceFor(p,i):{price:null}] as const}));
-  return assessCartAvailability(items, products, materials,prices);
+  const priceFor = await unitPricing(items, products);
+  const prices = new Map(
+    items.map((i) => {
+      const p = products.find((p) => p._id === i.productId);
+      return [i.lineId, p ? priceFor(p, i) : { price: null }] as const;
+    }),
+  );
+  return assessCartAvailability(items, products, materials, prices);
 }

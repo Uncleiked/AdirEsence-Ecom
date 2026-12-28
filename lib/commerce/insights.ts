@@ -163,7 +163,7 @@ function period(
         availability: !piece
           ? "Archived"
           : !piece.price
-            ? "On request"
+            ? "No base price"
             : piece.customOnly && piece.openOrders
               ? "Made to order"
               : piece.stock
