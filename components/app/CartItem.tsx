@@ -11,7 +11,6 @@ import {
 import { ProductSizingDetails } from "@/components/app/ProductSizingDetails";
 import { StockBadge } from "@/components/app/StockBadge";
 import { FabricSelectionDetails } from "./FabricSelectionDetails";
-import { GarmentPreview } from "@/components/storefront/GarmentPreview";
 import { cn, formatPrice } from "@/lib/utils";
 import type { CartItem as CartItemType } from "@/lib/store/cart-store";
 import type { StockInfo } from "@/lib/hooks/useCartStock";
@@ -26,6 +25,7 @@ export function CartItem({ item, stockInfo }: CartItemProps) {
   const productQuantity = useProductQuantity(
     item.productId,
     item.customization,
+    stockInfo?.bySize ? item.alphaSize : undefined,
   );
 
   const isOutOfStock = stockInfo?.isOutOfStock ?? false;
@@ -49,22 +49,13 @@ export function CartItem({ item, stockInfo }: CartItemProps) {
         )}
       >
         {item.image ? (
-          item.customization ? (
-            <GarmentPreview
-              source={item.image}
-              selection={item.customization}
-              alt={`${item.name}, ${item.customization.patternName}, ${item.customization.colorName}`}
-              resolution={240}
-            />
-          ) : (
-            <Image
-              src={item.image}
-              alt={item.name}
-              fill
-              className="object-contain"
-              sizes="80px"
-            />
-          )
+          <Image
+            src={item.image}
+            alt={item.name}
+            fill
+            className="object-contain"
+            sizes="80px"
+          />
         ) : (
           <div className="flex h-full items-center justify-center text-xs text-zinc-400">
             No image
@@ -102,6 +93,12 @@ export function CartItem({ item, stockInfo }: CartItemProps) {
           selection={item.customization}
           className="mt-2"
         />
+        {item.heightCm && <p className="text-xs">Height {item.heightCm} cm</p>}
+        {item.customization && (
+          <p className="text-xs">
+            Custom fabric · pattern differs from photograph
+          </p>
+        )}
         {(item.sizing || item.alphaSize) && (
           <ProductSizingDetails
             sizing={item.sizing}
@@ -117,7 +114,11 @@ export function CartItem({ item, stockInfo }: CartItemProps) {
               {hasIssue ? "Fabric unavailable" : "Made to order"}
             </span>
           ) : (
-            <StockBadge productId={item.productId} stock={currentStock} />
+            <StockBadge
+              productId={item.productId}
+              stock={currentStock}
+              size={stockInfo?.bySize ? item.alphaSize : undefined}
+            />
           )}
           {!isOutOfStock && (
             <div className="ml-auto flex h-9 w-32 items-center rounded-md border border-zinc-200 dark:border-zinc-700">

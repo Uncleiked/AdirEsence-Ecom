@@ -40,9 +40,8 @@ export async function GET(request: Request) {
     });
   }
 
-  const verifiedTransaction = paystackSuccessfulTransactionSchema.safeParse(
-    verification,
-  );
+  const verifiedTransaction =
+    paystackSuccessfulTransactionSchema.safeParse(verification);
 
   if (!verifiedTransaction.success) {
     const returnedStatus =
@@ -83,7 +82,10 @@ export async function GET(request: Request) {
     // The protected success page retries the same verified, idempotent
     // fulfillment flow. A successful charge must never be labelled declined
     // merely because Sanity was temporarily unavailable during the callback.
-    console.error("Verified Paystack order fulfillment will be retried", error);
+    console.error(
+      "Verified Paystack order fulfillment will be retried",
+      error instanceof Error ? error.name : "unknown",
+    );
   }
 
   return redirectTo(request, "/shop/success", { reference });

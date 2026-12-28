@@ -9,10 +9,16 @@ interface StockBadgeProps {
   productId: string;
   stock: number;
   className?: string;
+  size?: string;
 }
 
-export function StockBadge({ productId, stock, className }: StockBadgeProps) {
-  const quantityInCart = useProductQuantity(productId);
+export function StockBadge({
+  productId,
+  stock,
+  className,
+  size,
+}: StockBadgeProps) {
+  const quantityInCart = useProductQuantity(productId, undefined, size);
   const isAtMax = quantityInCart >= stock && stock > 0;
   const lowStock = checkLowStock(stock);
 

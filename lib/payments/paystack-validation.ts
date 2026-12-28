@@ -1,6 +1,8 @@
 import { z } from "zod";
 import {
   checkoutAddressSchema,
+  paystackCheckoutMetadataSchema,
+  type PaystackCheckoutMetadata,
   fabricSelectionSchema,
 } from "../validation/checkout.ts";
 
@@ -35,6 +37,11 @@ const paystackOrderItemSchema = z
       })
       .passthrough()
       .optional(),
+    heightCm: paystackNumericValue
+      .pipe(z.number().int().min(90).max(250))
+      .optional(),
+    fulfilment: z.enum(["ready", "custom"]).optional(),
+    colour: z.string().max(80).optional(),
     alphaSize: z.enum(["S", "M", "L", "XL", "2XL", "3XL", "4XL"]).optional(),
     customization: fabricSelectionSchema
       .extend({
@@ -72,6 +79,9 @@ export const paystackReturnedMetadataSchema = z
     sanityCustomerId: z.string().trim().min(1).max(200),
     items: z.array(paystackOrderItemSchema).min(1).max(50),
     shippingFee: paystackNumericValue.pipe(z.number().finite().nonnegative()),
+    deliveryDays: paystackNumericValue
+      .pipe(z.number().int().min(0).max(90))
+      .optional(),
     serviceCharge: paystackNumericValue.pipe(z.number().finite().nonnegative()),
     expectedAmountKobo: paystackNumericValue.pipe(
       z.number().finite().int().positive(),
@@ -80,3 +90,41 @@ export const paystackReturnedMetadataSchema = z
     cancel_action: z.string().url().optional(),
   })
   .passthrough();
+
+// Keep contact details, height and item configuration out of gateway metadata.
+// Earlier payloads can still identify existing orders when a charge is retried.
+export const gatewayReceiptSchema = z.union([
+  z.object({
+    version: z.union([z.literal(5), z.literal("5")]),
+    clerkUserId: z.string().min(1).max(200),
+    expectedAmountKobo: paystackNumericValue.pipe(z.number().int().positive()),
+  }),
+  paystackReturnedMetadataSchema,
+]);
+export function gatewayFields(metadata: PaystackCheckoutMetadata) {
+  return {
+    version: 5,
+    clerkUserId: metadata.clerkUserId,
+    expectedAmountKobo: metadata.expectedAmountKobo,
+  };
+}
+export function readCheckoutSnapshot(
+  snapshot: string,
+  payment: {
+    amount: number;
+    customer: { email?: string };
+    metadata: { clerkUserId: string; expectedAmountKobo: number };
+  },
+) {
+  const metadata = paystackCheckoutMetadataSchema.parse(JSON.parse(snapshot));
+  if (
+    metadata.expectedAmountKobo !== payment.amount ||
+    payment.metadata.expectedAmountKobo !== payment.amount ||
+    metadata.clerkUserId !== payment.metadata.clerkUserId ||
+    metadata.userEmail.toLowerCase() !==
+      payment.customer.email?.trim().toLowerCase()
+  ) {
+    throw Error("Charge does not match checkout");
+  }
+  return metadata;
+}

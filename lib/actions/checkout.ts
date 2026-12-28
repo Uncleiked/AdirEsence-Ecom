@@ -5,8 +5,14 @@ import { auth, currentUser } from "@clerk/nextjs/server";
 import { headers } from "next/headers";
 import { client, writeClient } from "@/sanity/lib/client";
 import { PRODUCTS_BY_IDS_QUERY } from "@/lib/sanity/queries/products";
-import { CUSTOMER_BY_EMAIL_QUERY } from "@/lib/sanity/queries/customers";
-import { calculateShippingFee } from "@/lib/constants/payment";
+import { quoteDestination } from "@/lib/commerce/quotes";
+import {
+  onDemand,
+  needsHeight,
+  consumeSizes,
+  type Supply,
+} from "@/lib/commerce/stock";
+import { takeRateLimit } from "@/lib/security/rate-limit";
 import { resolveCheckoutBaseUrl } from "@/lib/payments/app-url";
 import {
   initializePaystackTransaction,
@@ -25,7 +31,7 @@ import {
   type FabricProduct,
 } from "@/lib/customization/fabrics";
 import {
-  resolveGarmentSizingMode,
+  purchaseSizing,
   validateProductSizing,
 } from "@/lib/sizing/garment-sizing";
 import {
@@ -41,7 +47,8 @@ interface CheckoutResult {
   error?: string;
 }
 
-interface CheckoutProduct extends FabricProduct {
+interface CheckoutProduct extends FabricProduct, Supply {
+  color?: string | null;
   _id: string;
   name?: string | null;
   price?: number | null;
@@ -80,20 +87,6 @@ interface StoredProduct {
   name?: string | null;
 }
 
-const SHIPPING_RATES_QUERY = `*[_type == "siteSettings"] | order(_updatedAt desc)[0] {
-  shippingLagos,
-  shippingRestOfNigeria,
-  shippingAfrica,
-  shippingInternational
-}`;
-
-const DEFAULT_SHIPPING_RATES = {
-  shippingLagos: 50,
-  shippingRestOfNigeria: 10_000,
-  shippingAfrica: 20_000,
-  shippingInternational: 50_000,
-};
-
 async function getBaseUrl(): Promise<string> {
   const requestHeaders = await headers();
 
@@ -112,18 +105,6 @@ async function getOrCreateCustomer(
   name: string,
   clerkUserId: string,
 ): Promise<string> {
-  const existingCustomer = await client.fetch(CUSTOMER_BY_EMAIL_QUERY, {
-    email,
-  });
-
-  if (existingCustomer?._id) {
-    await writeClient
-      .patch(existingCustomer._id)
-      .set({ clerkUserId, name })
-      .commit();
-    return existingCustomer._id;
-  }
-
   const idHash = createHash("sha256").update(clerkUserId).digest("hex");
   const customerId = `customer.clerk.${idHash}`;
 
@@ -146,6 +127,7 @@ async function getOrCreateCustomer(
 export async function createCheckoutSession(
   items: CheckoutItem[],
   address: CheckoutAddress,
+  confirmedFee: number,
 ): Promise<CheckoutResult> {
   try {
     const [{ userId }, user] = await Promise.all([auth(), currentUser()]);
@@ -154,6 +136,14 @@ export async function createCheckoutSession(
       return { success: false, error: "Please sign in to checkout" };
     }
 
+    if (
+      !takeRateLimit({ key: "checkout-" + userId, limit: 10, windowMs: 60000 })
+        .allowed
+    )
+      return {
+        success: false,
+        error: "Please wait a minute before trying again.",
+      };
     const request = checkoutRequestSchema.safeParse({ items, address });
 
     if (!request.success) {
@@ -214,7 +204,20 @@ export async function createCheckoutSession(
         continue;
       }
 
-      const sizingMode = resolveGarmentSizingMode(product.category);
+      if (item.price !== unitPrice) {
+        validationErrors.push(
+          "A price has changed. Please remove the piece and add it again.",
+        );
+        continue;
+      }
+      const custom = needsHeight(product, item.customization);
+      if (custom && !item.heightCm) {
+        validationErrors.push(
+          "Add your height to " + product.name + " before paying.",
+        );
+        continue;
+      }
+      const sizingMode = purchaseSizing(product.category);
       const sizingErrors = validateProductSizing(
         item.sizing,
         item.alphaSize,
@@ -248,11 +251,14 @@ export async function createCheckoutSession(
         name: product.name ?? item.name,
         quantity: item.quantity,
         unitPrice,
+        heightCm: item.heightCm,
+        fulfilment: custom ? "custom" : "ready",
+        colour: customization?.colorName || product.color || undefined,
         ...(item.sizing ? { sizing: item.sizing } : {}),
         ...(item.alphaSize ? { alphaSize: item.alphaSize } : {}),
         ...(customization ? { customization } : {}),
       });
-      if (!customization)
+      if (!customization && !onDemand(product))
         requestedByProduct.set(
           product._id,
           (requestedByProduct.get(product._id) ?? 0) + item.quantity,
@@ -267,12 +273,17 @@ export async function createCheckoutSession(
       if (
         typeof stock !== "number" ||
         !Number.isInteger(stock) ||
-        stock < requestedQuantity
+        stock < requestedQuantity ||
+        !product ||
+        !consumeSizes(
+          product,
+          orderItems.filter(
+            (i) => !i.customization && i.productId === productId,
+          ),
+        )
       ) {
         validationErrors.push(
-          stock && stock > 0
-            ? `Only ${stock} of "${product?.name ?? "this product"}" available`
-            : `"${product?.name ?? "This product"}" is out of stock`,
+          `Check the quantity and size of ${product?.name ?? "this piece"}. The requested stock is unavailable.`,
         );
       }
     }
@@ -286,12 +297,15 @@ export async function createCheckoutSession(
       return { success: false, error: validationErrors.join(". ") };
     }
 
-    const rates = await client.fetch(SHIPPING_RATES_QUERY);
-    const shippingFee = calculateShippingFee(
-      parsedAddress.country,
-      parsedAddress.state,
-      rates || DEFAULT_SHIPPING_RATES,
-    );
+    const delivery = await quoteDestination(parsedAddress);
+    if (!delivery.quote) return { success: false, error: delivery.error };
+    const shippingFee = delivery.quote.fee;
+    if (confirmedFee !== shippingFee)
+      return {
+        success: false,
+        error:
+          "The delivery fee changed. Refresh your delivery quote before paying.",
+      };
 
     // Paystack fees depend on the payment instrument, which is not known until
     // hosted checkout. The store absorbs the processor fee instead of guessing.
@@ -302,11 +316,11 @@ export async function createCheckoutSession(
       return { success: false, error: "The checkout total is invalid" };
     }
 
-    const userEmail =
-      user.emailAddresses.find(
-        (entry) => entry.id === user.primaryEmailAddressId,
-      )?.emailAddress ?? user.emailAddresses[0]?.emailAddress;
-
+    const userEmail = user.emailAddresses.find(
+      (e) =>
+        e.id === user.primaryEmailAddressId &&
+        e.verification?.status === "verified",
+    )?.emailAddress;
     if (!userEmail) {
       return {
         success: false,
@@ -326,6 +340,12 @@ export async function createCheckoutSession(
       sanityCustomerId,
       items: orderItems,
       shippingFee,
+      deliveryDays: delivery.quote.days,
+      deliveryCalculation:
+        delivery.quote.method + " · " + delivery.quote.calculation,
+      readyDays: delivery.quote.readyDays,
+      customMin: delivery.quote.customMin,
+      customMax: delivery.quote.customMax,
       serviceCharge,
       expectedAmountKobo: amountKobo,
       address: parsedAddress,
@@ -340,7 +360,10 @@ export async function createCheckoutSession(
 
     return { success: true, url: transaction.authorizationUrl };
   } catch (error) {
-    console.error("Paystack checkout session error", error);
+    console.error(
+      "Paystack checkout session error",
+      error instanceof Error ? error.name : "unknown",
+    );
     return {
       success: false,
       error: "Something went wrong. Please try again.",

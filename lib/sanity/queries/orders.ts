@@ -13,6 +13,7 @@ export const ORDERS_BY_USER_QUERY = defineQuery(`*[
   total,
   status,
   createdAt,
+  readyDays,customMin,customMax,packageStage,deliveryDays, tailoringStage, trackingCode, estimatedDate,
   "itemCount": count(items),
   "itemNames": items[].product->name,
   "itemImages": items[].product->images[0].asset->url
@@ -24,11 +25,13 @@ export const ORDERS_BY_USER_QUERY = defineQuery(`*[
  */
 export const ORDER_BY_ID_QUERY = defineQuery(`*[
   _type == "order"
-  && _id == $id
+  && _id == $id && clerkUserId==$clerkUserId
 ][0] {
   _id,
   orderNumber,
   clerkUserId,
+  deliveryCalculation,trackingUrl,courierName,publicNote,trackingUpdatedAt,trackingEvents[]{stage,at},
+  readyDays,customMin,customMax,packageStage,deliveryDays, tailoringStage, trackingCode, estimatedDate,
   email,
   items[]{
     _key,
@@ -44,7 +47,7 @@ export const ORDER_BY_ID_QUERY = defineQuery(`*[
       length,
       lengthType
     },
-    alphaSize,
+    alphaSize, heightCm, colour, fulfilment,
 customization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm},
     product->{
       _id,
@@ -131,7 +134,7 @@ export const ORDER_DETAILS_BY_PAYMENT_ID_QUERY = defineQuery(`*[
       length,
       lengthType
     },
-    alphaSize,
+    alphaSize, heightCm, colour, fulfilment,
 customization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm},
     product->{
       _id,

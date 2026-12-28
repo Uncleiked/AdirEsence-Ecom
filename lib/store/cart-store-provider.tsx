@@ -108,12 +108,14 @@ export const useCartItem = (lineId: string) =>
 export const useProductQuantity = (
   productId: string,
   customization?: { materialId: string },
+  size?: string,
 ) =>
   useCartStore((state) =>
     state.items
       .filter(
         (item) =>
           item.productId === productId &&
+          (!size || item.alphaSize === size) &&
           item.customization?.materialId === customization?.materialId,
       )
       .reduce((total, item) => total + item.quantity, 0),

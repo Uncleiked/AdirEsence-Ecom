@@ -9,18 +9,18 @@ export const STOREFRONT_QUERY = defineQuery(`{
       "backImage": images[1]{alt, crop, hotspot, asset->{_id, url}}
     },
     featuredProducts[]->{
-      _id, name, "slug": slug.current, price, stock, material, color,
+      _id, name, "slug": slug.current, price, stock, customOnly, openOrders, material, color,
       "images": images[0...4]{_key, alt, crop, hotspot, asset->{_id, url}},
       category->{_id, title, "slug": slug.current, sizingMode}
     }
   },
   "products": *[_type == "product" && catalogVisible != false && defined(slug.current)] | order(featured desc, name asc)[0...8] {
-    _id, name, "slug": slug.current, price, stock, material, color,
+    _id, name, "slug": slug.current, price, stock, customOnly, openOrders, material, color,
     "images": images[0...4]{_key, alt, crop, hotspot, asset->{_id, url}},
     category->{_id, title, "slug": slug.current, sizingMode}
   },
   "categories": *[_type == "category"] | order(title asc) {
-    _id, title, "slug": slug.current, "image": image{crop, hotspot, asset->{_id, url}}
+    _id, title, "slug": slug.current, "image": coalesce(image, *[_type=="product" && catalogVisible!=false && category._ref==^._id][0].images[0]){crop, hotspot, asset->{_id, url}}
   },
   "about": *[_type == "about"] | order(_updatedAt desc)[0] {title, description, "image": image.asset->url}
 }`);

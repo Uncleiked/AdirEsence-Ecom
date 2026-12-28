@@ -13,8 +13,6 @@ import {
 } from "@/components/ui/dialog";
 import { productImage } from "@/lib/storefront";
 import { useStorefrontMotion } from "@/components/storefront/MotionProvider";
-import { useProductCustomization } from "@/components/storefront/ProductCustomization";
-import { GarmentPreview } from "@/components/storefront/GarmentPreview";
 import type { PRODUCT_BY_SLUG_QUERYResult } from "@/sanity.types";
 
 gsap.registerPlugin(useGSAP);
@@ -31,8 +29,6 @@ export function ProductGallery({
   const [index, setIndex] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const { enabled } = useStorefrontMotion();
-  const customization = useProductCustomization();
-  const fabric = customization?.selection;
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const selected = gallery[index] || gallery[0];
   const source = productImage(selected, 1600);
@@ -62,7 +58,7 @@ export function ProductGallery({
     },
     {
       scope: root,
-      dependencies: [index, enabled, fabric?.materialId],
+      dependencies: [index, enabled],
       revertOnUpdate: true,
     },
   );
@@ -91,26 +87,16 @@ export function ProductGallery({
               className="absolute inset-0 w-full cursor-zoom-in"
               aria-label={`Zoom photograph of ${productName || "this piece"}`}
             >
-              {fabric ? (
-                <GarmentPreview
-                  className="sf-gallery-image"
-                  source={source}
-                  selection={fabric}
-                  alt={`${productName}, ${fabric.patternName}, ${fabric.colorName}`}
-                  onStatus={customization?.setPreviewStatus}
-                />
-              ) : (
-                <Image
-                  className="sf-gallery-image"
-                  key={source}
-                  src={source}
-                  alt={selected?.alt || productName || "Product photograph"}
-                  fill
-                  sizes="(max-width: 767px) 100vw, 55vw"
-                  priority
-                  quality={85}
-                />
-              )}
+              <Image
+                className="sf-gallery-image"
+                key={source}
+                src={source}
+                alt={selected?.alt || productName || "Product photograph"}
+                fill
+                sizes="(max-width: 767px) 100vw, 55vw"
+                priority
+                quality={85}
+              />
               <span
                 className="sf-icon-button sf-gallery-zoom"
                 aria-hidden="true"
@@ -140,23 +126,14 @@ export function ProductGallery({
               photograph. Press Escape to close.
             </DialogDescription>
             <div className="relative h-full min-h-0">
-              {fabric ? (
-                <GarmentPreview
-                  source={productImage(selected, 2200)!}
-                  selection={fabric}
-                  alt={`${productName}, ${fabric.patternName}, ${fabric.colorName}`}
-                  resolution={1600}
-                />
-              ) : (
-                <Image
-                  src={productImage(selected, 2200)!}
-                  alt={selected?.alt || productName || "Product photograph"}
-                  fill
-                  sizes="95vw"
-                  className="object-contain"
-                  quality={85}
-                />
-              )}
+              <Image
+                src={productImage(selected, 2200)!}
+                alt={selected?.alt || productName || "Product photograph"}
+                fill
+                sizes="95vw"
+                className="object-contain"
+                quality={85}
+              />
               {gallery.length > 1 && (
                 <>
                   <button

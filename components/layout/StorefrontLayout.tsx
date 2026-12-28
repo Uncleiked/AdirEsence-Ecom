@@ -1,3 +1,4 @@
+import { Traffic } from "@/components/storefront/Traffic";
 import type { ReactNode } from "react";
 import { sanityFetch, SanityLive } from "@/sanity/lib/live";
 import { SITE_SETTINGS_QUERY } from "@/lib/sanity/queries/landing";
@@ -16,6 +17,7 @@ export async function StorefrontLayout({ children }: { children: ReactNode }) {
     categoriesResult.status === "fulfilled" ? categoriesResult.value.data : [];
   return (
     <>
+      <Traffic />
       <CommerceShell
         settings={settings}
         categories={categories}

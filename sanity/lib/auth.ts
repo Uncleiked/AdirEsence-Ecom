@@ -2,6 +2,7 @@ import "server-only";
 
 import { auth, currentUser } from "@clerk/nextjs/server";
 
+export const OWNER = "dannyiked@gmail.com";
 const SANITY_ACCESS_API_VERSION = "v2025-07-11";
 const SANITY_ADMIN_ROLES = new Set(["administrator", "editor", "developer"]);
 
@@ -109,6 +110,9 @@ export async function getAdminAccess(): Promise<AdminAccessResult> {
   }
 
   for (const emailAddress of user.emailAddresses) {
+    if (emailAddress.verification?.status !== "verified") continue;
+    if (emailAddress.emailAddress.toLowerCase() === OWNER)
+      return { authorized: true, userId };
     if (await checkSanityAccess(emailAddress.emailAddress)) {
       return { authorized: true, userId };
     }

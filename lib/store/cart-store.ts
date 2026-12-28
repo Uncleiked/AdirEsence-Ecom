@@ -18,6 +18,7 @@ export interface CartItem {
   slug: string;
   sizing?: GarmentSizing;
   alphaSize?: AlphaSize;
+  heightCm?: number;
   customization?: FabricSelection;
 }
 
@@ -58,13 +59,14 @@ export const createCartStore = (initState: CartState = defaultInitState) => {
       (set) => ({
         ...initState,
 
-        addItem: (item, quantity = 1) =>
+        addItem: (item, quantity = 1) => {
           set((state) => {
             const lineId = createCartLineId(
               item.productId,
               item.sizing,
               item.alphaSize,
               item.customization,
+              item.heightCm,
             );
             const existing = state.items.find((i) => i.lineId === lineId);
             if (existing) {
@@ -77,8 +79,12 @@ export const createCartStore = (initState: CartState = defaultInitState) => {
               };
             }
             return { items: [...state.items, { ...item, lineId, quantity }] };
-          }),
-
+          });
+          if (typeof window !== "undefined")
+            window.dispatchEvent(
+              new CustomEvent("ae:bag-add", { detail: item.slug }),
+            );
+        },
         removeItem: (lineId) =>
           set((state) => ({
             items: state.items.filter((i) => i.lineId !== lineId),
@@ -119,6 +125,7 @@ export const createCartStore = (initState: CartState = defaultInitState) => {
                   item.sizing,
                   item.alphaSize,
                   item.customization,
+                  item.heightCm,
                 ),
             })),
           } as CartState;

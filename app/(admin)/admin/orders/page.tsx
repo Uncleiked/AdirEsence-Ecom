@@ -1,3 +1,5 @@
+import { OrderRefresh } from "@/components/app/OrderRefresh";
+import { currentStep, labels } from "@/lib/commerce/tracking";
 import Link from "next/link";
 import { Search, ShoppingCart } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -11,15 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  getOrderStatus,
-  ORDER_STATUS_TABS,
-} from "@/lib/constants/orderStatus";
-import {
-  formatDate,
-  formatOrderNumber,
-  formatPrice,
-} from "@/lib/utils";
+import { getOrderStatus, ORDER_STATUS_TABS } from "@/lib/constants/orderStatus";
+import { formatDate, formatOrderNumber, formatPrice } from "@/lib/utils";
 import { getAllOrders } from "@/sanity/lib/admin-queries";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +40,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
   return (
     <div className="space-y-4 sm:space-y-6">
       <div>
+        <OrderRefresh seconds={25} />
         <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-100 sm:text-3xl">
           Orders
         </h1>
@@ -63,7 +59,9 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
             className="pl-9"
           />
         </div>
-        {status !== "all" && <input type="hidden" name="status" value={status} />}
+        {status !== "all" && (
+          <input type="hidden" name="status" value={status} />
+        )}
         <Button type="submit" variant="outline">
           Search
         </Button>
@@ -138,7 +136,9 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
                     <TableCell>
                       <Badge className={`${orderStatus.color} gap-1`}>
                         <StatusIcon className="h-3 w-3" />
-                        <span className="hidden sm:inline">{orderStatus.label}</span>
+                        <span className="whitespace-normal">
+                          {labels[currentStep(order)]}
+                        </span>
                       </Badge>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">

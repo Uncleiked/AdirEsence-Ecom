@@ -160,6 +160,7 @@ test("unknown, changed and out-of-stock material choices cannot reach a purchase
 
 test("different fabrics and sizes create distinct cart lines and remain validated", () => {
   const { unitPrice, ...item } = line();
+  assert.equal(item.price, unitPrice);
   assert.equal(checkoutItemsSchema.safeParse([item]).success, true);
   assert.notEqual(
     item.lineId,
@@ -372,7 +373,7 @@ test("the original photograph is selected even when finished stock and fabric ar
   assert.equal(
     isOriginalFabricPreview({
       ...original,
-      textureUrl: material.pattern!.textureUrl,
+      textureUrl: material.pattern!.textureUrl ?? undefined,
     }),
     false,
   );

@@ -14,11 +14,16 @@ const adminFetchOptions = {
 };
 
 export interface AdminProductSummary {
+  catalogVisible?: boolean | null;
   _id: string;
   name: string | null;
   slug: string | null;
   price: number | null;
   stock: number | null;
+  sizeStock?: Record<string, number> | null;
+  availableSizes?: string[];
+  customOnly?: boolean;
+  openOrders?: boolean;
   featured: boolean | null;
   category: string | null;
   imageUrl: string | null;
@@ -31,6 +36,13 @@ export interface AdminProductImage {
 }
 
 export interface AdminProductDetail extends AdminProductSummary {
+  _rev: string;
+  sizeStock?: Record<string, number> | null;
+  categoryId?: string;
+  availableSizes?: string[];
+  fabricRequiredMeters?: number;
+  customizationEnabled?: boolean;
+  sizeAndFit?: string;
   description: string | null;
   material: string | null;
   color: string | null;
@@ -40,6 +52,8 @@ export interface AdminProductDetail extends AdminProductSummary {
 }
 
 export interface AdminOrderSummary {
+  packageStage?: string;
+  tailoringStage?: string;
   _id: string;
   orderNumber: string | null;
   email: string | null;
@@ -50,6 +64,19 @@ export interface AdminOrderSummary {
 }
 
 export interface AdminOrderDetail extends AdminOrderSummary {
+  _rev: string;
+  readyDays?: number;
+  customMin?: number;
+  customMax?: number;
+  deliveryCalculation?: string;
+  trackingUrl?: string;
+  courierName?: string;
+  publicNote?: string;
+  trackingUpdatedAt?: string;
+  trackingEvents?: { stage: string; at: string }[];
+  trackingCode?: string;
+  estimatedDate?: string;
+  deliveryDays?: number;
   paymentId: string | null;
   paymentProvider: string | null;
   shippingFee: number | null;
@@ -80,6 +107,9 @@ export interface AdminOrderDetail extends AdminOrderSummary {
     priceAtPurchase: number | null;
     sizing: GarmentSizing | null;
     alphaSize: AlphaSize | null;
+    colour?: string;
+    heightCm?: number;
+    fulfilment?: string;
     customization: FabricSelection | null;
     product: {
       _id: string;
@@ -105,13 +135,13 @@ const PRODUCT_SUMMARY_PROJECTION = groq`{
   name,
   "slug": slug.current,
   price,
-  stock,
+  stock,customOnly,openOrders,sizeStock,availableSizes,catalogVisible,
   featured,
   "category": category->title,
   "imageUrl": images[0].asset->url
 }`;
 
-const ORDER_SUMMARY_PROJECTION = groq`{
+const ORDER_SUMMARY_PROJECTION = groq`{ packageStage,tailoringStage,
   _id,
   orderNumber,
   email,
@@ -129,11 +159,11 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
       "stats": {
         "totalProducts": count(*[_type == "product" && catalogVisible != false]),
         "totalOrders": count(*[_type == "order"]),
-        "lowStockProducts": count(*[_type == "product" && catalogVisible != false && stock <= 5])
+        "lowStockProducts": count(*[_type == "product" && catalogVisible != false && price>0 && !(customOnly==true && openOrders==true) && stock <= 5])
       },
       "recentOrders": *[_type == "order"] | order(createdAt desc)[0...5]
         ${ORDER_SUMMARY_PROJECTION},
-      "lowStock": *[_type == "product" && catalogVisible != false && stock <= 5] | order(stock asc)[0...5]
+      "lowStock": *[_type == "product" && catalogVisible != false && price>0 && !(customOnly==true && openOrders==true) && stock <= 5] | order(stock asc)[0...5]
         ${PRODUCT_SUMMARY_PROJECTION}
     }`,
     {},
@@ -145,7 +175,7 @@ export async function getAllProducts(): Promise<AdminProductSummary[]> {
   await requireAdminAccess();
 
   return writeClient.fetch<AdminProductSummary[]>(
-    groq`*[_type == "product" && catalogVisible != false] | order(stock asc, name asc)
+    groq`*[_type == "product"] | order(stock asc, name asc)
       ${PRODUCT_SUMMARY_PROJECTION}`,
     {},
     adminFetchOptions,
@@ -159,8 +189,8 @@ export async function getProductById(
   if (!SANITY_DOCUMENT_ID_PATTERN.test(id)) return null;
 
   return writeClient.fetch<AdminProductDetail | null>(
-    groq`*[_type == "product" && catalogVisible != false && _id == $id][0]{
-      _id,
+    groq`*[_type == "product" && _id == $id][0]{catalogVisible,
+      _id,_rev,sizeStock,customOnly,openOrders,"categoryId":category._ref,availableSizes,customizationEnabled,fabricRequiredMeters,sizeAndFit,
       name,
       "slug": slug.current,
       price,
@@ -203,7 +233,7 @@ export async function getOrderById(
 
   return writeClient.fetch<AdminOrderDetail | null>(
     groq`*[_type == "order" && _id == $id][0]{
-      _id,
+      _id,_rev,tailoringStage,trackingCode,estimatedDate,deliveryDays,readyDays,customMin,customMax,deliveryCalculation,trackingUrl,courierName,publicNote,packageStage,trackingUpdatedAt,trackingEvents[]{stage,at},
       orderNumber,
       email,
       total,
@@ -242,7 +272,7 @@ export async function getOrderById(
           length,
           lengthType
         },
-        alphaSize,
+        alphaSize,heightCm,colour,fulfilment,
 customization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm},
         product->{
           _id,

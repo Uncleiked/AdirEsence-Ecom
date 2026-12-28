@@ -8,7 +8,7 @@ import gsap from "gsap";
 import { formatPrice } from "@/lib/utils";
 import { productImage } from "@/lib/storefront";
 import { AddToCartButton } from "@/components/app/AddToCartButton";
-import { resolveGarmentSizingMode } from "@/lib/sizing/garment-sizing";
+import { purchaseSizing } from "@/lib/sizing/garment-sizing";
 import { WishlistButton } from "@/components/storefront/WishlistButton";
 import { MotionLink } from "@/components/storefront/MotionLink";
 import { useStorefrontMotion } from "@/components/storefront/MotionProvider";
@@ -23,7 +23,7 @@ export function ProductCard({ product }: { product: Product }) {
   const images = (product.images ?? []).filter((image) => image.asset?.url);
   const main = productImage(images[0], 750);
   const alternate = productImage(images[1], 750);
-  const sizingMode = resolveGarmentSizingMode(product.category);
+  const sizingMode = purchaseSizing(product.category);
   const stock = product.stock ?? 0;
   useGSAP(
     (_context, contextSafe) => {
@@ -157,9 +157,13 @@ export function ProductCard({ product }: { product: Product }) {
         </p>
       </div>
       <div className="sf-card-purchase">
-        {stock <= 0 ? (
+        {!product.price || stock <= 0 || product.customOnly ? (
           <MotionLink href={`/shop/products/${product.slug}`}>
-            Explore this design
+            {product.customOnly &&
+            product.price &&
+            (product.openOrders || stock > 0)
+              ? "Choose your fit"
+              : "Explore this design"}
           </MotionLink>
         ) : sizingMode === "none" ? (
           <AddToCartButton

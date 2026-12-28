@@ -1,3 +1,5 @@
+import { isAfricanCountry } from "../constants/payment.ts";
+import { MIN_HEIGHT, MAX_HEIGHT } from "../commerce/stock.ts";
 import { z } from "zod";
 import {
   FIT_PROFILES,
@@ -73,6 +75,7 @@ export const checkoutItemSchema = z
       .strict()
       .optional(),
     alphaSize: z.enum(ALPHA_SIZES).optional(),
+    heightCm: z.number().int().min(MIN_HEIGHT).max(MAX_HEIGHT).optional(),
     customization: fabricSelectionSchema.optional(),
   })
   .strict();
@@ -92,6 +95,7 @@ export const checkoutItemsSchema = z
           item.sizing,
           item.alphaSize,
           item.customization,
+          item.heightCm,
         )
       ) {
         context.addIssue({
@@ -115,6 +119,21 @@ export const checkoutItemsSchema = z
 export const checkoutAddressSchema = z
   .object({
     name: requiredText("Full name", 120),
+    dropoff: z
+      .object({
+        lat: z
+          .number()
+          .min(-90)
+          .max(90)
+          .transform((value) => Number(value.toFixed(3))),
+        lng: z
+          .number()
+          .min(-180)
+          .max(180)
+          .transform((value) => Number(value.toFixed(3))),
+      })
+      .strict()
+      .optional(),
     email: z.string().trim().email("Enter a valid email").max(254),
     phone: requiredText("Phone number", 30).refine(
       (phone) => /^[+()\d\s.-]{5,30}$/.test(phone),
@@ -124,7 +143,7 @@ export const checkoutAddressSchema = z
     line2: z.string().trim().max(200).optional(),
     city: requiredText("City", 100),
     state: requiredText("State or region", 100),
-    postcode: requiredText("Postcode", 30),
+    postcode: z.string().trim().max(30),
     country: z
       .string()
       .trim()
@@ -135,7 +154,10 @@ export const checkoutAddressSchema = z
 
 export const checkoutRequestSchema = z.object({
   items: checkoutItemsSchema,
-  address: checkoutAddressSchema,
+  address: checkoutAddressSchema.refine(
+    (a) => isAfricanCountry(a.country),
+    "We currently deliver only within Africa.",
+  ),
 });
 
 export const paystackOrderItemSchema = z
@@ -146,6 +168,9 @@ export const paystackOrderItemSchema = z
     unitPrice: z.number().finite().nonnegative(),
     sizing: checkoutItemSchema.shape.sizing,
     alphaSize: checkoutItemSchema.shape.alphaSize,
+    heightCm: checkoutItemSchema.shape.heightCm,
+    fulfilment: z.enum(["ready", "custom"]).optional(),
+    colour: z.string().max(80).optional(),
     customization: fabricSelectionSchema.optional(),
   })
   .strict();
@@ -158,6 +183,11 @@ export const paystackCheckoutMetadataSchema = z
     sanityCustomerId: requiredText("Customer ID", 200),
     items: z.array(paystackOrderItemSchema).min(1).max(50),
     shippingFee: z.number().finite().nonnegative(),
+    deliveryCalculation: z.string().max(500).optional(),
+    readyDays: z.number().int().min(1).max(90).optional(),
+    customMin: z.number().int().min(1).max(90).optional(),
+    customMax: z.number().int().min(1).max(90).optional(),
+    deliveryDays: z.number().int().min(0).max(90).optional(),
     serviceCharge: z.number().finite().nonnegative(),
     expectedAmountKobo: z.number().int().positive(),
     address: checkoutAddressSchema,

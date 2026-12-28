@@ -1,3 +1,5 @@
+import { getRates } from "@/lib/commerce/quotes";
+import { onDemand, type Supply } from "@/lib/commerce/stock";
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -15,7 +17,6 @@ import { ProductCustomization } from "@/components/storefront/ProductCustomizati
 import { FABRIC_MATERIALS_QUERY } from "@/lib/sanity/queries/fabrics";
 import { client } from "@/sanity/lib/client";
 import type { FabricMaterial } from "@/lib/customization/fabrics";
-import { productImage } from "@/lib/storefront";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -51,6 +52,13 @@ export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
   const product = await getProduct(slug);
   if (!product) notFound();
+  const schedule = await getRates()
+    .then(({ config: { readyDays, customMin, customMax } }) => ({
+      readyDays,
+      customMin,
+      customMax,
+    }))
+    .catch(() => undefined);
   const materials = product.customizationEnabled
     ? await client
         .fetch<
@@ -95,6 +103,7 @@ export default async function ProductPage({ params }: Props) {
                         price: product.price,
                         priceCurrency: "NGN",
                         availability:
+                          onDemand(product as Supply) ||
                           (product.stock || 0) > 0
                             ? "https://schema.org/InStock"
                             : "https://schema.org/OutOfStock",
@@ -149,14 +158,14 @@ export default async function ProductPage({ params }: Props) {
         <ProductCustomization
           product={product}
           materials={materials}
-          imageSource={productImage(product.images?.[0], 1200) || ""}
+          key={product._id}
         >
           <div className="sf-product-detail">
             <ProductGallery
               images={product.images}
               productName={product.name}
             />
-            <ProductInfo product={product} />
+            <ProductInfo product={product} schedule={schedule} />
           </div>
         </ProductCustomization>
       </div>

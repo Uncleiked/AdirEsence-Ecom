@@ -22,7 +22,7 @@ const productSearchSchema = z.object({
     .optional()
     .default("")
     .describe(
-      "Category slug: shirts, trousers, shorts (includes jorts), skirts, two-piece, ties, gowns or corsets. Leave empty for all clothing.",
+      "Use bottoms, tops, accessories, shirts, t-shirts, trousers, shorts, jorts, skirts, two-piece, ties, caps, hats, gowns, jumpsuits or corsets. Leave empty for all clothing.",
     ),
   material: z
     .enum(["any", ...MATERIAL_VALUES])
@@ -113,8 +113,16 @@ export const searchProductsTool = tool({
         color: product.color ?? null,
         dimensions: product.dimensions ?? null,
         stockCount: product.stock ?? 0,
-        stockStatus: getStockStatus(product.stock),
-        stockMessage: getStockMessage(product.stock),
+        stockStatus: !product.price
+          ? "on_request"
+          : product.customOnly && product.openOrders
+            ? "made_to_order"
+            : getStockStatus(product.stock),
+        stockMessage: !product.price
+          ? "Price on request"
+          : product.customOnly && product.openOrders
+            ? "Available made to order. Height required."
+            : getStockMessage(product.stock),
         featured: product.featured ?? false,
         assemblyRequired: product.assemblyRequired ?? false,
         imageUrl: productImage(product.image, 600) ?? null,

@@ -1,5 +1,8 @@
 "use server";
 
+import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
+import { sizeKey } from "@/lib/commerce/stock";
+
 import { writeClient } from "./client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -28,10 +31,7 @@ export async function updateProductStock(id: string, newStock: number) {
   await requireAdminAccess();
 
   try {
-    await writeClient
-      .patch(id)
-      .set({ stock: newStock })
-      .commit();
+    await writeClient.patch(id).set({ stock: newStock }).commit();
     revalidatePath("/admin/inventory");
     revalidatePath(`/admin/inventory/${id}`);
     revalidatePath("/admin");
@@ -46,10 +46,7 @@ export async function updateProductPrice(id: string, newPrice: number) {
   await requireAdminAccess();
 
   try {
-    await writeClient
-      .patch(id)
-      .set({ price: newPrice })
-      .commit();
+    await writeClient.patch(id).set({ price: newPrice }).commit();
     revalidatePath("/admin/inventory");
     revalidatePath(`/admin/inventory/${id}`);
     return { success: true };
@@ -63,10 +60,7 @@ export async function toggleProductFeatured(id: string, isFeatured: boolean) {
   await requireAdminAccess();
 
   try {
-    await writeClient
-      .patch(id)
-      .set({ featured: isFeatured })
-      .commit();
+    await writeClient.patch(id).set({ featured: isFeatured }).commit();
     revalidatePath("/admin/inventory");
     revalidatePath(`/admin/inventory/${id}`);
     return { success: true };
@@ -95,10 +89,7 @@ export async function updateProductBase(
     }
 
     // Update existing product
-    await writeClient
-      .patch(id)
-      .set(data)
-      .commit();
+    await writeClient.patch(id).set(data).commit();
     revalidatePath("/admin/inventory");
     revalidatePath(`/admin/inventory/${id}`);
     return { success: true };
@@ -113,10 +104,7 @@ export async function updateProductImages(id: string, images: unknown[]) {
 
   try {
     if (id === "new") return { success: true }; // Handled by create
-    await writeClient
-      .patch(id)
-      .set({ images })
-      .commit();
+    await writeClient.patch(id).set({ images }).commit();
     revalidatePath(`/admin/inventory/${id}`);
     return { success: true };
   } catch (error) {
@@ -139,24 +127,6 @@ export async function deleteProduct(id: string) {
   }
 }
 
-export async function updateOrderStatus(id: string, newStatus: string) {
-  await requireAdminAccess();
-
-  try {
-    await writeClient
-      .patch(id)
-      .set({ status: newStatus })
-      .commit();
-    revalidatePath("/admin/orders");
-    revalidatePath(`/admin/orders/${id}`);
-    revalidatePath("/admin");
-    return { success: true };
-  } catch (error) {
-    console.error("Failed to update order status:", error);
-    return { success: false, error: "Failed to update order status" };
-  }
-}
-
 export async function updateCustomerAddress(
   customerId: string,
   newAddress: {
@@ -165,7 +135,7 @@ export async function updateCustomerAddress(
     city?: string;
     postcode?: string;
     country?: string;
-  }
+  },
 ) {
   await requireAdminAccess();
 
@@ -218,7 +188,8 @@ export async function createProductAndRedirect() {
     _type: "product",
     name: "Untitled Product",
     slug: { _type: "slug", current: `product-${id.slice(0, 8)}` },
-    price: 1,
+    price: null,
+    catalogVisible: false,
     stock: 0,
     featured: false,
     assemblyRequired: false,
@@ -239,25 +210,69 @@ export async function saveProductFromForm(id: string, formData: FormData) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
   const price = formNumber(formData, "price");
-  const stock = Math.max(0, Math.trunc(formNumber(formData, "stock")));
+  const perSize = formData.get("perSize") === "on";
+  const sizes = ALPHA_SIZES.filter((s) => formData.has("offer" + s));
+  const sizeStock = Object.fromEntries(
+    ALPHA_SIZES.map((s) => [
+      sizeKey(s),
+      sizes.includes(s) ? formNumber(formData, sizeKey(s)) : 0,
+    ]),
+  );
+  const stock = perSize
+    ? Object.values(sizeStock).reduce((a, b) => a + b, 0)
+    : formNumber(formData, "stock");
+  const meters = formNumber(formData, "meters");
+  const categoryId = formText(formData, "categoryId");
+  const rev = formText(formData, "revision");
+  if (
+    !rev ||
+    !sizes.length ||
+    ![stock, ...Object.values(sizeStock)].every(
+      (n) => Number.isInteger(n) && n >= 0 && n <= 100000,
+    ) ||
+    meters < 0 ||
+    meters > 20 ||
+    !Number.isInteger(price)
+  )
+    throw Error("Invalid stock, consumption or price");
+  if (
+    categoryId &&
+    !(await writeClient.fetch(
+      'count(*[_type=="category" && _id==$categoryId])',
+      { categoryId },
+    ))
+  )
+    throw Error("Invalid category");
 
-  if (!name || !slug || price <= 0) {
-    throw new Error("Name, slug, and a positive price are required");
+  if (!name || !slug || price < 0) {
+    throw new Error("Name, slug and a non-negative price are required");
   }
 
   await writeClient
     .patch(id)
+    .ifRevisionId(rev)
     .set({
       name,
+      ...(categoryId
+        ? { category: { _type: "reference", _ref: categoryId } }
+        : {}),
+      catalogVisible: formData.has("catalogVisible"),
+      sizeStock: perSize ? sizeStock : null,
+      availableSizes: sizes,
+      customOnly: formData.has("customOnly"),
+      openOrders:
+        formData.has("customOnly") && formData.has("openOrders") && !perSize,
+      customizationEnabled: formData.has("customizationEnabled"),
+      fabricRequiredMeters: meters || null,
       slug: { _type: "slug", current: slug },
       description: formText(formData, "description"),
-      price,
+      price: price || null,
       stock,
       material: formText(formData, "material") || null,
       color: formText(formData, "color") || null,
       dimensions: formText(formData, "dimensions"),
       featured: formData.get("featured") === "on",
-      assemblyRequired: formData.get("assemblyRequired") === "on",
+      sizeAndFit: formText(formData, "sizeAndFit"),
     })
     .commit();
 
@@ -265,12 +280,20 @@ export async function saveProductFromForm(id: string, formData: FormData) {
   revalidatePath("/admin/inventory");
   revalidatePath(`/admin/inventory/${id}`);
   revalidatePath(`/shop/products/${slug}`);
+  revalidatePath("/shop");
 }
 
-export async function deleteProductAndRedirect(id: string) {
+export async function deleteProductAndRedirect(id: string, form: FormData) {
   await requireAdminAccess();
   assertDocumentId(id);
 
+  const doc = await writeClient.getDocument(id);
+  if (
+    !form.has("confirmed") ||
+    doc?._type !== "product" ||
+    doc._rev !== formText(form, "revision")
+  )
+    throw Error("Check the product revision and confirm deletion.");
   await writeClient.delete(id);
   revalidatePath("/admin");
   revalidatePath("/admin/inventory");
@@ -316,27 +339,12 @@ export async function removeProductImage(id: string, imageKey: string) {
     throw new Error("Invalid image key");
   }
 
-  await writeClient.patch(id).unset([`images[_key == "${imageKey}"]`]).commit();
+  await writeClient
+    .patch(id)
+    .unset([`images[_key == "${imageKey}"]`])
+    .commit();
   revalidatePath("/admin/inventory");
   revalidatePath(`/admin/inventory/${id}`);
-}
-
-export async function updateOrderStatusFromForm(
-  id: string,
-  formData: FormData,
-) {
-  assertDocumentId(id);
-  const status = formText(formData, "status");
-  const allowedStatuses = new Set([
-    "inventory_issue",
-    "paid",
-    "shipped",
-    "delivered",
-    "cancelled",
-  ]);
-  if (!allowedStatuses.has(status)) throw new Error("Invalid order status");
-
-  await updateOrderStatus(id, status);
 }
 
 export async function updateOrderAddressFromForm(
@@ -348,6 +356,8 @@ export async function updateOrderAddressFromForm(
 
   await writeClient
     .patch(id)
+    .ifRevisionId(formText(formData, "rev"))
+    .unset(["address.dropoff"])
     .set({
       "address.name": formText(formData, "name"),
       "address.line1": formText(formData, "line1"),

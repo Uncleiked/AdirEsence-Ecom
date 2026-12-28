@@ -1,3 +1,6 @@
+import { OrderRefresh } from "@/components/app/OrderRefresh";
+import { RequestHistory } from "@/components/app/RequestHistory";
+import { currentStep, labels, estimate } from "@/lib/commerce/tracking";
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import { ArrowLeft, ArrowRight, Package } from "lucide-react";
@@ -32,6 +35,8 @@ export default async function OrdersPage() {
           Back to Shop
         </Link>
         <div className="mt-8">
+          <OrderRefresh seconds={25} />
+          <RequestHistory />
           <EmptyState
             icon={Package}
             title="No orders yet"
@@ -63,6 +68,8 @@ export default async function OrdersPage() {
       </div>
 
       <div className="space-y-4">
+        <OrderRefresh seconds={25} />
+        <RequestHistory />
         {orders.map((order) => {
           const status = getOrderStatus(order.status);
           const StatusIcon = status.icon;
@@ -91,6 +98,12 @@ export default async function OrdersPage() {
                     <div className="min-w-0">
                       <p className="font-semibold text-zinc-900 dark:text-zinc-100">
                         Order #{formatOrderNumber(order.orderNumber)}
+                        <span className="block pt-1 text-xs font-normal">
+                          {["shipped", "paid"].includes(order.status || "")
+                            ? "Estimated delivery · "
+                            : ""}
+                          {estimate(order)}
+                        </span>
                       </p>
                       <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">
                         {formatDate(order.createdAt)}
@@ -100,7 +113,7 @@ export default async function OrdersPage() {
                       className={`${status.color} shrink-0 flex items-center gap-1`}
                     >
                       <StatusIcon className="h-3 w-3" />
-                      {status.label}
+                      {labels[currentStep(order)]}
                     </Badge>
                   </div>
 

@@ -1,29 +1,26 @@
+import { groupFor } from "@/lib/commerce/categories";
 import Link from "next/link";
-import Image from "@/components/storefront/SanityImage";
 import { ShieldCheck, Truck } from "lucide-react";
-import { AddToCartButton } from "@/components/app/AddToCartButton";
-import { GarmentPurchaseForm } from "@/components/app/GarmentPurchaseForm";
 import { AlphaSizePurchaseForm } from "@/components/app/AlphaSizePurchaseForm";
 import { ProductAccordion } from "@/components/storefront/ProductAccordion";
 import { WishlistButton } from "@/components/storefront/WishlistButton";
 import { ShareButton } from "@/components/storefront/ShareButton";
 import { SizeGuide } from "@/components/storefront/SizeGuide";
-import {
-  FabricPicker,
-  ProductAvailability,
-} from "@/components/storefront/FabricPicker";
+import { FabricPicker } from "@/components/storefront/FabricPicker";
 import { formatPrice } from "@/lib/utils";
 import { productImage } from "@/lib/storefront";
-import { resolveGarmentSizingMode } from "@/lib/sizing/garment-sizing";
+import { purchaseSizing } from "@/lib/sizing/garment-sizing";
 import type { PRODUCT_BY_SLUG_QUERYResult } from "@/sanity.types";
 
 export function ProductInfo({
   product,
+  schedule,
 }: {
+  schedule?: { readyDays: number; customMin: number; customMax: number };
   product: NonNullable<PRODUCT_BY_SLUG_QUERYResult>;
 }) {
   const image = productImage(product.images?.[0], 600);
-  const mode = resolveGarmentSizingMode(product.category);
+  const mode = purchaseSizing(product.category);
   const purchaseProps = {
     productId: product._id,
     name: product.name || "Adire piece",
@@ -73,47 +70,24 @@ export function ProductInfo({
           ? formatPrice(product.price)
           : "Price on request"}
       </p>
-      {!!product.colourVariants?.filter(
-        (variant) => variant?.slug && variant._id !== product._id,
-      ).length && (
-        <div className="mt-5">
-          <p className="mb-2 text-sm">Colourways</p>
-          <div className="flex gap-2">
-            <span className="relative h-14 w-14 overflow-hidden rounded-full border border-brand-green bg-[var(--sf-surface)]">
-              {image && (
-                <Image
-                  src={image}
-                  alt="Current colourway"
-                  fill
-                  sizes="56px"
-                  className="object-contain"
-                />
-              )}
-            </span>
-            {product.colourVariants
-              .filter((variant) => variant?.slug && variant._id !== product._id)
-              .map(
-                (variant) =>
-                  variant && (
-                    <Link
-                      key={variant._id}
-                      href={`/shop/products/${variant.slug}`}
-                      aria-label={`View ${variant.name}`}
-                      className="relative h-14 w-14 overflow-hidden rounded-full border border-border bg-[var(--sf-surface)]"
-                    >
-                      {productImage(variant.image, 160) && (
-                        <Image
-                          src={productImage(variant.image, 160)!}
-                          alt={variant.name || "Another colourway"}
-                          fill
-                          sizes="56px"
-                          className="object-contain"
-                        />
-                      )}
-                    </Link>
-                  ),
-              )}
-          </div>
+      {product.colourVariants?.some(
+        (v) => v?.slug && v._id !== product._id,
+      ) && (
+        <div className="my-4 flex flex-wrap gap-3 text-sm">
+          <p>Other photographed pieces</p>
+          {product.colourVariants.map(
+            (v) =>
+              v?.slug &&
+              v._id !== product._id && (
+                <Link
+                  className="underline"
+                  key={v._id}
+                  href={"/shop/products/" + v.slug}
+                >
+                  {v.name}
+                </Link>
+              ),
+          )}
         </div>
       )}
       <p className="sf-product-description">
@@ -122,30 +96,16 @@ export function ProductInfo({
       </p>
       <FabricPicker />
       <div className="sf-product-purchase">
-        <div className="mb-4">
-          <ProductAvailability
-            productId={product._id}
-            stock={product.stock ?? 0}
-            price={product.price ?? 0}
-          />
-        </div>
-        {mode === "none" ? (
-          <div className="sf-purchase-wrap">
-            <AddToCartButton {...purchaseProps} openBagOnAdd />
-          </div>
-        ) : mode === "alpha" ? (
-          <AlphaSizePurchaseForm
-            {...purchaseProps}
-            availableSizes={product.availableSizes}
-            fitNotes={product.sizeAndFit}
-          />
-        ) : (
-          <GarmentPurchaseForm
-            {...purchaseProps}
-            mode={mode}
-            fitNotes={product.sizeAndFit}
-          />
-        )}
+        <AlphaSizePurchaseForm
+          {...purchaseProps}
+          schedule={schedule}
+          mode={mode}
+          bottom={groupFor(product.category?.slug)?.slug === "bottoms"}
+          skirt={product.category?.slug === "skirts"}
+          availableSizes={product.availableSizes}
+          fitNotes={product.sizeAndFit}
+          supply={product}
+        />
       </div>
       {!(product.price && product.price > 0) && (
         <p className="sf-product-note">
@@ -210,12 +170,14 @@ export function ProductInfo({
             {product.sizeAndFit ||
               (mode === "alpha"
                 ? "Choose one of the available letter sizes before adding this piece to your bag."
-                : mode === "none"
-                  ? "This piece does not require a clothing size."
-                  : "Enter your natural waist, hip / seat and garment-specific length. Choose inches or centimetres; your measurements stay with your order.")}
+                : "This piece does not require a clothing size.")}
           </p>
           <div className="mt-3">
-            <SizeGuide mode={mode} notes={product.sizeAndFit} />
+            <SizeGuide
+              mode={mode}
+              skirt={product.category?.slug === "skirts"}
+              notes={product.sizeAndFit}
+            />
           </div>
         </ProductAccordion>
         <ProductAccordion title="Material & care">

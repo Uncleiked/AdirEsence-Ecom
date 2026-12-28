@@ -64,7 +64,10 @@ export async function POST(request: Request) {
   try {
     payload = JSON.parse(body);
   } catch {
-    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid request body" },
+      { status: 400 },
+    );
   }
 
   if (
@@ -81,14 +84,20 @@ export async function POST(request: Request) {
     console.error("Rejected malformed Paystack charge.success webhook", {
       issues: event.error.issues.map((issue) => issue.path.join(".")),
     });
-    return NextResponse.json({ error: "Invalid webhook payload" }, { status: 400 });
+    return NextResponse.json(
+      { error: "Invalid webhook payload" },
+      { status: 400 },
+    );
   }
 
   try {
     await fulfillPaidOrder(event.data.data);
     return NextResponse.json({ received: true });
   } catch (error) {
-    console.error("Failed to process Paystack charge.success webhook", error);
+    console.error(
+      "Failed to process Paystack charge.success webhook",
+      error instanceof Error ? error.name : "unknown",
+    );
     return NextResponse.json(
       { error: "Error processing payment webhook" },
       { status: 500 },

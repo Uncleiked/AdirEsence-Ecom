@@ -1045,19 +1045,20 @@
   font-size: 0.875rem;
 }
 .sf-size-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(3px, 1vw, 8px);
 }
 .sf-size-choice {
-  min-width: 48px;
+  min-width: 0;
   height: 44px;
-  padding: 0.5rem 0.75rem;
+  padding: 0.5rem 0;
   border: 1px solid var(--sf-line);
   background: transparent;
   border-radius: 2px;
   font-size: 0.875rem;
 }
+.sf-size-choice[aria-pressed="true"],
 .sf-size-choice[aria-checked="true"] {
   background: var(--brand-green);
   color: var(--sf-paper);

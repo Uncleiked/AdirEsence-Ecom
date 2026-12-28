@@ -1,140 +1,243 @@
 "use client";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useState, useTransition } from "react";
+import { SignInButton, useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 import {
   useCartActions,
   useProductQuantity,
 } from "@/lib/store/cart-store-provider";
 import {
+  ALPHA_SIZES,
   getAvailableAlphaSizes,
   type AlphaSize,
 } from "@/lib/sizing/garment-sizing";
-import { SizeGuide } from "@/components/storefront/SizeGuide";
-import { usePurchaseFabric } from "@/components/storefront/ProductCustomization";
-
+import {
+  available,
+  needsHeight,
+  validHeight,
+  MIN_HEIGHT,
+  MAX_HEIGHT,
+  type Supply,
+} from "@/lib/commerce/stock";
+import { SizeGuide, BottomChart } from "@/components/storefront/SizeGuide";
+import {
+  useProductCustomization,
+  usePurchaseFabric,
+} from "@/components/storefront/ProductCustomization";
+import { requestPiece } from "@/lib/actions/requests";
 interface Props {
   productId: string;
   name: string;
   price: number;
-  image?: string;
-  stock: number;
   slug: string;
+  image?: string;
   availableSizes?: string[] | null;
   fitNotes?: string | null;
+  mode: "none" | "alpha";
+  supply: Supply;
+  schedule?: { readyDays: number; customMin: number; customMax: number };
+  skirt?: boolean;
+  bottom?: boolean;
 }
-
 export function AlphaSizePurchaseForm({
   productId,
   name,
   price,
-  image,
-  stock: originalStock,
   slug,
+  image,
+  mode,
   availableSizes,
   fitNotes,
+  supply,
+  skirt,
+  bottom,
+  schedule,
 }: Props) {
+  const state = useProductCustomization();
+  const { isSignedIn } = useAuth();
   const { addItem, openCart } = useCartActions();
-  const { stock, customization, blockedLabel, interactive } = usePurchaseFabric(
-    originalStock,
+  const [alphaSize, selectSize] = useState<AlphaSize>();
+  const [height, setHeight] = useState("");
+  const [busy, start] = useTransition();
+  const sized = mode === "alpha";
+  const needsSize = sized && !alphaSize;
+  const fitAvailable =
+    !sized ||
+    (!!alphaSize && getAvailableAlphaSizes(availableSizes).includes(alphaSize));
+  const { stock, customization, interactive } = usePurchaseFabric(
+    available(supply, alphaSize),
     price,
   );
-  const quantity = useProductQuantity(productId, customization);
-  const [selected, setSelected] = useState<AlphaSize | null>(null);
-  const group = useRef<HTMLDivElement>(null);
-  const sizes = getAvailableAlphaSizes(availableSizes);
-  const atMax = quantity >= stock;
-  const keyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    let next = index;
-    if (["ArrowRight", "ArrowDown"].includes(event.key))
-      next = (index + 1) % sizes.length;
-    else if (["ArrowLeft", "ArrowUp"].includes(event.key))
-      next = (index - 1 + sizes.length) % sizes.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = sizes.length - 1;
-    else return;
-    event.preventDefault();
-    setSelected(sizes[next]);
-    group.current
-      ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
-      [next]?.focus();
-  };
+  const count = useProductQuantity(
+    productId,
+    customization,
+    supply.sizeStock && !customization ? alphaSize : undefined,
+  );
+  const custom = needsHeight(supply, state?.choice);
+  const heightCm = height ? Number(height) : undefined;
+  const valid = height ? validHeight(heightCm) : !custom;
+  const soldOut = price <= 0 || (!needsSize && (!fitAvailable || !stock));
+  const missingColour = !!state?.choice && !customization;
+  const disabled =
+    !interactive || !!needsSize || !valid || busy || missingColour;
+  const canBuy = !soldOut && stock > count;
+  const request = () =>
+    start(async () => {
+      try {
+        const result = await requestPiece({
+          productId,
+          alphaSize,
+          heightCm,
+          materialId: customization?.materialId,
+        });
+        if (result.ok)
+          toast.success("Request saved. Track it under My orders.", {
+            action: {
+              label: "My orders",
+              onClick: () => window.location.assign("/shop/orders"),
+            },
+          });
+        else toast.error(result.error);
+      } catch {
+        toast.error("Could not save your request. Please try again.");
+      }
+    });
   return (
-    <section className="sf-size-form" aria-label="Choose your size">
-      <div className="sf-size-heading">
-        <h2>Select your size{selected ? ` — ${selected}` : ""}</h2>
-        <SizeGuide mode="alpha" notes={fitNotes} />
-      </div>
-      <div
-        className="sf-size-choices"
-        role="radiogroup"
-        aria-label="Garment size"
-        ref={group}
-      >
-        {sizes.map((size, i) => (
-          <button
-            key={size}
-            type="button"
-            role="radio"
-            disabled={!interactive}
-            aria-checked={selected === size}
-            tabIndex={selected === size || (!selected && i === 0) ? 0 : -1}
-            onClick={() => setSelected(size)}
-            onKeyDown={(event) => keyDown(event, i)}
-            className="sf-size-choice"
+    <section className="sf-size-form" aria-label="Choose your fit">
+      {sized && (
+        <>
+          <div className="sf-size-heading">
+            <h2>Select your size</h2>
+            <SizeGuide
+              mode="alpha"
+              skirt={skirt}
+              selected={alphaSize}
+              notes={fitNotes}
+            />
+          </div>
+          <div
+            className="sf-size-choices"
+            role="group"
+            aria-label="Garment size"
           >
-            {size}
-          </button>
-        ))}
-      </div>
-      {!sizes.length && (
-        <p className="sf-size-help">
-          Sizing is currently unavailable. Contact us about this piece.
-        </p>
+            {ALPHA_SIZES.map((size) => (
+              <button
+                type="button"
+                className="sf-size-choice"
+                key={size}
+                aria-pressed={alphaSize === size}
+                data-selected={alphaSize === size}
+                disabled={!interactive}
+                onClick={() => selectSize(size)}
+              >
+                {size}
+              </button>
+            ))}
+          </div>
+          {bottom && (
+            <BottomChart
+              selected={alphaSize}
+              skirt={skirt}
+              onSize={selectSize}
+              notes={fitNotes}
+            />
+          )}
+        </>
       )}
-      <button
-        type="button"
-        disabled={
-          !interactive ||
-          stock <= 0 ||
-          atMax ||
-          !selected ||
-          !sizes.includes(selected)
-        }
-        className="sf-purchase mt-5"
-        onClick={() => {
-          if (
-            !interactive ||
-            !selected ||
-            !sizes.includes(selected) ||
-            stock <= 0 ||
-            atMax
-          )
-            return;
-          addItem(
-            {
+      {(sized || custom) && (
+        <label className="mt-4 grid gap-1.5 text-sm">
+          <span>
+            Height in cm · {custom ? "required for tailoring" : "optional"}
+          </span>
+          <input
+            className="w-full rounded-md border bg-background p-3"
+            value={height}
+            onChange={(e) => setHeight(e.target.value)}
+            type="number"
+            min={MIN_HEIGHT}
+            max={MAX_HEIGHT}
+            required={custom}
+            placeholder="e.g. 168"
+            inputMode="numeric"
+          />
+          {height && !valid && (
+            <span role="alert">
+              Enter a whole number from {MIN_HEIGHT} to {MAX_HEIGHT} cm.
+            </span>
+          )}
+        </label>
+      )}
+      <p aria-live="polite" className="mt-3 text-sm leading-relaxed">
+        {missingColour
+          ? "Select a fabric colour or switch back to the photograph."
+          : soldOut || price <= 0
+            ? "Request confirmation within 7 days. We’ll check the size, fabric and price before you pay."
+            : custom
+              ? schedule
+                ? `Made to order · allow ${schedule.customMin}–${schedule.customMax} days locally.`
+                : "Made to order · see checkout for timing."
+              : !stock && !needsSize
+                ? "Request a stock check."
+                : alphaSize
+                  ? "Available in " +
+                    alphaSize +
+                    (schedule
+                      ? ` · about ${schedule.readyDays} days locally.`
+                      : "")
+                  : schedule
+                    ? `Ready pieces usually arrive locally in about ${schedule.readyDays} days.`
+                    : "See checkout for delivery timing."}
+      </p>
+      {soldOut && !isSignedIn ? (
+        <SignInButton mode="modal">
+          <button
+            type="button"
+            className="sf-purchase mt-4"
+            disabled={disabled}
+          >
+            Sign in to request this piece
+          </button>
+        </SignInButton>
+      ) : (
+        <button
+          className="sf-purchase mt-4"
+          type="button"
+          disabled={disabled || (!soldOut && !canBuy)}
+          onClick={() => {
+            if (disabled) return;
+            if (soldOut) return request();
+            if (!canBuy) return;
+            addItem({
               productId,
               name,
               price,
-              image,
               slug,
-              alphaSize: selected,
-              ...(customization ? { customization } : {}),
-            },
-            1,
-          );
-          openCart();
-          toast.success(`Added ${name} in size ${selected}`);
-        }}
-      >
-        {blockedLabel ||
-          (stock <= 0
-            ? "Sold out"
-            : atMax
-              ? "Maximum available quantity in bag"
-              : selected
-                ? `Add size ${selected} to bag`
-                : "Choose a size")}
-      </button>
+              image,
+              alphaSize,
+              heightCm,
+              customization,
+            });
+            openCart();
+            toast.success("Added " + name + " to your bag");
+          }}
+        >
+          {busy
+            ? "Saving…"
+            : needsSize
+              ? "Choose a size"
+              : missingColour
+                ? "Choose a colour"
+                : !valid
+                  ? "Add your height"
+                  : soldOut
+                    ? "Request availability · no payment"
+                    : !canBuy
+                      ? "Maximum quantity in bag"
+                      : alphaSize
+                        ? "Add size " + alphaSize + " to bag"
+                        : "Add to bag"}
+        </button>
+      )}
     </section>
   );
 }

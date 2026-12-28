@@ -55,6 +55,14 @@ export function ProductCardWidget({
             </span>
           )}
         </div>
+        {product.stockStatus === "made_to_order" && (
+          <span className="text-xs font-medium">
+            Made to order · height required
+          </span>
+        )}
+        {product.stockStatus === "on_request" && (
+          <span className="text-xs font-medium">Price on request</span>
+        )}
         {(isOutOfStock || isLowStock) && (
           <span
             className={`mt-1 inline-block text-xs font-medium ${

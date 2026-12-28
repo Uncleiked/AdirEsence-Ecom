@@ -10,7 +10,7 @@ export const ALL_CATEGORIES_QUERY = defineQuery(`*[
   _id,
   title,
   "slug": slug.current,
-  "image": image{
+  "image": coalesce(image, *[_type=="product" && catalogVisible!=false && category._ref==^._id][0].images[0]){
     asset->{
       _id,
       url

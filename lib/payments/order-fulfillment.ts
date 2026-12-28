@@ -1,4 +1,6 @@
+import { consumeSizes, type Supply } from "../commerce/stock.ts";
 export interface PurchasedItem {
+  alphaSize?: string;
   productId: string;
   name: string;
   quantity: number;
@@ -8,7 +10,7 @@ export interface PurchasedItem {
 
 export type AggregatedPurchasedItem = PurchasedItem;
 
-export interface InventoryProduct {
+export interface InventoryProduct extends Supply {
   _id: string;
   _rev: string;
   stock?: number | null;
@@ -72,7 +74,14 @@ export function findInventoryShortages(
         ? Math.max(0, Math.floor(stock))
         : 0;
 
-    return available < item.quantity
+    const product = productsById.get(item.productId);
+    const enoughSizes =
+      product &&
+      consumeSizes(
+        product,
+        items.filter((i) => i.productId === item.productId && !i.customization),
+      );
+    return !enoughSizes || available < item.quantity
       ? [
           {
             productId: item.productId,

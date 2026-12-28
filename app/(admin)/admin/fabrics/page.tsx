@@ -1,0 +1,262 @@
+import { requireAdminAccess } from "@/sanity/lib/auth";
+import { fabricInventory } from "@/lib/commerce/inventory";
+import type { FabricMaterial } from "@/lib/customization/fabrics";
+import {
+  updateCloth,
+  addFabric,
+  renameFabric,
+  setClothVisibility,
+} from "@/lib/actions/operations";
+import {
+  field,
+  Ops,
+  panel,
+  primary,
+  Revision,
+} from "@/components/admin/Operations";
+export default async function Fabrics() {
+  await requireAdminAccess();
+  const { materials, patterns } = await fabricInventory();
+  const active = patterns.filter((p) => p.enabled);
+  const count = materials.filter((m) => m.enabled && m.pattern?.enabled).length;
+  const hidden = patterns.filter((p) => !p.enabled);
+  return (
+    <Ops
+      title="Fabric inventory"
+      copy="Each colour has a shared balance in metres. Set metres per garment under Inventory. Removing a colour or material hides it from the shop. Restore it here without losing stock or order history."
+    >
+      <div className="flex flex-wrap justify-between gap-3 items-center">
+        <p>
+          <b>{active.length}</b>{" "}
+          {active.length === 1 ? "material" : "materials"} · <b>{count}</b>{" "}
+          {count === 1 ? "colour" : "colours"}
+        </p>
+        <a href="/api/admin/export?report=fabrics" className={primary} download>
+          Download Excel
+        </a>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <form action={addFabric} className={panel}>
+          <h2 className="font-semibold">New material</h2>
+          <label className="block">
+            Resist technique
+            <select className={field} name="technique">
+              <option value="Batik">Batik · wax</option>
+              <option value="Oniko">Oniko · tied</option>
+              <option value="Alabere">Alabere · stitched</option>
+              <option value="Eleko">Eleko · starch paste</option>
+              <option value="Adire">Other Adire</option>
+            </select>
+          </label>
+          <label className="block">
+            Cloth and design
+            <input
+              name="fabric"
+              className={field}
+              placeholder="Cotton · crackle"
+              minLength={2}
+              maxLength={70}
+              required
+            />
+          </label>
+          <button className={primary}>Add material</button>
+        </form>
+        <form action={updateCloth} className={panel}>
+          <h2 className="font-semibold">New colour</h2>
+          <label className="block">
+            Material
+            <select name="patternId" className={field} required>
+              {active.map((p) => (
+                <option key={p._id} value={p._id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="grid grid-cols-[1fr_auto] gap-2">
+            <label>
+              Colour name
+              <input
+                name="colorName"
+                className={field}
+                minLength={2}
+                maxLength={60}
+                required
+              />
+            </label>
+            <label>
+              Chip
+              <input type="color" name="colorHex" className="block h-10" />
+            </label>
+          </div>
+          <Balance />
+          <button disabled={!active.length} className={primary}>
+            Add colour
+          </button>
+        </form>
+      </div>
+      {active.map((p) => {
+        const rows = materials.filter((m) => m.pattern?._id === p._id);
+        const live = rows.filter((m) => m.enabled);
+        const removed = rows.filter((m) => !m.enabled);
+        return (
+          <details key={p._id} className={panel}>
+            <summary className="cursor-pointer font-semibold">
+              {p.name} · {live.length}{" "}
+              {live.length === 1 ? "colour" : "colours"} ·{" "}
+              {Number(
+                live
+                  .reduce((sum, m) => sum + (m.stockMeters || 0), 0)
+                  .toFixed(2),
+              )}{" "}
+              m
+            </summary>
+            <div className="flex flex-wrap gap-3 items-end">
+              <form
+                action={renameFabric}
+                className="flex flex-wrap flex-1 gap-2 items-end"
+              >
+                <Revision row={p} />
+                <label className="grow">
+                  Material name
+                  <input
+                    name="name"
+                    required
+                    minLength={2}
+                    maxLength={100}
+                    className={field}
+                    defaultValue={p.name}
+                  />
+                </label>
+                <button className={primary}>Rename</button>
+              </form>
+              <Visibility row={p} material />
+            </div>
+            {live.map((m) => (
+              <div
+                key={m._id}
+                className="flex flex-wrap items-end gap-3 border-t pt-4"
+              >
+                <form
+                  className="flex grow flex-wrap gap-3 items-end"
+                  action={updateCloth}
+                >
+                  <Revision row={m} />
+                  <input type="hidden" name="patternId" value={p._id} />
+                  <label className="grow">
+                    Colour name
+                    <input
+                      className={field}
+                      name="colorName"
+                      minLength={2}
+                      maxLength={60}
+                      required
+                      defaultValue={m.colorName}
+                    />
+                  </label>
+                  <label>
+                    Chip
+                    <input
+                      type="color"
+                      name="colorHex"
+                      className="block h-10"
+                      defaultValue={m.colorHex}
+                    />
+                  </label>
+                  <Balance m={m} />
+                  <button className={primary}>Save</button>
+                </form>
+                <Visibility row={m} />
+              </div>
+            ))}
+            {!live.length && (
+              <p>No active colours. Add a colour above or restore one here.</p>
+            )}
+            {removed.length > 0 && (
+              <details className="border-t pt-3">
+                <summary className="cursor-pointer">
+                  Removed colours ({removed.length})
+                </summary>
+                {removed.map((m) => (
+                  <div
+                    key={m._id}
+                    className="flex flex-wrap justify-between items-center gap-3"
+                  >
+                    <span>
+                      {m.colorName} · {m.stockMeters || 0} m
+                    </span>
+                    <Visibility row={m} />
+                  </div>
+                ))}
+              </details>
+            )}
+          </details>
+        );
+      })}
+      {!!hidden.length && (
+        <details className={panel}>
+          <summary className="cursor-pointer font-semibold">
+            Removed materials ({hidden.length})
+          </summary>
+          {hidden.map((p) => (
+            <div
+              key={p._id}
+              className="flex justify-between items-center flex-wrap gap-3"
+            >
+              <span>{p.name}</span>
+              <Visibility row={p} material />
+            </div>
+          ))}
+        </details>
+      )}
+    </Ops>
+  );
+}
+function Visibility({
+  row,
+  material = false,
+}: {
+  row: { _id: string; _rev: string; enabled: boolean };
+  material?: boolean;
+}) {
+  return (
+    <form action={setClothVisibility}>
+      <Revision row={row} />
+      <input
+        name="kind"
+        type="hidden"
+        value={material ? "fabricPattern" : "fabricMaterial"}
+      />
+      <button
+        type="submit"
+        name="intent"
+        value={row.enabled ? "remove" : "restore"}
+        className={
+          "py-2 font-semibold underline underline-offset-4 " +
+          (row.enabled
+            ? "text-rose-700 dark:text-rose-400"
+            : "text-emerald-700 dark:text-emerald-400")
+        }
+      >
+        {row.enabled ? "Remove" : "Restore"} {material ? "material" : "colour"}
+      </button>
+    </form>
+  );
+}
+function Balance({ m }: { m?: FabricMaterial }) {
+  return (
+    <label className="block">
+      Metres
+      <input
+        className={field + " max-w-32"}
+        name="meters"
+        type="number"
+        min="0"
+        max="100000"
+        step="0.01"
+        defaultValue={m?.stockMeters || 0}
+        required
+      />
+    </label>
+  );
+}

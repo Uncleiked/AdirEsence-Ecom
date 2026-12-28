@@ -1,3 +1,5 @@
+import { labels, currentStep } from "@/lib/commerce/tracking";
+import { OrderRefresh } from "@/components/app/OrderRefresh";
 import Link from "next/link";
 import { AlertTriangle, Package, Plus, ShoppingCart } from "lucide-react";
 import { AIInsightsCard } from "@/components/admin/AIInsightsCard";
@@ -52,6 +54,24 @@ export default async function AdminDashboard() {
         </form>
       </div>
 
+      <OrderRefresh seconds={45} />
+      <nav className="flex flex-wrap gap-2" aria-label="Store operations">
+        {[
+          ["Sales & trends", "/insights"],
+          ["Dispatch rates", "/admin/delivery"],
+          ["Fabric balances", "/admin/fabrics"],
+          ["Tailoring queue", "/tailors"],
+          ["Tailor access", "/admin/team"],
+        ].map(([name, href]) => (
+          <Link
+            key={href}
+            href={href}
+            className="rounded-full px-4 py-2 bg-emerald-950 text-sm text-white font-medium hover:bg-emerald-800"
+          >
+            {name}
+          </Link>
+        ))}
+      </nav>
       <AIInsightsCard />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -87,7 +107,10 @@ export default async function AdminDashboard() {
             <h2 className="font-semibold text-zinc-900 dark:text-zinc-100">
               Recent Orders
             </h2>
-            <Link href="/admin/orders" className="text-sm text-zinc-500 hover:text-zinc-900">
+            <Link
+              href="/admin/orders"
+              className="text-sm text-zinc-500 hover:text-zinc-900"
+            >
               View all
             </Link>
           </div>
@@ -108,7 +131,8 @@ export default async function AdminDashboard() {
                         {order.orderNumber ?? "Order"}
                       </p>
                       <p className="mt-1 truncate text-xs text-zinc-500">
-                        {order.email ?? "No email"} · {formatDate(order.createdAt, "short")}
+                        {order.email ?? "No email"} ·{" "}
+                        {formatDate(order.createdAt, "short")}
                       </p>
                     </div>
                     <div className="text-right">
@@ -116,7 +140,7 @@ export default async function AdminDashboard() {
                         {formatPrice(order.total ?? 0)}
                       </p>
                       <Badge className={`${status.color} mt-1 text-[10px]`}>
-                        {status.label}
+                        {labels[currentStep(order)]}
                       </Badge>
                     </div>
                   </Link>
@@ -140,7 +164,9 @@ export default async function AdminDashboard() {
           </div>
           <div className="divide-y divide-zinc-200 dark:divide-zinc-800">
             {data.lowStock.length === 0 ? (
-              <p className="p-5 text-sm text-zinc-500">Stock levels look good.</p>
+              <p className="p-5 text-sm text-zinc-500">
+                Stock levels look good.
+              </p>
             ) : (
               data.lowStock.map((product) => (
                 <Link
@@ -151,7 +177,11 @@ export default async function AdminDashboard() {
                   <span className="truncate font-medium text-zinc-900 dark:text-zinc-100">
                     {product.name ?? "Untitled Product"}
                   </span>
-                  <Badge variant={(product.stock ?? 0) <= 0 ? "destructive" : "secondary"}>
+                  <Badge
+                    variant={
+                      (product.stock ?? 0) <= 0 ? "destructive" : "secondary"
+                    }
+                  >
                     {product.stock ?? 0} left
                   </Badge>
                 </Link>

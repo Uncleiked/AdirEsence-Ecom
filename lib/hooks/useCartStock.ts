@@ -5,6 +5,7 @@ import { fetchCartAvailability } from "@/lib/actions/stock";
 import type { CartItem } from "@/lib/store/cart-store";
 
 export interface StockInfo {
+  bySize?: boolean;
   productId: string;
   currentStock: number;
   isOutOfStock: boolean;
@@ -56,6 +57,7 @@ export function useCartStock(items: CartItem[]): UseCartStockReturn {
   }, [items]);
 
   useEffect(() => {
+    const version = requestVersion;
     fetchStock();
     const refresh = () => {
       if (!document.hidden) void fetchStock();
@@ -63,11 +65,11 @@ export function useCartStock(items: CartItem[]): UseCartStockReturn {
     const interval = items.length ? setInterval(refresh, 20_000) : null;
     window.addEventListener("focus", refresh);
     return () => {
-      requestVersion.current++;
+      version.current++;
       if (interval) clearInterval(interval);
       window.removeEventListener("focus", refresh);
     };
-  }, [fetchStock]);
+  }, [fetchStock, items.length]);
 
   const hasStockIssues =
     failed ||

@@ -27,8 +27,7 @@ export const fabricMaterialType = defineType({
       name: "colorHex",
       title: "Dye Colour (Hex)",
       type: "string",
-      description:
-        "For example #24528b. The resist/white areas stay white in the preview.",
+      description: "For example #24528b. Used for the colour chip only.",
       validation: (r) => r.required().regex(/^#[a-fA-F0-9]{6}$/),
     }),
     defineField({

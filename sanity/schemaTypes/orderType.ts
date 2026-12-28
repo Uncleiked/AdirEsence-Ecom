@@ -14,6 +14,89 @@ export const orderType = defineType({
   ],
   fields: [
     defineField({
+      name: "deliveryDays",
+      type: "number",
+      readOnly: true,
+      group: "details",
+    }),
+    defineField({
+      name: "readyDays",
+      type: "number",
+      group: "details",
+      readOnly: true,
+    }),
+    defineField({
+      name: "customMin",
+      type: "number",
+      group: "details",
+      readOnly: true,
+    }),
+    defineField({
+      name: "customMax",
+      type: "number",
+      group: "details",
+      readOnly: true,
+    }),
+    defineField({
+      name: "deliveryCalculation",
+      type: "string",
+      group: "details",
+      readOnly: true,
+    }),
+    defineField({
+      name: "trackingUrl",
+      type: "string",
+      group: "details",
+      readOnly: true,
+    }),
+    defineField({
+      name: "courierName",
+      type: "string",
+      group: "details",
+      readOnly: true,
+    }),
+    defineField({
+      name: "publicNote",
+      type: "string",
+      group: "details",
+      readOnly: true,
+    }),
+    defineField({
+      name: "packageStage",
+      type: "string",
+      group: "details",
+      readOnly: true,
+    }),
+    defineField({
+      name: "trackingUpdatedAt",
+      type: "datetime",
+      group: "details",
+      readOnly: true,
+    }),
+    defineField({
+      name: "trackingEvents",
+      type: "array",
+      readOnly: true,
+      group: "details",
+      of: [
+        defineArrayMember({
+          type: "object",
+          fields: [
+            defineField({ name: "stage", type: "string" }),
+            defineField({ name: "at", type: "datetime" }),
+          ],
+        }),
+      ],
+    }),
+    defineField({ name: "estimatedDate", type: "date", group: "details" }),
+    defineField({ name: "trackingCode", type: "string", group: "details" }),
+    defineField({
+      name: "tailoringStage",
+      type: "string",
+      group: "details",
+      options: { list: ["queued", "cutting", "sewing", "ready"] },
+    }),
+    defineField({
       name: "orderNumber",
       type: "string",
       group: "details",
@@ -121,6 +204,19 @@ export const orderType = defineType({
               ],
             }),
             defineField({
+              name: "heightCm",
+              title: "Height (cm)",
+              type: "number",
+              readOnly: true,
+            }),
+            defineField({ name: "fulfilment", type: "string", readOnly: true }),
+            defineField({
+              name: "productName",
+              type: "string",
+              readOnly: true,
+            }),
+            defineField({ name: "colour", type: "string", readOnly: true }),
+            defineField({
               name: "alphaSize",
               title: "Selected size",
               type: "string",
@@ -199,6 +295,16 @@ export const orderType = defineType({
         defineField({ name: "country", type: "string" }),
         defineField({ name: "email", type: "string", title: "Contact Email" }),
         defineField({ name: "phone", type: "string", title: "Phone" }),
+        defineField({
+          name: "dropoff",
+          type: "object",
+          hidden: true,
+          readOnly: true,
+          fields: [
+            defineField({ name: "lat", type: "number" }),
+            defineField({ name: "lng", type: "number" }),
+          ],
+        }),
       ],
     }),
     defineField({

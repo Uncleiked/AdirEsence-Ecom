@@ -1,4 +1,7 @@
-﻿import { notFound } from "next/navigation";
+﻿import { riderFor } from "@/lib/commerce/dispatch";
+import { labels, currentStep } from "@/lib/commerce/tracking";
+import { Tracking } from "@/components/app/Tracking";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import Image from "@/components/storefront/SanityImage";
 import { auth } from "@clerk/nextjs/server";
@@ -56,11 +59,12 @@ export default async function OrderDetailPage({ params }: OrderPageProps) {
           </div>
           <Badge className={`${status.color} flex items-center gap-1.5`}>
             <StatusIcon className="h-4 w-4" />
-            {status.label}
+            {labels[currentStep(order)]}
           </Badge>
         </div>
       </div>
 
+      <Tracking order={order} rider={await riderFor(order)} />
       <div className="grid gap-8 lg:grid-cols-5">
         {/* Order Items */}
         <div className="lg:col-span-3">
@@ -102,6 +106,19 @@ export default async function OrderDetailPage({ params }: OrderPageProps) {
                       <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
                         Qty: {item.quantity}
                       </p>
+                      {item.heightCm && (
+                        <p className="text-sm">Height {item.heightCm} cm</p>
+                      )}
+                      {item.fulfilment && (
+                        <p className="text-sm">
+                          {item.fulfilment === "custom"
+                            ? "Made to order"
+                            : "Ready piece"}{" "}
+                          {item.colour &&
+                            !item.customization &&
+                            " · " + item.colour}
+                        </p>
+                      )}
                       {(item.sizing ||
                         item.alphaSize ||
                         item.customization) && (
@@ -147,9 +164,23 @@ export default async function OrderDetailPage({ params }: OrderPageProps) {
                   Subtotal
                 </span>
                 <span className="text-zinc-900 dark:text-zinc-100">
-                  {formatPrice(order.total)}
+                  {formatPrice(
+                    (order.total ?? 0) -
+                      (order.shippingFee ?? 0) -
+                      (order.serviceCharge ?? 0),
+                  )}
                 </span>
               </div>
+              <div className="flex justify-between text-sm">
+                <span>Delivery</span>
+                <span>{formatPrice(order.shippingFee || 0)}</span>
+              </div>
+              {!!order.serviceCharge && (
+                <div className="flex justify-between text-sm">
+                  <span>Service charge</span>
+                  <span>{formatPrice(order.serviceCharge)}</span>
+                </div>
+              )}
               <div className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
                 <div className="flex justify-between font-semibold">
                   <span className="text-zinc-900 dark:text-zinc-100">
@@ -177,7 +208,11 @@ export default async function OrderDetailPage({ params }: OrderPageProps) {
                 {order.address.line1 && <p>{order.address.line1}</p>}
                 {order.address.line2 && <p>{order.address.line2}</p>}
                 <p>
-                  {[order.address.city, order.address.postcode]
+                  {[
+                    order.address.city,
+                    order.address.state,
+                    order.address.postcode,
+                  ]
                     .filter(Boolean)
                     .join(", ")}
                 </p>
@@ -198,7 +233,9 @@ export default async function OrderDetailPage({ params }: OrderPageProps) {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-light tracking-wide">Status</span>
                 <span className="text-sm font-medium capitalize text-green-600">
-                  {order.status}
+                  {order.status === "cancelled"
+                    ? "Order cancelled"
+                    : "Payment received"}
                 </span>
               </div>
               {order.email && (

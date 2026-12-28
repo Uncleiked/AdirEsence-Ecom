@@ -1,103 +1,60 @@
 "use client";
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
-  useMemo,
   useState,
   type ReactNode,
 } from "react";
 import { useCartItems } from "@/lib/store/cart-store-provider";
 import { useHydrated } from "@/hooks/use-hydrated";
-import { PATTERN_SELECTION_ENABLED } from "@/lib/customization/features";
 import {
   describeFabric,
   materialCapacity,
   metresToCentimetres,
   type FabricMaterial,
-  type FabricProduct,
   type FabricSelection,
+  type FabricProduct,
 } from "@/lib/customization/fabrics";
-
-type Product = FabricProduct & {
-  originalColorHex?: string | null;
-  stock?: number | null;
-};
-interface CustomizationState {
-  product: Product;
+interface Options {
+  product: FabricProduct;
   materials: FabricMaterial[];
   selection?: FabricSelection;
-  choice: { patternId: string; colorHex: string } | null;
-  choose: (patternId: string, colorHex: string) => void;
-  reset: () => void;
-  capacity: number;
-  interactive: boolean;
+  choice: string;
+  choose: (id: string) => void;
   confirmed: boolean;
-  previewStatus: "loading" | "ready" | "error";
-  setPreviewStatus: (value: "loading" | "ready" | "error") => void;
-  retry: () => void;
-  imageSource: string;
+  capacity: number;
 }
-const CustomizationContext = createContext<CustomizationState | null>(null);
-export const useProductCustomization = () => useContext(CustomizationContext);
+const Context = createContext<Options | null>(null);
+export const useProductCustomization = () => useContext(Context);
 export function usePurchaseFabric(stock: number, price: number) {
   const state = useProductCustomization();
   const interactive = useHydrated();
-  const custom = !!state?.choice;
   return {
     interactive,
-    stock: price > 0 ? (custom ? state.capacity : stock) : 0,
-    customization: custom ? state?.selection : undefined,
+    stock: price <= 0 ? 0 : state?.choice ? state.capacity : stock,
+    customization: state?.selection,
     blockedLabel:
       price <= 0
         ? "Price on request"
-        : custom
-          ? !state.confirmed
-            ? "Check fabric availability"
-            : state.previewStatus === "loading"
-              ? "Updating preview…"
-              : state.capacity <= 0
-                ? "Fabric unavailable"
-                : undefined
+        : state?.choice && !state.capacity
+          ? "Fabric unavailable"
           : undefined,
   };
 }
-
 export function ProductCustomization({
   product: initialProduct,
   materials: initialMaterials,
-  imageSource,
   children,
 }: {
-  product: Product;
+  product: FabricProduct;
   materials: FabricMaterial[];
-  imageSource: string;
   children: ReactNode;
 }) {
+  const [choice, choose] = useState("");
   const [product, setProduct] = useState(initialProduct);
   const [materials, setMaterials] = useState(initialMaterials);
-  const [requestedChoice, setChoice] = useState<{
-    patternId: string;
-    colorHex: string;
-  } | null>(null);
-  const choice = useMemo(
-    () =>
-      requestedChoice &&
-      !PATTERN_SELECTION_ENABLED &&
-      initialProduct.previewPatternId
-        ? { ...requestedChoice, patternId: initialProduct.previewPatternId }
-        : requestedChoice,
-    [requestedChoice, initialProduct.previewPatternId],
-  );
-  const [confirmed, setConfirmed] = useState(
-    initialMaterials.length > 0 || !initialProduct.customizationEnabled,
-  );
-  const [previewStatus, setPreviewStatus] = useState<
-    "loading" | "ready" | "error"
-  >("ready");
-  const [retry, setRetry] = useState(0);
-  const interactive = useHydrated();
+  const [confirmed, setConfirmed] = useState(initialMaterials.length > 0);
   const cart = useCartItems();
   useEffect(() => {
     if (!initialProduct.customizationEnabled) return;
@@ -134,106 +91,42 @@ export function ProductCustomization({
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [initialProduct, retry]);
-  const choose = useCallback(
-    (patternId: string, colorHex: string) => {
-      const activePatternId =
-        !PATTERN_SELECTION_ENABLED && product.previewPatternId
-          ? product.previewPatternId
-          : patternId;
-      if (
-        choice?.patternId === activePatternId &&
-        choice.colorHex.toLowerCase() === colorHex.toLowerCase()
-      )
-        return;
-      if (
-        activePatternId === product.previewPatternId &&
-        colorHex.toLowerCase() === product.originalColorHex?.toLowerCase() &&
-        (product.stock || 0) > 0
-      ) {
-        setChoice(null);
-        setPreviewStatus("ready");
-      } else {
-        setPreviewStatus("loading");
-        setChoice({ patternId: activePatternId, colorHex });
-      }
-    },
-    [product.previewPatternId, product.originalColorHex, product.stock, choice],
-  );
-  const selection = useMemo(() => {
-    if (!choice) return undefined;
-    const material = materials.find(
-      (m) =>
-        m.pattern?._id === choice.patternId &&
-        m.colorHex.toLowerCase() === choice.colorHex.toLowerCase(),
+  }, [initialProduct]);
+  const chosen = materials.find((m) => m._id === choice);
+  const selection = chosen?.pattern
+    ? describeFabric(chosen, product)
+    : undefined;
+  let capacity = confirmed ? materialCapacity(chosen, product) : 0;
+  if (chosen && capacity && selection) {
+    const used = cart.reduce(
+      (sum, i) =>
+        sum +
+        (i.productId !== product._id && i.customization?.materialId === choice
+          ? i.quantity * i.customization.fabricUsageCm
+          : 0),
+      0,
     );
-    if (material) return describeFabric(material, product);
-    const pattern = materials.find(
-      (m) => m.pattern?._id === choice.patternId,
-    )?.pattern;
-    const color = materials.find(
-      (m) => m.colorHex.toLowerCase() === choice.colorHex.toLowerCase(),
+    capacity = Math.max(
+      0,
+      Math.floor(
+        ((metresToCentimetres(chosen.stockMeters) || 0) - used) /
+          selection.fabricUsageCm,
+      ),
     );
-    if (!pattern || !color) return undefined;
-    return describeFabric(
-      {
-        _id: `unavailable.${pattern.slug}.${choice.colorHex.slice(1)}`,
-        _rev: "",
-        name: "Unavailable combination",
-        colorName: color.colorName,
-        colorHex: color.colorHex,
-        stockMeters: 0,
-        enabled: false,
-        pattern,
-      },
-      product,
-    );
-  }, [choice, materials, product]);
-  let capacity = 0;
-  if (selection && confirmed && previewStatus === "ready") {
-    const material = materials.find((m) => m._id === selection.materialId);
-    capacity = materialCapacity(material, product);
-    if (material && capacity) {
-      const usedElsewhere = cart
-        .filter(
-          (item) =>
-            item.productId !== product._id &&
-            item.customization?.materialId === material._id,
-        )
-        .reduce(
-          (sum, item) =>
-            sum + item.quantity * (item.customization?.fabricUsageCm || 0),
-          0,
-        );
-      const stockCm = metresToCentimetres(material.stockMeters) || 0;
-      capacity = Math.max(
-        0,
-        Math.floor((stockCm - usedElsewhere) / selection.fabricUsageCm),
-      );
-    }
   }
   return (
-    <CustomizationContext.Provider
+    <Context.Provider
       value={{
+        choice,
+        choose,
         product,
         materials,
         selection,
-        choice,
-        choose,
-        reset: () => {
-          setChoice(null);
-          setPreviewStatus("ready");
-        },
-        capacity,
-        interactive,
         confirmed,
-        previewStatus: choice && !selection ? "error" : previewStatus,
-        setPreviewStatus,
-        retry: () => setRetry((value) => value + 1),
-        imageSource,
+        capacity,
       }}
     >
       {children}
-    </CustomizationContext.Provider>
+    </Context.Provider>
   );
 }

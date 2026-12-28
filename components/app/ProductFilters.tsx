@@ -1,4 +1,5 @@
 "use client";
+import { collections } from "@/lib/commerce/categories";
 import { useCallback, useId, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
@@ -159,9 +160,10 @@ export function ProductFilters({
         "Category",
         "category",
         category,
-        categories
-          .filter((c) => c.slug)
-          .map((c) => ({ value: c.slug!, label: c.title || "Collection" })),
+        collections(categories).flatMap((g) => [
+          { value: g.slug, label: g.title },
+          ...g.children.map((c) => ({ value: c.slug, label: "  " + c.title })),
+        ]),
       )}
       {select("Colour", "color", color, COLORS)}
       {select("Material", "material", material, MATERIALS)}

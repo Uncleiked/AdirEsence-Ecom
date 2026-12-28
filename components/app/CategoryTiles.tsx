@@ -1,4 +1,5 @@
 "use client";
+import { collections } from "@/lib/commerce/categories";
 import Link from "next/link";
 import Image from "@/components/storefront/SanityImage";
 import { useSearchParams } from "next/navigation";
@@ -20,21 +21,26 @@ export function CategoryTiles({
     else params.delete("category");
     return `/shop${params.size ? "?" + params.toString() : ""}`;
   };
+  const menu = collections(categories);
+  const currentGroup = menu.find(
+    (g) =>
+      g.slug === activeCategory ||
+      g.children.some((c) => c.slug === activeCategory),
+  );
   return (
-    <nav className="sf-width sf-category-strip" aria-label="Shop by category">
-      <Link
-        href={href()}
-        className="sf-category-chip"
-        aria-current={!activeCategory ? "page" : undefined}
-      >
-        <span className="sf-category-chip-image grid place-items-center">
-          <DyeMark className="h-6 w-6 text-brand-green" />
-        </span>
-        All pieces
-      </Link>
-      {categories
-        .filter((c) => c.slug)
-        .map((category) => {
+    <>
+      <nav className="sf-width sf-category-strip" aria-label="Shop by category">
+        <Link
+          href={href()}
+          className="sf-category-chip"
+          aria-current={!activeCategory ? "page" : undefined}
+        >
+          <span className="sf-category-chip-image grid place-items-center">
+            <DyeMark className="h-6 w-6 text-brand-green" />
+          </span>
+          All pieces
+        </Link>
+        {menu.map((category) => {
           const src = productImage(category.image, 120);
           return (
             <Link
@@ -42,7 +48,7 @@ export function CategoryTiles({
               href={href(category.slug)}
               className="sf-category-chip"
               aria-current={
-                activeCategory === category.slug ? "page" : undefined
+                currentGroup?.slug === category.slug ? "page" : undefined
               }
             >
               <span className="sf-category-chip-image">
@@ -52,6 +58,27 @@ export function CategoryTiles({
             </Link>
           );
         })}
-    </nav>
+      </nav>
+      {!!currentGroup?.children.length && (
+        <nav
+          aria-label={currentGroup.title + " styles"}
+          className="sf-width flex flex-wrap items-center gap-x-6 gap-y-1 py-3 text-sm"
+        >
+          {[
+            { slug: currentGroup.slug, title: "All " + currentGroup.title },
+            ...currentGroup.children,
+          ].map((c) => (
+            <Link
+              key={c.slug}
+              href={href(c.slug)}
+              className="py-2 underline-offset-8 aria-[current=page]:font-semibold aria-[current=page]:underline"
+              aria-current={activeCategory === c.slug ? "page" : undefined}
+            >
+              {c.title}
+            </Link>
+          ))}
+        </nav>
+      )}
+    </>
   );
 }

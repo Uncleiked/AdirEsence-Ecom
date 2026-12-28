@@ -1,3 +1,4 @@
+import { selectProducts } from "@/lib/commerce/inventory";
 import Image from "next/image";
 import Link from "next/link";
 import { Package, Plus, Search } from "lucide-react";
@@ -22,19 +23,14 @@ interface InventoryPageProps {
   searchParams: Promise<{ q?: string; filter?: string }>;
 }
 
-export default async function InventoryPage({ searchParams }: InventoryPageProps) {
+export default async function InventoryPage({
+  searchParams,
+}: InventoryPageProps) {
   const [{ q = "", filter }, products] = await Promise.all([
     searchParams,
     getAllProducts(),
   ]);
-  const search = q.trim().toLowerCase();
-  const visibleProducts = products.filter((product) => {
-    if (filter === "low-stock" && (product.stock ?? 0) > 5) return false;
-    if (!search) return true;
-    return [product.name, product.slug, product.category]
-      .filter(Boolean)
-      .some((value) => value!.toLowerCase().includes(search));
-  });
+  const visibleProducts = selectProducts(products, q, filter);
 
   return (
     <div className="space-y-4 sm:space-y-6">
@@ -47,12 +43,29 @@ export default async function InventoryPage({ searchParams }: InventoryPageProps
             Manage product details, pricing, and stock
           </p>
         </div>
-        <form action={createProductAndRedirect}>
-          <Button type="submit" className="w-full sm:w-auto">
-            <Plus className="h-4 w-4" />
-            New Product
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" asChild>
+            <a
+              href={
+                "/api/admin/export?" +
+                new URLSearchParams({
+                  report: "inventory",
+                  q,
+                  filter: filter || "",
+                })
+              }
+              download
+            >
+              Download Excel
+            </a>
           </Button>
-        </form>
+          <form action={createProductAndRedirect}>
+            <Button type="submit" className="w-full sm:w-auto">
+              <Plus className="h-4 w-4" />
+              New Product
+            </Button>
+          </form>
+        </div>
       </div>
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -71,7 +84,7 @@ export default async function InventoryPage({ searchParams }: InventoryPageProps
             Search
           </Button>
         </form>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button asChild size="sm" variant={!filter ? "default" : "outline"}>
             <Link href="/admin/inventory">All</Link>
           </Button>
@@ -82,6 +95,22 @@ export default async function InventoryPage({ searchParams }: InventoryPageProps
           >
             <Link href="/admin/inventory?filter=low-stock">Low stock</Link>
           </Button>
+          {["requests", "custom", "hidden"].map((value) => (
+            <Button
+              asChild
+              key={value}
+              size="sm"
+              variant={filter === value ? "default" : "outline"}
+            >
+              <Link href={"/admin/inventory?filter=" + value}>
+                {value === "custom"
+                  ? "Custom"
+                  : value === "hidden"
+                    ? "Hidden"
+                    : "On request"}
+              </Link>
+            </Button>
+          ))}
         </div>
       </div>
 
@@ -111,10 +140,11 @@ export default async function InventoryPage({ searchParams }: InventoryPageProps
             <TableBody>
               {visibleProducts.map((product) => {
                 const stock = product.stock ?? 0;
+                const open = product.customOnly && product.openOrders;
                 return (
                   <TableRow key={product._id}>
                     <TableCell>
-                      <div className="relative h-12 w-12 overflow-hidden rounded-md bg-zinc-100 dark:bg-zinc-800">
+                      <div className="relative h-9 w-9 sm:h-12 sm:w-12 overflow-hidden rounded-md bg-zinc-100 dark:bg-zinc-800">
                         {product.imageUrl ? (
                           <Image
                             src={product.imageUrl}
@@ -133,30 +163,47 @@ export default async function InventoryPage({ searchParams }: InventoryPageProps
                     <TableCell>
                       <Link
                         href={`/admin/inventory/${product._id}`}
-                        className="font-medium text-zinc-900 hover:underline dark:text-zinc-100"
+                        className="block max-w-[34vw] whitespace-normal font-medium text-zinc-900 hover:underline dark:text-zinc-100"
                       >
                         {product.name ?? "Untitled Product"}
                       </Link>
                       <div className="mt-1 flex flex-wrap gap-1.5">
-                        {product.featured && <Badge variant="secondary">Featured</Badge>}
+                        {product.catalogVisible === false && (
+                          <Badge variant="outline">Hidden</Badge>
+                        )}
+                        {product.featured && (
+                          <Badge variant="secondary">Featured</Badge>
+                        )}
                         <span className="text-xs text-zinc-500 md:hidden">
-                          {formatPrice(product.price)}
+                          {product.price
+                            ? formatPrice(product.price)
+                            : "On request"}
                         </span>
                       </div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
-                      {formatPrice(product.price)}
+                      {product.price
+                        ? formatPrice(product.price)
+                        : "On request"}
                     </TableCell>
                     <TableCell>
                       <Badge
-                        variant={stock <= 0 ? "destructive" : "secondary"}
+                        variant={
+                          product.price && !open && stock <= 0
+                            ? "destructive"
+                            : "secondary"
+                        }
                         className={
                           stock > 0 && stock <= 5
                             ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
                             : undefined
                         }
                       >
-                        {stock}
+                        {!product.price
+                          ? "Enquiry"
+                          : open
+                            ? "Made to order"
+                            : stock}
                       </Badge>
                     </TableCell>
                     <TableCell className="hidden lg:table-cell">
@@ -164,7 +211,9 @@ export default async function InventoryPage({ searchParams }: InventoryPageProps
                     </TableCell>
                     <TableCell className="text-right">
                       <Button asChild size="sm" variant="outline">
-                        <Link href={`/admin/inventory/${product._id}`}>Edit</Link>
+                        <Link href={`/admin/inventory/${product._id}`}>
+                          Edit
+                        </Link>
                       </Button>
                     </TableCell>
                   </TableRow>

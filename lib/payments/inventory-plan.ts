@@ -1,3 +1,4 @@
+import { onDemand, consumeSizes } from "../commerce/stock.ts";
 import {
   aggregatePurchasedItems,
   calculateRemainingStock,
@@ -18,18 +19,27 @@ export function planOrderInventory(
   products: InventoryProduct[],
   materials: FabricMaterial[],
 ) {
+  const finished = items.filter(
+    (i) => !products.some((p) => p._id === i.productId && onDemand(p)),
+  );
   const shortages = [
-    ...findInventoryShortages(items, products),
+    ...findInventoryShortages(finished, products),
     ...findFabricShortages(items, materials),
   ];
   if (shortages.length) return { shortages, products: [], materials: [] };
   return {
     shortages,
-    products: aggregatePurchasedItems(items).map((item) => {
+    products: aggregatePurchasedItems(finished).map((item) => {
       const product = products.find((p) => p._id === item.productId)!;
       return {
         id: product._id,
         revision: product._rev,
+        ...consumeSizes(
+          product,
+          items.filter(
+            (i) => !i.customization && i.productId === item.productId,
+          ),
+        ),
         stock: calculateRemainingStock(product.stock!, item.quantity),
       };
     }),

@@ -7,6 +7,9 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: [
         "/admin",
+        "/tailors",
+        "/rider",
+        "/insights",
         "/studio",
         "/api/",
         "/webhook/",

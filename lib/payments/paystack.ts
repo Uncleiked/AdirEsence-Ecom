@@ -1,15 +1,24 @@
 import "server-only";
+import { writeClient } from "@/sanity/lib/client";
+import { getPaystackOrderIdentity } from "./paystack-reference";
 
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { PaystackCheckoutMetadata } from "@/lib/validation/checkout";
+import { gatewayFields } from "./paystack-validation";
+import {
+  paystackCheckoutMetadataSchema,
+  type PaystackCheckoutMetadata,
+} from "@/lib/validation/checkout";
 
 const paystackInitializeResponseSchema = z.object({
   status: z.boolean(),
   message: z.string().optional(),
   data: z
     .object({
-      authorization_url: z.string().url(),
+      authorization_url: z
+        .string()
+        .url()
+        .refine((u) => new URL(u).origin === "https://checkout.paystack.com"),
       access_code: z.string(),
       reference: z.string(),
     })
@@ -50,6 +59,12 @@ export async function initializePaystackTransaction({
     throw new Error("PAYSTACK_SECRET_KEY is not configured");
   }
 
+  const snapshot = paystackCheckoutMetadataSchema.parse(metadata);
+  if (
+    snapshot.expectedAmountKobo !== amountKobo ||
+    snapshot.userEmail !== email
+  )
+    throw Error("Inconsistent checkout");
   const reference = `PAY-${Date.now().toString(36).toUpperCase()}-${randomUUID().replaceAll("-", "")}`;
   const callbackUrl = new URL("/api/paystack/callback", baseUrl);
   const cancelUrl = new URL("/shop/declined", baseUrl);
@@ -70,7 +85,7 @@ export async function initializePaystackTransaction({
         reference,
         callback_url: callbackUrl.toString(),
         metadata: {
-          ...metadata,
+          ...gatewayFields(snapshot),
           cancel_action: cancelUrl.toString(),
         },
       }),
@@ -99,6 +114,12 @@ export async function initializePaystackTransaction({
     throw new Error("Paystack returned an unexpected transaction reference");
   }
 
+  const { referenceHash } = getPaystackOrderIdentity(reference);
+  await writeClient.create({
+    _id: "checkout." + referenceHash,
+    _type: "pendingCheckout",
+    snapshot: JSON.stringify(snapshot),
+  });
   return {
     authorizationUrl: result.data.data.authorization_url,
     reference,

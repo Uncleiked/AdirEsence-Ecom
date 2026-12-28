@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { collections } from "@/lib/commerce/categories";
 import { useState, useRef } from "react";
 import { usePathname } from "next/navigation";
 import {
@@ -11,6 +12,7 @@ import {
   Sparkles,
   User,
 } from "lucide-react";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { SignedIn, SignedOut, SignInButton, UserButton } from "@clerk/nextjs";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
@@ -85,17 +87,15 @@ function MenuLinks({
       </div>
       <p className="mb-4 text-sm font-medium">Find your next piece</p>
       <div className="grid grid-cols-2 gap-4 text-sm">
-        {categories
-          .filter((c) => c.slug)
-          .map((c) => (
-            <MotionLink
-              key={c._id}
-              href={`/shop?category=${c.slug}`}
-              onClick={close}
-            >
-              {c.title ?? "Collection"}
-            </MotionLink>
-          ))}
+        {collections(categories).map((c) => (
+          <MotionLink
+            key={c._id}
+            href={`/shop?category=${c.slug}`}
+            onClick={close}
+          >
+            {c.title ?? "Collection"}
+          </MotionLink>
+        ))}
       </div>
       <div className="mt-9 flex flex-wrap gap-5 text-sm">
         <MotionToggle />
@@ -131,6 +131,7 @@ export function Header({
   settings?: SITE_SETTINGS_QUERYResult;
   categories?: ALL_CATEGORIES_QUERYResult;
 }) {
+  const mounted = useHydrated();
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
   const { openCart } = useCartActions();
@@ -242,31 +243,35 @@ export function Header({
               )}
             </button>
             <span className="sf-nav-hide-mobile inline-flex items-center">
-              <SignedIn>
-                <UserButton
-                  afterSwitchSessionUrl="/"
-                  appearance={{ elements: { avatarBox: "h-8 w-8" } }}
-                >
-                  <UserButton.MenuItems>
-                    <UserButton.Link
-                      label="My orders"
-                      labelIcon={<Package className="h-4 w-4" />}
-                      href="/shop/orders"
-                    />
-                  </UserButton.MenuItems>
-                </UserButton>
-              </SignedIn>
-              <SignedOut>
-                <SignInButton mode="modal">
-                  <button
-                    type="button"
-                    className="sf-icon-button"
-                    aria-label="Sign in"
-                  >
-                    <User />
-                  </button>
-                </SignInButton>
-              </SignedOut>
+              {mounted && (
+                <>
+                  <SignedIn>
+                    <UserButton
+                      afterSwitchSessionUrl="/"
+                      appearance={{ elements: { avatarBox: "h-8 w-8" } }}
+                    >
+                      <UserButton.MenuItems>
+                        <UserButton.Link
+                          label="My orders"
+                          labelIcon={<Package className="h-4 w-4" />}
+                          href="/shop/orders"
+                        />
+                      </UserButton.MenuItems>
+                    </UserButton>
+                  </SignedIn>
+                  <SignedOut>
+                    <SignInButton mode="modal">
+                      <button
+                        type="button"
+                        className="sf-icon-button"
+                        aria-label="Sign in"
+                      >
+                        <User />
+                      </button>
+                    </SignInButton>
+                  </SignedOut>
+                </>
+              )}
             </span>
             <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
               <SheetTrigger asChild>

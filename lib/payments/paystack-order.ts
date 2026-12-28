@@ -2,7 +2,10 @@ import "server-only";
 
 import { z } from "zod";
 import { writeClient } from "@/sanity/lib/client";
-import { paystackReturnedMetadataSchema } from "@/lib/payments/paystack-validation";
+import {
+  gatewayReceiptSchema,
+  readCheckoutSnapshot,
+} from "@/lib/payments/paystack-validation";
 import { getPaystackOrderIdentity } from "@/lib/payments/paystack-reference";
 import { FABRIC_MATERIALS_QUERY } from "@/lib/sanity/queries/fabrics";
 import type { FabricMaterial } from "@/lib/customization/fabrics";
@@ -25,7 +28,7 @@ export const paystackSuccessfulTransactionSchema = z
         customer_code: z.string().max(200).optional(),
       })
       .passthrough(),
-    metadata: paystackReturnedMetadataSchema,
+    metadata: gatewayReceiptSchema,
   })
   .passthrough()
   .superRefine((transaction, context) => {
@@ -79,7 +82,7 @@ async function findExistingOrder(
 export async function fulfillPaidOrder(
   data: PaystackSuccessfulTransaction,
 ): Promise<FulfilledOrder> {
-  const { reference, metadata } = data;
+  const { reference } = data;
   const { orderId, orderNumber, referenceHash } =
     getPaystackOrderIdentity(reference);
 
@@ -93,9 +96,25 @@ export async function fulfillPaidOrder(
       };
     }
 
+    // Only fulfil a checkout issued by our own server, even when the gateway charge is genuine.
+    const intent = await writeClient.getDocument<{ snapshot: string }>(
+      "checkout." + referenceHash,
+    );
+    if (!intent?.snapshot) {
+      // The callback may have committed between the two reads and removed the intent.
+      const completed = await findExistingOrder(orderId, reference);
+      if (completed)
+        return {
+          orderId,
+          orderNumber: completed.orderNumber ?? orderNumber,
+          status: completed.status ?? "paid",
+        };
+      throw Error("Missing server checkout");
+    }
+    const metadata = readCheckoutSnapshot(intent.snapshot, data);
     const productIds = metadata.items.map((item) => item.productId);
     const products = await writeClient.fetch<InventoryProduct[]>(
-      `*[_type == "product" && _id in $productIds] { _id, _rev, stock }`,
+      `*[_type == "product" && _id in $productIds] { _id, _rev, stock, sizeStock, customOnly, openOrders }`,
       { productIds },
     );
     const materials = metadata.items.some((item) => item.customization)
@@ -127,6 +146,11 @@ export async function fulfillPaidOrder(
           _type: "reference" as const,
           _ref: item.productId,
         },
+        heightCm: item.heightCm,
+        fulfilment:
+          item.fulfilment || (item.customization ? "custom" : "ready"),
+        colour: item.colour,
+        productName: item.name,
         quantity: item.quantity,
         priceAtPurchase: item.unitPrice,
         ...(item.sizing ? { sizing: item.sizing } : {}),
@@ -145,6 +169,26 @@ export async function fulfillPaidOrder(
       status,
       paymentId: reference,
       paymentProvider: "paystack",
+      deliveryDays: metadata.deliveryDays || 0,
+      deliveryCalculation: metadata.deliveryCalculation,
+      readyDays: metadata.readyDays,
+      customMin: metadata.customMin,
+      customMax: metadata.customMax,
+      trackingEvents: [
+        { _key: "payment", stage: "paid", at: createdAt },
+        ...(hasInventoryIssue
+          ? [{ _key: "stock", stage: "inventory_issue", at: createdAt }]
+          : metadata.items.some(
+                (i) => i.fulfilment === "custom" || i.customization,
+              )
+            ? [{ _key: "queue", stage: "queued", at: createdAt }]
+            : []),
+      ],
+      ...(metadata.items.some(
+        (i) => i.fulfilment === "custom" || i.customization,
+      )
+        ? { tailoringStage: "queued" }
+        : {}),
       shippingFee: metadata.shippingFee,
       serviceCharge: metadata.serviceCharge,
       address: metadata.address,
@@ -164,7 +208,10 @@ export async function fulfillPaidOrder(
       createdAt,
     };
 
-    let transaction = writeClient.transaction().create(order);
+    let transaction = writeClient
+      .transaction()
+      .create(order)
+      .delete(intent._id);
     if (data.customer.customer_code) {
       transaction = transaction.patch(metadata.sanityCustomerId, (patch) =>
         patch.setIfMissing({
@@ -182,7 +229,12 @@ export async function fulfillPaidOrder(
         );
       for (const update of inventory.products)
         transaction = transaction.patch(update.id, (p) =>
-          p.ifRevisionId(update.revision).set({ stock: update.stock }),
+          p.ifRevisionId(update.revision).set({
+            stock: update.stock,
+            ...("sizeStock" in update && update.sizeStock
+              ? { sizeStock: update.sizeStock }
+              : {}),
+          }),
         );
     }
 

@@ -1,4 +1,9 @@
-﻿import Image from "next/image";
+﻿import { DispatchControls } from "@/components/admin/DispatchControls";
+import { riderFor } from "@/lib/commerce/dispatch";
+import { isTailored } from "@/lib/commerce/tracking";
+import { Revision } from "@/components/admin/Operations";
+import { Tracking } from "@/components/app/Tracking";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -11,13 +16,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ORDER_STATUS_SANITY_LIST } from "@/lib/constants/orderStatus";
 import { formatDate, formatPrice } from "@/lib/utils";
 import { ProductSizingDetails } from "@/components/app/ProductSizingDetails";
-import {
-  updateOrderAddressFromForm,
-  updateOrderStatusFromForm,
-} from "@/sanity/lib/admin-actions";
+import { updateOrderAddressFromForm } from "@/sanity/lib/admin-actions";
 import { getOrderById } from "@/sanity/lib/admin-queries";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +34,7 @@ export default async function OrderDetailPage({
   const order = await getOrderById(id);
   if (!order) notFound();
 
-  const statusAction = updateOrderStatusFromForm.bind(null, order._id);
+  const rider = await riderFor(order);
   const addressAction = updateOrderAddressFromForm.bind(null, order._id);
   const subtotal =
     (order.total ?? 0) - (order.shippingFee ?? 0) - (order.serviceCharge ?? 0);
@@ -71,26 +72,25 @@ export default async function OrderDetailPage({
             {formatDate(order.createdAt, "datetime")}
           </p>
         </div>
-        <form action={statusAction} className="flex items-end gap-2">
-          <div className="space-y-1">
-            <Label htmlFor="status">Status</Label>
-            <select
-              id="status"
-              name="status"
-              defaultValue={order.status ?? "paid"}
-              className="h-9 rounded-md border border-zinc-200 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-            >
-              {ORDER_STATUS_SANITY_LIST.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.title}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Button type="submit">Update</Button>
-        </form>
       </div>
-
+      <Tracking order={order} rider={rider} />
+      <DispatchControls
+        key={order._rev}
+        order={{
+          _id: order._id,
+          _rev: order._rev,
+          status: order.status,
+          packageStage: order.packageStage,
+          tailoringStage:
+            order.tailoringStage || (isTailored(order) ? "queued" : undefined),
+          trackingCode: order.trackingCode,
+          courierName: order.courierName,
+          trackingUrl: order.trackingUrl,
+          publicNote: order.publicNote,
+          estimatedDate: order.estimatedDate,
+        }}
+        expires={rider?.expires}
+      />
       <div className="grid gap-6 lg:grid-cols-5 lg:gap-8">
         <div className="space-y-6 lg:col-span-3">
           {order.status === "inventory_issue" && order.inventoryIssue && (
@@ -156,9 +156,22 @@ export default async function OrderDetailPage({
                       )}
                     </div>
                     <p className="mt-1 text-sm text-zinc-500">
-                      Qty: {item.quantity ?? 0} Ã—{" "}
+                      Qty: {item.quantity ?? 0} ×{" "}
                       {formatPrice(item.priceAtPurchase)}
                     </p>
+                    {item.heightCm && (
+                      <p className="text-sm">Height {item.heightCm} cm</p>
+                    )}
+                    {item.fulfilment && (
+                      <p className="text-sm">
+                        {item.fulfilment === "custom"
+                          ? "Made to order"
+                          : "Ready piece"}{" "}
+                        {item.colour &&
+                          !item.customization &&
+                          " · " + item.colour}
+                      </p>
+                    )}
                     {(item.sizing || item.alphaSize || item.customization) && (
                       <ProductSizingDetails
                         sizing={item.sizing}
@@ -232,6 +245,11 @@ export default async function OrderDetailPage({
               </h2>
             </div>
             <form action={addressAction} className="mt-4 space-y-3">
+              <Revision row={order} />
+              <p className="text-xs text-muted-foreground">
+                Saving an address clears the original drop-off pin. The paid
+                fare will stay the same.
+              </p>
               {addressFields.map((field) => (
                 <div key={field.name} className="space-y-1">
                   <Label htmlFor={field.name}>{field.label}</Label>

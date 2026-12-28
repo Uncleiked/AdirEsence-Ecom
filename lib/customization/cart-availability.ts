@@ -1,3 +1,4 @@
+import { available, type Supply } from "../commerce/stock.ts";
 import {
   resolveFabricSelection,
   aggregateFabricDemand,
@@ -8,13 +9,14 @@ import {
 } from "./fabrics.ts";
 
 export interface AvailabilityLine {
+  alphaSize?: string;
   lineId: string;
   productId: string;
   name: string;
   quantity: number;
   customization?: FabricSelection;
 }
-export interface AvailabilityProduct extends FabricProduct {
+export interface AvailabilityProduct extends FabricProduct, Supply {
   stock?: number | null;
   price?: number | null;
 }
@@ -76,10 +78,13 @@ export function assessCartAvailability(
           );
         }
       } else {
-        currentStock = Math.max(0, Math.floor(product.stock || 0));
+        currentStock = available(product, item.alphaSize);
         requested = items
           .filter(
-            (line) => line.productId === item.productId && !line.customization,
+            (line) =>
+              line.productId === item.productId &&
+              !line.customization &&
+              (!product.sizeStock || item.alphaSize === line.alphaSize),
           )
           .reduce((sum, line) => sum + line.quantity, 0);
       }
@@ -87,6 +92,7 @@ export function assessCartAvailability(
     return {
       lineId: item.lineId,
       productId: item.productId,
+      bySize: !!product?.sizeStock && !item.customization,
       currentStock,
       isOutOfStock: currentStock === 0,
       exceedsStock: requested > currentStock,

@@ -204,13 +204,39 @@ export const productType = defineType({
         "Link only other colourways of this same garment. Each colourway has its own photos, price and stock.",
     }),
     defineField({
+      name: "openOrders",
+      title: "Take custom orders without a slot limit",
+      type: "boolean",
+      group: "fit",
+      initialValue: false,
+    }),
+    defineField({
+      name: "customOnly",
+      title: "Made to order · require height",
+      type: "boolean",
+      group: "fit",
+      initialValue: false,
+    }),
+    defineField({
+      name: "sizeStock",
+      title: "Stock per size",
+      type: "object",
+      group: "fit",
+      readOnly: true,
+      description:
+        "Manage the size breakdown and total together in /admin/inventory.",
+      fields: ALPHA_SIZES.map((size) =>
+        defineField({ name: "size" + size, title: size, type: "number" }),
+      ),
+    }),
+    defineField({
       name: "availableSizes",
       title: "Available Letter Sizes",
       type: "array",
       group: "fit",
       description:
-        "For shirts, tops and other letter-sized categories. Leave unset to use the existing full size range. Bottom wear uses the category's measurement form.",
-      initialValue: ["S", "M", "L", "XL"],
+        "For tops, bottoms and other clothing. Leave unset for the full range.",
+      initialValue: [...ALPHA_SIZES],
       of: [
         {
           type: "string",

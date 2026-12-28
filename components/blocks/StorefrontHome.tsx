@@ -1,3 +1,4 @@
+import { collections } from "@/lib/commerce/categories";
 import Image from "@/components/storefront/SanityImage";
 import { HeroSection } from "@/components/blocks/HeroSection";
 import { ProductCard } from "@/components/app/ProductCard";
@@ -18,7 +19,7 @@ export function StorefrontHome({ data }: { data: STOREFRONT_QUERYResult }) {
     products[0];
   const jorts =
     [...products, ...data.products].find((p) => /jorts?/i.test(p.name || "")) ||
-    [...products, ...data.products].find((p) => p.category?.slug === "shorts");
+    [...products, ...data.products].find((p) => p.category?.slug === "jorts");
   const primary =
     (content?.heroProduct?.categorySlug === "shorts" ||
     /jorts?/i.test(content?.heroProduct?.name || "")
@@ -101,30 +102,28 @@ export function StorefrontHome({ data }: { data: STOREFRONT_QUERYResult }) {
             </p>
           </div>
           <div className="sf-category-grid">
-            {data.categories
-              .filter((c) => c.slug)
-              .map((category) => {
-                const src = productImage(category.image, 800);
-                return (
-                  <a
-                    key={category._id}
-                    href={`/shop?category=${category.slug}`}
-                    className="sf-category-card"
-                  >
-                    {src && (
-                      <div className="sf-category-image">
-                        <Image
-                          src={src}
-                          alt={category.title || "Adire collection"}
-                          fill
-                          sizes="(max-width: 767px) 48vw, 33vw"
-                        />
-                      </div>
-                    )}
-                    <h3>{category.title}</h3>
-                  </a>
-                );
-              })}
+            {collections(data.categories).map((category) => {
+              const src = productImage(category.image, 800);
+              return (
+                <a
+                  key={category._id}
+                  href={`/shop?category=${category.slug}`}
+                  className="sf-category-card"
+                >
+                  {src && (
+                    <div className="sf-category-image">
+                      <Image
+                        src={src}
+                        alt={category.title || "Adire collection"}
+                        fill
+                        sizes="(max-width: 767px) 48vw, 33vw"
+                      />
+                    </div>
+                  )}
+                  <h3>{category.title}</h3>
+                </a>
+              );
+            })}
           </div>
         </div>
       </section>

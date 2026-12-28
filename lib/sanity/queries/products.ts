@@ -8,13 +8,16 @@ import { LOW_STOCK_THRESHOLD } from "@/lib/constants/stock";
 /** Common filter conditions for product filtering */
 const PRODUCT_FILTER_CONDITIONS = `
   _type == "product" && catalogVisible != false
-  && ($categorySlug == "" || category->slug.current == $categorySlug)
+  && ($categorySlug == "" || category->slug.current == $categorySlug
+    || ($categorySlug == "bottoms" && category->slug.current in ["trousers","skirts","shorts","jorts","jeans","leggings","joggers","pants","denim-shorts","culottes"])
+    || ($categorySlug == "tops" && category->slug.current in ["shirts","t-shirts","corsets","blouses","tank-tops","singlets","jackets","hoodies"])
+    || ($categorySlug == "accessories" && category->slug.current in ["ties","hats","caps","bags","scarves","belts"]))
   && ($color == "" || color == $color)
   && ($material == "" || material == $material)
   && ($minPrice == 0 || price >= $minPrice)
   && ($maxPrice == 0 || price <= $maxPrice)
   && ($searchQuery == "" || name match $searchQuery + "*" || description match $searchQuery + "*")
-  && ($inStock == false || stock > 0)
+  && ($inStock == false || (price > 0 && (stock > 0 || (customOnly && openOrders && !defined(sizeStock)))))
 `;
 
 /** Projection for filtered product lists (includes multiple images for hover) */
@@ -41,7 +44,7 @@ const FILTERED_PRODUCT_PROJECTION = `{
   },
   material,
   color,
-  stock
+  stock, customOnly, openOrders
 }`;
 
 /** Scoring for relevance-based search */
@@ -166,7 +169,7 @@ export const PRODUCT_BY_SLUG_QUERY = defineQuery(`*[
   "slug": slug.current,
   description,
   details[]{_key, label, value},
-  availableSizes,
+  availableSizes, customOnly, openOrders, sizeStock,
   sizeAndFit,
   careInstructions,
   shippingInformation,
@@ -302,7 +305,7 @@ export const PRODUCTS_BY_IDS_QUERY = defineQuery(`*[
     hotspot
   },
   stock,
-  availableSizes,
+  availableSizes, customOnly, openOrders, sizeStock, color,
   catalogVisible,
   customizationEnabled,
   fabricRequiredMeters,
@@ -376,14 +379,17 @@ export const OUT_OF_STOCK_PRODUCTS_QUERY = defineQuery(`*[
  */
 export const AI_SEARCH_PRODUCTS_QUERY = defineQuery(`*[
   _type == "product" && catalogVisible != false
-  && (name match "*adire*" || category->slug.current in ["shirts", "trousers", "shorts", "jorts", "skirts", "two-piece", "ties", "gowns", "corsets"])
+  && (name match "*adire*" || category->slug.current in ["shirts", "trousers", "shorts", "jorts", "skirts", "two-piece", "ties", "gowns", "corsets","jumpsuits","hats","caps","t-shirts"])
   && (
     $searchQuery == ""
     || name match $searchQuery + "*"
     || description match $searchQuery + "*"
     || category->title match $searchQuery + "*"
   )
-  && ($categorySlug == "" || category->slug.current == $categorySlug)
+  && ($categorySlug == "" || category->slug.current == $categorySlug
+    || ($categorySlug == "bottoms" && category->slug.current in ["trousers","skirts","shorts","jorts","jeans","leggings","joggers","pants","denim-shorts","culottes"])
+    || ($categorySlug == "tops" && category->slug.current in ["shirts","t-shirts","corsets","blouses","tank-tops","singlets","jackets","hoodies"])
+    || ($categorySlug == "accessories" && category->slug.current in ["ties","hats","caps","bags","scarves","belts"]))
   && ($material == "" || material == $material)
   && ($color == "" || color == $color)
   && ($minPrice == 0 || price >= $minPrice)
@@ -410,7 +416,7 @@ export const AI_SEARCH_PRODUCTS_QUERY = defineQuery(`*[
   material,
   color,
   dimensions,
-  stock,
+  stock, customOnly, openOrders,
   featured,
   assemblyRequired
 }`);

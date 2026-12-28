@@ -121,6 +121,45 @@ export function resolveGarmentSizingMode(
   return SLUG_MODE_FALLBACKS[category.slug?.toLowerCase() ?? ""] ?? "none";
 }
 
+/** Old measurement modes are still used when displaying historical orders. */
+export function purchaseSizing(category?: CategorySizingInput | null) {
+  const slug = category?.slug || "";
+  if (
+    [
+      "accessories",
+      "ties",
+      "hats",
+      "caps",
+      "belts",
+      "bags",
+      "scarves",
+    ].includes(slug)
+  )
+    return "none";
+  return !!SLUG_MODE_FALLBACKS[slug] ||
+    resolveGarmentSizingMode(category) !== "none" ||
+    [
+      "tops",
+      "bottoms",
+      "jumpsuits",
+      "gowns",
+      "two-piece",
+      "dresses",
+      "tank-tops",
+      "singlets",
+      "corsets",
+      "blouses",
+      "hoodies",
+      "jackets",
+      "jeans",
+      "leggings",
+      "joggers",
+      "culottes",
+    ].includes(slug)
+    ? "alpha"
+    : "none";
+}
+
 export function getLengthType(
   mode: RequiredGarmentSizingMode,
 ): GarmentLengthType {
@@ -228,9 +267,9 @@ export function validateProductSizing(
 ): string[] {
   if (requiredMode === "alpha") {
     const errors: string[] = [];
-    if (!alphaSize) errors.push("Choose a shirt size");
+    if (!alphaSize) errors.push("Choose a letter size");
     if (alphaSize && !ALPHA_SIZES.includes(alphaSize)) {
-      errors.push("Choose a valid shirt size");
+      errors.push("Choose a valid letter size");
     }
     if (
       alphaSize &&
@@ -253,8 +292,11 @@ export function createCartLineId(
   sizing?: GarmentSizing,
   alphaSize?: AlphaSize,
   customization?: { materialId: string },
+  heightCm?: number,
 ): string {
-  const suffix = customization ? `:fabric:${customization.materialId}` : "";
+  const suffix =
+    (customization ? `:fabric:${customization.materialId}` : "") +
+    (heightCm != null ? `:height:${heightCm}` : "");
   if (alphaSize) return `${productId}:alpha:${alphaSize}${suffix}`;
   if (!sizing) return `${productId}${suffix}`;
 

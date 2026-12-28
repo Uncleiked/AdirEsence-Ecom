@@ -2,7 +2,7 @@ export interface FabricPattern {
   _id: string;
   name: string;
   slug: string;
-  textureUrl: string;
+  textureUrl: string | null;
   enabled: boolean;
 }
 
@@ -103,7 +103,8 @@ export function describeFabric(
     product.originalColorHex
       ? { originalColorHex: product.originalColorHex }
       : {}),
-    ...(material.pattern._id !== product.previewPatternId
+    ...(material.pattern._id !== product.previewPatternId &&
+    material.pattern.textureUrl
       ? { textureUrl: material.pattern.textureUrl }
       : {}),
     fabricUsageCm: metresToCentimetres(product.fabricRequiredMeters) || 0,

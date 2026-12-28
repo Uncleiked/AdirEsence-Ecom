@@ -1,3 +1,4 @@
+import { collections } from "@/lib/commerce/categories";
 import type { Metadata } from "next";
 import { sanityFetch } from "@/sanity/lib/live";
 import {
@@ -69,10 +70,14 @@ export default async function ShopPage({ searchParams }: Props) {
       sanityFetch({ query: ALL_CATEGORIES_QUERY }),
       sanityFetch({ query: FEATURED_PRODUCTS_QUERY }),
     ]);
-  const active = categories.find((category) => category.slug === categorySlug);
+  const active = collections(categories)
+    .flatMap((g) => [{ slug: g.slug, title: g.title }, ...g.children])
+    .find((c) => c.slug === categorySlug);
   return (
     <>
-      <FeaturedCarousel products={featured} />
+      {!categorySlug && !searchQuery && (
+        <FeaturedCarousel products={featured} />
+      )}
       <div className="sf-width sf-shop-heading">
         <h1 className="sf-display">{active?.title || "The collection."}</h1>
         <p>Heritage patterns. Everyday pieces. All you.</p>

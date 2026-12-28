@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { sanityFetch } from "@/sanity/lib/live";
 import { CUSTOMER_CARE_PAGE_QUERY } from "@/lib/sanity/queries/storefront";
-import { SITE_SETTINGS_QUERY } from "@/lib/sanity/queries/landing";
+import { FitChart } from "./SizeGuide";
 import { ProductAccordion } from "@/components/storefront/ProductAccordion";
 import { MotionLink } from "@/components/storefront/MotionLink";
-import { formatPrice } from "@/lib/utils";
 import { pageMetadata } from "@/lib/seo";
 
 export async function careMetadata(
@@ -44,11 +43,11 @@ const defaults: Record<
     sections: [
       {
         heading: "How do I choose a size?",
-        body: "Choose a letter size for shirts, tops and matching sets. For trousers, jorts and skirts, choose a fit and enter your natural waist, hip / seat and the length requested on the product page. You can use inches or centimetres.",
+        body: "Choose a letter size for tops and bottoms. Refer to the size guide and include your height for custom work.",
       },
       {
         heading: "Can I order the same piece in different sizes?",
-        body: "Yes. Add the piece once with the first size or set of measurements, then choose the next size and add it again. Each version appears as a separate item in your bag and order.",
+        body: "Yes. Add the piece once with the first size and height, then choose the next size and add it again. Each version appears as a separate item in your bag and order.",
       },
       {
         heading: "How do I pay?",
@@ -56,11 +55,11 @@ const defaults: Record<
       },
       {
         heading: "Where can I see my order?",
-        body: "Sign in with the account you used at checkout and open My orders. Your order includes the pieces, sizes and measurements you selected.",
+        body: "Sign in with the account you used at checkout and open My orders. Open an order for your fit details, expected arrival, packing or tailoring progress, courier link and any updates from your rider.",
       },
       {
         heading: "How is delivery calculated?",
-        body: "The delivery charge depends on your destination. You can see the charge and complete order total before continuing to payment.",
+        body: "In Lagos, we apply a dispatch fee and a charge per started kilometre, subject to a minimum. We use a driving route when available or your neighbourhood estimate. Elsewhere in Africa we use destination rates. Check the total before paying.",
       },
       {
         heading: "How do I request a return or get help?",
@@ -95,28 +94,7 @@ const defaults: Record<
     title: "Find your fit.",
     introduction:
       "A good fit starts with the right measurements. Check the fit notes on each piece, and use the guide below when ordering.",
-    sections: [
-      {
-        heading: "Shirts, tops & matching sets",
-        body: "Choose one of the letter sizes shown on the product page. Available sizes are set for each piece. Select your size before adding it to your bag. If you need exact garment measurements, contact us before choosing.",
-      },
-      {
-        heading: "Trousers",
-        body: "Choose your fit, then enter your natural waist, hip / seat and inside-leg length. Measure the inside leg from the crotch down to the ankle.",
-      },
-      {
-        heading: "Jorts & shorts",
-        body: "Enter your natural waist, hip / seat and shorts inseam. Measure from the crotch down the inside seam to the hem you would like. Shorts use a shorter inseam than trousers.",
-      },
-      {
-        heading: "Skirts",
-        body: "Enter your natural waist, hip and skirt length. Measure the length from your natural waist down to your desired hem. Skirts do not use an inside-leg measurement.",
-      },
-      {
-        heading: "Taking your measurements",
-        body: "Use a soft measuring tape and keep it horizontal for waist and hip measurements. Measure your natural waist and the fullest part of your hips / seat. Select inches or centimetres before entering your values. Changing units clears the fields to prevent mixing units.",
-      },
-    ],
+    sections: [],
   },
   privacy: {
     title: "Your privacy.",
@@ -148,7 +126,7 @@ const defaults: Record<
     sections: [
       {
         heading: "Product information and sizing",
-        body: "Review the photographs, product details and fit notes before ordering. Choose a letter size for tops or enter the requested measurements for bottom wear. Check the size and measurements again in your bag.",
+        body: "Review the photographs, product details and fit notes before ordering. Choose a letter size for tops and bottoms. Check the size and measurements again in your bag.",
       },
       {
         heading: "Prices and checkout",
@@ -163,18 +141,12 @@ const defaults: Record<
 };
 
 export async function CustomerCarePage({ page }: { page: CarePage }) {
-  const [{ data: content }, { data: settings }] = await Promise.all([
-    sanityFetch({ query: CUSTOMER_CARE_PAGE_QUERY, params: { page } }),
-    sanityFetch({ query: SITE_SETTINGS_QUERY }),
-  ]);
+  const { data: content } = await sanityFetch({
+    query: CUSTOMER_CARE_PAGE_QUERY,
+    params: { page },
+  });
   const fallback = defaults[page];
   const sections = content?.sections?.filter((s) => s.heading && s.body) || [];
-  const rows = [
-    { label: "Lagos", price: settings?.shippingLagos },
-    { label: "Rest of Nigeria", price: settings?.shippingRestOfNigeria },
-    { label: "Other African countries", price: settings?.shippingAfrica },
-    { label: "International", price: settings?.shippingInternational },
-  ].filter((row) => typeof row.price === "number");
   return (
     <div className="sf-width pb-20">
       <section className="sf-page-hero">
@@ -201,64 +173,40 @@ export async function CustomerCarePage({ page }: { page: CarePage }) {
       </nav>
       <div className="sf-reading">
         {page === "size-guide" && (
-          <div className="mb-8">
-            <h2 className="text-xl">
-              Different pieces. The right measurements.
-            </h2>
-            <table className="sf-standard-table">
-              <thead>
-                <tr>
-                  <th scope="col">Piece</th>
-                  <th scope="col">What you select</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <th scope="row">Shirts & tops</th>
-                  <td>Available letter size</td>
-                </tr>
-                <tr>
-                  <th scope="row">Trousers</th>
-                  <td>Waist, hip / seat, inside leg</td>
-                </tr>
-                <tr>
-                  <th scope="row">Jorts & shorts</th>
-                  <td>Waist, hip / seat, shorts inseam</td>
-                </tr>
-                <tr>
-                  <th scope="row">Skirts</th>
-                  <td>Waist, hip, waist-to-hem length</td>
-                </tr>
-              </tbody>
-            </table>
+          <div className="mb-10">
+            <FitChart />
           </div>
         )}
-        {page === "shipping-returns" && rows.length > 0 && (
-          <div className="mb-8">
-            <h2 className="text-xl">Current delivery charges</h2>
-            <table className="sf-standard-table">
-              <thead>
-                <tr>
-                  <th scope="col">Destination</th>
-                  <th scope="col">Delivery fee</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.label}>
-                    <th scope="row">{row.label}</th>
-                    <td>{formatPrice(row.price)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="sf-size-help">
-              Your final delivery fee is confirmed with your address at
-              checkout.
+        {page === "privacy" && (
+          <p className="mb-6">
+            We count visits, clicks, product views and bag additions using a
+            daily browser identifier. Only aggregate trends and product details
+            are used for AI analysis. We share delivery locations with our
+            routing service when calculating a route. Assigned tailors see
+            garment and fit details for custom work. If you opt in at checkout,
+            we store a rounded drop-off location to compare with rider updates.
+            We show approximate distance, and remove the pin from the order when
+            it closes.
+          </p>
+        )}
+        {page === "shipping-returns" && (
+          <div className="mb-8 space-y-3">
+            <h2 className="text-xl">Delivery from Ifako-Gbagada, Lagos</h2>
+            <p>
+              We deliver within Africa. Check your address at checkout for a
+              quote in naira. For Lagos, select your exact neighbourhood.
+              Contact us if your area needs a confirmed rate. The estimate at
+              checkout includes extra transit days. Orders with any tailored
+              piece use the longer tailoring window.
+            </p>
+            <p>
+              Need an unavailable size or fabric? Request a check on the product
+              page. Follow our reply under My orders within 7 days. There is no
+              payment for a request.
             </p>
           </div>
         )}
-        {(sections.length
+        {(page !== "size-guide" && sections.length
           ? sections.map((section) => ({
               heading: section.heading!,
               body: section.body!,

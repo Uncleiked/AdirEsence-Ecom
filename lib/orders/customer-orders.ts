@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 
 import { writeClient } from "@/sanity/lib/client";
 import {
@@ -40,11 +41,20 @@ export async function getCustomerOrderById(
 ): Promise<ORDER_BY_ID_QUERYResult> {
   if (!clerkUserId || !SANITY_DOCUMENT_ID_PATTERN.test(id)) return null;
 
-  const order = await writeClient.fetch<ORDER_BY_ID_QUERYResult>(
+  let order = await writeClient.fetch<ORDER_BY_ID_QUERYResult>(
     ORDER_BY_ID_QUERY,
-    { id },
+    { id, clerkUserId },
     privateOrderFetchOptions,
   );
 
+  if (!order && !id.includes(".")) {
+    // Keep receipts linked when a root-level legacy order is moved to a private ID.
+    const privateId = "legacy." + createHash("sha256").update(id).digest("hex");
+    order = await writeClient.fetch<ORDER_BY_ID_QUERYResult>(
+      ORDER_BY_ID_QUERY,
+      { id: privateId, clerkUserId },
+      privateOrderFetchOptions,
+    );
+  }
   return order?.clerkUserId === clerkUserId ? order : null;
 }

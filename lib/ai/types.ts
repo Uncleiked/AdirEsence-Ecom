@@ -15,7 +15,13 @@ export interface SearchProduct {
   color: string | null;
   dimensions: string | null;
   stockCount: number;
-  stockStatus: "in_stock" | "low_stock" | "out_of_stock" | "unknown";
+  stockStatus:
+    | "in_stock"
+    | "low_stock"
+    | "out_of_stock"
+    | "unknown"
+    | "made_to_order"
+    | "on_request";
   stockMessage: string;
   featured: boolean;
   assemblyRequired: boolean;

@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import Image from "@/components/storefront/SanityImage";
 import { useRouter } from "next/navigation";
@@ -12,7 +12,6 @@ import {
   CreditCard,
   CheckCircle,
   Truck,
-  Info,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,48 +22,17 @@ import { useCartItems, useTotalPrice } from "@/lib/store/cart-store-provider";
 import { useCartStock } from "@/lib/hooks/useCartStock";
 import { createCheckoutSession } from "@/lib/actions/checkout";
 import { ProductSizingDetails } from "@/components/app/ProductSizingDetails";
-import { GarmentPreview } from "@/components/storefront/GarmentPreview";
-import { calculateShippingFee } from "@/lib/constants/payment";
-
-interface CheckoutClientProps {
-  settings: {
-    shippingLagos?: number | null;
-    shippingRestOfNigeria?: number | null;
-    shippingAfrica?: number | null;
-    shippingInternational?: number | null;
-  } | null;
-}
-
-const COUNTRIES = [
-  {
-    group: "Africa",
-    items: [
-      { code: "NG", name: "Nigeria" },
-      { code: "GH", name: "Ghana" },
-      { code: "KE", name: "Kenya" },
-      { code: "ZA", name: "South Africa" },
-      { code: "EG", name: "Egypt" },
-      { code: "RW", name: "Rwanda" },
-      { code: "SN", name: "Senegal" },
-    ],
-  },
-  {
-    group: "International",
-    items: [
-      { code: "US", name: "United States" },
-      { code: "GB", name: "United Kingdom" },
-      { code: "CA", name: "Canada" },
-      { code: "AU", name: "Australia" },
-      { code: "DE", name: "Germany" },
-      { code: "FR", name: "France" },
-      { code: "ES", name: "Spain" },
-      { code: "IT", name: "Italy" },
-      { code: "NL", name: "Netherlands" },
-    ],
-  },
-];
-
-export function CheckoutClient({ settings }: CheckoutClientProps) {
+import { deliveryQuote } from "@/lib/actions/delivery";
+import { states, countries, type Quote } from "@/lib/commerce/delivery";
+export function CheckoutClient({
+  testMode,
+  areas,
+  routes,
+}: {
+  testMode: boolean;
+  areas: string[];
+  routes: boolean;
+}) {
   const router = useRouter();
   const items = useCartItems();
   const subtotal = useTotalPrice();
@@ -84,30 +52,63 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
     country: "NG",
   });
 
+  const [pin, setPin] = useState<{ lat: number; lng: number }>();
+  const [gps, locate] = useState("");
+  const attempt = useRef(0);
+  const lagos = formData.country === "NG" && formData.state === "Lagos";
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [paymentError, setPaymentError] = useState<string | null>(null);
 
-  // Default rates fallback
-  const rates = useMemo(
-    () => ({
-      shippingLagos: settings?.shippingLagos ?? 50,
-      shippingRestOfNigeria: settings?.shippingRestOfNigeria ?? 10_000,
-      shippingAfrica: settings?.shippingAfrica ?? 20_000,
-      shippingInternational: settings?.shippingInternational ?? 50_000,
-    }),
-    [settings],
-  );
-
-  const shippingFee = formData.country
-    ? calculateShippingFee(formData.country, formData.state, rates)
-    : 0;
-  const total = subtotal + shippingFee;
+  const [retry, refresh] = useState(0);
+  const { country, state, city, line1, postcode } = formData;
+  const [result, setResult] = useState<{
+    key: string;
+    quote?: Quote;
+    error?: string;
+  }>();
+  const key = JSON.stringify({ country, state, city, line1, postcode, retry });
+  const ready = !!(line1.trim() && city.trim() && state.trim());
+  useEffect(() => {
+    if (!ready) return;
+    let stale = false;
+    const timer = setTimeout(() => {
+      deliveryQuote({ country, state, city, line1, postcode })
+        .then((r) => {
+          if (!stale) setResult({ ...r, key });
+        })
+        .catch(() => {
+          if (!stale)
+            setResult({ key, error: "Delivery quote failed. Try again." });
+        });
+    }, 600);
+    return () => {
+      stale = true;
+      clearTimeout(timer);
+    };
+  }, [key, country, state, city, line1, postcode, ready]);
+  const quote = result?.key === key ? result.quote : undefined;
+  const total = subtotal + (quote?.fee || 0);
 
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>,
   ) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    if (
+      ["line1", "state", "line2", "country", "city", "postcode"].includes(name)
+    ) {
+      attempt.current++;
+      setPin(undefined);
+      locate("");
+    }
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+      ...(name === "country"
+        ? { state: "", city: "", postcode: "" }
+        : name === "state" && country === "NG"
+          ? { city: "" }
+          : {}),
+    }));
     if (formErrors[name]) {
       setFormErrors((prev) => ({ ...prev, [name]: "" }));
     }
@@ -125,8 +126,6 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
     if (!formData.line1.trim()) errors.line1 = "Address is required";
     if (!formData.city.trim()) errors.city = "City is required";
     if (!formData.state.trim()) errors.state = "State/Region is required";
-    if (!formData.postcode.trim())
-      errors.postcode = "Postcode/Zip code is required";
     if (!formData.country) errors.country = "Country is required";
 
     setFormErrors(errors);
@@ -144,25 +143,20 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
       return;
     }
 
+    if (!quote || isPending || isStockLoading || hasStockIssues) return;
     startTransition(async () => {
-      const result = await createCheckoutSession(items, {
-        name: formData.name,
-        email: formData.email,
-        phone: formData.phone,
-        line1: formData.line1,
-        line2: formData.line2,
-        city: formData.city,
-        state: formData.state,
-        postcode: formData.postcode,
-        country: formData.country,
-      });
-
+      const result = await createCheckoutSession(
+        items,
+        { ...formData, dropoff: pin },
+        quote.fee,
+      );
       if (result.success && result.url) {
         // Redirect to gateway checkout url
         router.push(result.url);
       } else {
         const errMsg = result.error ?? "Checkout failed";
         setPaymentError(errMsg);
+        refresh((n) => n + 1);
         toast.error("Checkout Error", {
           description: errMsg,
         });
@@ -207,7 +201,7 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
         </div>
         <div className="hidden sm:flex items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50/50 px-3 py-1.5 text-xs font-medium text-emerald-800 dark:border-emerald-950/30 dark:bg-emerald-950/20 dark:text-emerald-300">
           <CheckCircle className="h-4 w-4 text-emerald-600" />
-          Secure checkout verified
+          Checkout with Paystack
         </div>
       </div>
 
@@ -362,14 +356,10 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                     autoComplete="country"
                     className="flex h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm ring-offset-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:border-zinc-800 dark:bg-zinc-950 dark:ring-offset-zinc-950 dark:focus-visible:ring-zinc-300"
                   >
-                    {COUNTRIES.map((group) => (
-                      <optgroup key={group.group} label={group.group}>
-                        {group.items.map((item) => (
-                          <option key={item.code} value={item.code}>
-                            {item.name}
-                          </option>
-                        ))}
-                      </optgroup>
+                    {countries.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.name}
+                      </option>
                     ))}
                   </select>
                   {formErrors.country && (
@@ -396,25 +386,18 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                       className="flex h-10 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm ring-offset-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-950 focus-visible:ring-offset-2 dark:border-zinc-800 dark:bg-zinc-950 dark:ring-offset-zinc-950 dark:focus-visible:ring-zinc-300"
                     >
                       <option value="">Select State</option>
-                      <option value="Lagos">
-                        Lagos State (â‚¦50 Delivery)
-                      </option>
-                      <option value="Abuja">Abuja (â‚¦10,000 Delivery)</option>
-                      <option value="Rivers">
-                        Rivers (â‚¦10,000 Delivery)
-                      </option>
-                      <option value="Oyo">Oyo (â‚¦10,000 Delivery)</option>
-                      <option value="Kano">Kano (â‚¦10,000 Delivery)</option>
-                      <option value="Other">
-                        Other Nigeria State (â‚¦10,000 Delivery)
-                      </option>
+                      {states.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
                     </select>
                   ) : (
                     <Input
                       id="state"
                       name="state"
                       type="text"
-                      placeholder="e.g. California / Greater London"
+                      placeholder="e.g. Greater Accra"
                       autoComplete="address-level1"
                       value={formData.state}
                       onChange={handleInputChange}
@@ -435,18 +418,52 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                     htmlFor="city"
                     className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
                   >
-                    City <span className="text-red-500">*</span>
+                    {lagos ? "Neighbourhood" : "City"}{" "}
+                    <span className="text-red-500">*</span>
                   </Label>
-                  <Input
-                    id="city"
-                    name="city"
-                    type="text"
-                    placeholder="Ikeja"
-                    autoComplete="address-level2"
-                    value={formData.city}
-                    onChange={handleInputChange}
-                    className={`rounded-lg ${formErrors.city ? "border-red-500 focus-visible:ring-red-500" : ""}`}
-                  />
+                  {lagos && !routes ? (
+                    <select
+                      id="city"
+                      name="city"
+                      className="flex h-10 w-full rounded-lg border px-3 text-sm bg-background"
+                      value={city}
+                      onChange={handleInputChange}
+                    >
+                      <option value="">Choose neighbourhood</option>
+                      {areas.map((a) => (
+                        <option key={a} value={a}>
+                          {a}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <Input
+                      id="city"
+                      list={lagos ? "lagos-areas" : undefined}
+                      name="city"
+                      type="text"
+                      placeholder="Ikeja"
+                      autoComplete="address-level2"
+                      value={formData.city}
+                      onChange={handleInputChange}
+                      className={`rounded-lg ${formErrors.city ? "border-red-500 focus-visible:ring-red-500" : ""}`}
+                    />
+                  )}
+                  {lagos && (
+                    <>
+                      <datalist id="lagos-areas">
+                        {areas.map((a) => (
+                          <option key={a} value={a} />
+                        ))}
+                      </datalist>
+                      <p className="text-xs">
+                        Select your exact area, e.g. Lekki Phase 1 or Ajah.{" "}
+                        <Link href="/contact" className="underline">
+                          Area missing? Request a rate.
+                        </Link>
+                      </p>
+                    </>
+                  )}
                   {formErrors.city && (
                     <p className="text-xs text-red-500 font-medium">
                       {formErrors.city}
@@ -459,7 +476,7 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                     htmlFor="postcode"
                     className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
                   >
-                    Postcode / ZIP <span className="text-red-500">*</span>
+                    Postcode / ZIP (optional)
                   </Label>
                   <Input
                     id="postcode"
@@ -480,6 +497,51 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
               </div>
             </div>
           </div>
+          <div className="space-y-2 rounded-xl border p-4 mt-4 text-sm">
+            <p className="font-semibold">Arrival updates · optional</p>
+            <p>
+              Only share if you’re at the delivery address. We’ll store a
+              rounded location to show when a participating rider is nearby.
+              Your typed address sets the fare.
+            </p>
+            <button
+              type="button"
+              className="underline underline-offset-4 font-medium"
+              disabled={gps === "Locating…"}
+              onClick={() => {
+                if (pin) {
+                  setPin(undefined);
+                  locate("");
+                  return;
+                }
+                const id = ++attempt.current;
+                const fail = () => {
+                  if (id === attempt.current)
+                    locate(
+                      "Unable to get a precise location. You can still order and track delivery.",
+                    );
+                };
+                if (!navigator.geolocation) return fail();
+                locate("Locating…");
+                navigator.geolocation.getCurrentPosition(
+                  ({ coords: c }) => {
+                    if (id !== attempt.current) return;
+                    if (c.accuracy > 150) return fail();
+                    setPin({
+                      lat: +c.latitude.toFixed(3),
+                      lng: +c.longitude.toFixed(3),
+                    });
+                    locate("Delivery location set for this order.");
+                  },
+                  fail,
+                  { enableHighAccuracy: true, timeout: 12000 },
+                );
+              }}
+            >
+              {pin ? "Remove location" : "Use current location"}
+            </button>
+            <p role="status">{gps}</p>
+          </div>
         </form>
 
         {/* Right Column: Order & Pricing Summary */}
@@ -495,22 +557,13 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                 <div key={item.lineId} className="py-3 flex items-center gap-3">
                   <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded bg-zinc-50 dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800">
                     {item.image ? (
-                      item.customization ? (
-                        <GarmentPreview
-                          source={item.image}
-                          selection={item.customization}
-                          alt={`${item.name}, ${item.customization.patternName}, ${item.customization.colorName}`}
-                          resolution={160}
-                        />
-                      ) : (
-                        <Image
-                          src={item.image}
-                          alt={item.name}
-                          fill
-                          className="object-contain"
-                          sizes="40px"
-                        />
-                      )
+                      <Image
+                        src={item.image}
+                        alt={item.name}
+                        fill
+                        className="object-contain"
+                        sizes="40px"
+                      />
                     ) : (
                       <div className="flex h-full items-center justify-center text-[8px] text-zinc-400">
                         No image
@@ -522,8 +575,16 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                       {item.name}
                     </p>
                     <p className="text-[10px] text-zinc-400">
-                      Qty: {item.quantity} â€¢ {formatPrice(item.price)} each
+                      Qty: {item.quantity} · {formatPrice(item.price)} each
                     </p>
+                    {item.heightCm && (
+                      <p className="text-xs">Height {item.heightCm} cm</p>
+                    )}
+                    {item.customization && (
+                      <p className="text-xs">
+                        Custom fabric · pattern differs from photograph
+                      </p>
+                    )}
                     {(item.sizing || item.alphaSize || item.customization) && (
                       <ProductSizingDetails
                         sizing={item.sizing}
@@ -554,48 +615,62 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
 
               <div className="flex justify-between items-center">
                 <span className="text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
-                  Transportation Fee
-                  <span className="group relative cursor-pointer text-zinc-400 hover:text-zinc-600">
-                    <Info className="h-3.5 w-3.5" />
-                    <span className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 hidden group-hover:block w-48 rounded bg-zinc-900 p-2 text-[10px] font-normal leading-normal text-white shadow dark:bg-zinc-800">
-                      Lagos: â‚¦50 â€¢ Other NG: â‚¦10k â€¢ Africa: â‚¦20k â€¢
-                      Intl: â‚¦50k
-                    </span>
-                  </span>
+                  Delivery
                 </span>
-                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                  {shippingFee > 0 ? (
-                    formatPrice(shippingFee)
-                  ) : (
-                    <span className="text-xs text-orange-600">Calculated</span>
-                  )}
-                </span>
+                <strong>{quote ? formatPrice(quote.fee) : "Pending"}</strong>
               </div>
-
-              {/* Gateway badge */}
-              <div className="pt-2">
-                <div className="flex items-center justify-between rounded-lg border border-zinc-100 bg-zinc-50/50 p-2.5 dark:border-zinc-800/40 dark:bg-zinc-900/30">
-                  <div className="flex flex-col">
-                    <span className="text-[10px] uppercase font-bold text-zinc-400">
-                      Gateway Route
-                    </span>
-                    <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-300">
-                      Paystack (all destinations)
-                    </span>
+              <div
+                aria-live="polite"
+                className="space-y-2 rounded-xl bg-emerald-950/5 dark:bg-emerald-400/10 p-4 text-sm leading-relaxed"
+              >
+                <p>
+                  {quote
+                    ? quote.method
+                    : !ready
+                      ? "Enter your full delivery address for a quote."
+                      : result?.key === key
+                        ? result.error
+                        : "Calculating delivery…"}
+                </p>
+                {ready && !quote && result?.key === key && (
+                  <div className="flex gap-5">
+                    <button
+                      type="button"
+                      onClick={() => refresh((n) => n + 1)}
+                      className="underline"
+                    >
+                      Retry
+                    </button>
+                    <Link href="/contact" className="underline">
+                      Contact us
+                    </Link>
                   </div>
-                  <span className="inline-flex items-center rounded border border-sky-100 bg-sky-50 px-2 py-0.5 text-[10px] font-bold uppercase text-sky-700 dark:border-sky-900/30 dark:bg-sky-950/20 dark:text-sky-300">
-                    Paystack
-                  </span>
-                </div>
+                )}
+                {quote && (
+                  <p>
+                    <strong className="block mb-2">{quote.calculation}</strong>
+                    Allow about {quote.readyDays + quote.days} days for ready
+                    pieces or {quote.customMin + quote.days}–
+                    {quote.customMax + quote.days} days if your order includes
+                    tailoring.
+                  </p>
+                )}
+                <p>
+                  You pay for the pieces plus delivery. We cover Paystack
+                  processing fees. African addresses only. Payments are in NGN.
+                  To pay with OPay, choose Bank, then OPay if available.
+                </p>
+                {testMode && (
+                  <p className="font-bold text-amber-700">Test payments only</p>
+                )}
               </div>
-
               <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 pt-4">
                 <div className="flex justify-between text-base font-bold">
                   <span className="text-zinc-900 dark:text-zinc-100">
                     Total
                   </span>
                   <span className="text-zinc-900 dark:text-zinc-100 text-lg">
-                    {formatPrice(total)}
+                    {quote ? formatPrice(total) : "Awaiting quote"}
                   </span>
                 </div>
               </div>
@@ -606,6 +681,7 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
               <Button
                 onClick={handleCheckoutSubmit}
                 disabled={
+                  !quote ||
                   hasStockIssues ||
                   isStockLoading ||
                   isPending ||
@@ -622,7 +698,9 @@ export function CheckoutClient({ settings }: CheckoutClientProps) {
                 ) : (
                   <>
                     <CreditCard className="mr-2 h-5 w-5" />
-                    Pay {formatPrice(total)} with Paystack
+                    {quote
+                      ? "Pay " + formatPrice(total) + " with Paystack"
+                      : "Awaiting delivery quote"}
                   </>
                 )}
               </Button>

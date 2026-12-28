@@ -1,0 +1,155 @@
+export const stages = ["queued", "cutting", "sewing", "ready"] as const;
+export const stageName = {
+  queued: "With the tailor",
+  cutting: "Cutting",
+  sewing: "Sewing",
+  ready: "Tailoring complete",
+};
+export const labels = {
+  paid: "Payment received",
+  inventory_issue: "Stock check",
+  ...stageName,
+  packing: "Being packed",
+  packed: "Awaiting pickup",
+  shipped: "With courier",
+  nearby: "Rider nearby",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+  refunded: "Refunded",
+} as const;
+export type Step = keyof typeof labels;
+export type Timeline = {
+  readyDays?: number | null;
+  customMin?: number | null;
+  customMax?: number | null;
+  packageStage?: string | null;
+  trackingUpdatedAt?: string | null;
+  trackingEvents?: { stage?: string | null; at?: string | null }[] | null;
+  courierName?: string | null;
+  trackingUrl?: string | null;
+  publicNote?: string | null;
+  deliveryCalculation?: string | null;
+  createdAt?: string | null;
+  status?: string | null;
+  deliveryDays?: number | null;
+  tailoringStage?: string | null;
+  trackingCode?: string | null;
+  estimatedDate?: string | null;
+  items?: Array<{ fulfilment?: string | null; customization?: unknown }> | null;
+};
+export function estimate(o: Timeline) {
+  if (o.status === "delivered") return "Delivered";
+  if (o.status === "cancelled" || o.status === "refunded") return "Closed";
+  if (o.status === "inventory_issue") return "Stock check in progress";
+  const custom = isTailored(o);
+  const d = Date.parse(o.createdAt || "");
+  const fmt = (ms: number) =>
+    new Date(ms).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      timeZone: "Africa/Lagos",
+    });
+  const date = (days: number) =>
+    fmt(d + (days + (o.deliveryDays || 0)) * 86400000);
+  if (o.estimatedDate && Number.isFinite(Date.parse(o.estimatedDate)))
+    return fmt(Date.parse(o.estimatedDate));
+  if (!Number.isFinite(d)) return "Awaiting an update";
+  return custom
+    ? date(o.customMin ?? 7) + " – " + date(o.customMax ?? 14)
+    : date(o.readyDays ?? 3);
+}
+
+export function isTailored(o: Timeline) {
+  return Boolean(
+    o.tailoringStage ||
+    o.items?.some((i) => i.fulfilment === "custom" || i.customization),
+  );
+}
+export function currentStep(o: Timeline): Step {
+  if (
+    o.status === "delivered" ||
+    o.status === "cancelled" ||
+    o.status === "refunded" ||
+    o.status === "inventory_issue"
+  )
+    return o.status;
+  if (o.status === "shipped")
+    return o.packageStage === "nearby" ? "nearby" : "shipped";
+  if (o.packageStage === "packing" || o.packageStage === "packed")
+    return o.packageStage;
+  return isTailored(o)
+    ? (stages.find((s) => s === o.tailoringStage) ?? "queued")
+    : "paid";
+}
+export function stepsFor(o: Timeline): Step[] {
+  return [
+    "paid",
+    ...(o.status === "inventory_issue" ? ["inventory_issue" as const] : []),
+    ...(isTailored(o) ? stages : []),
+    "packing",
+    "packed",
+    "shipped",
+    "nearby",
+    "delivered",
+  ];
+}
+// Payment is recorded only by the gateway. Store staff handle the steps after it.
+export function dispatchOptions(o: Timeline): Step[] {
+  const step = currentStep(o);
+  if (!["inventory_issue", "paid", "shipped"].includes(o.status || ""))
+    return [];
+  if (step === "inventory_issue")
+    return [step, isTailored(o) ? "queued" : "paid", "cancelled"];
+  if (step === "shipped" || step === "nearby")
+    return ["shipped", "nearby", "delivered", "cancelled"];
+  if (step === "queued" || step === "cutting" || step === "sewing")
+    return [step, "cancelled"];
+  return [
+    ...new Set<Step>([step, "packing", "packed", "shipped", "cancelled"]),
+  ];
+}
+export function dispatchUpdate(o: Timeline, next: Step) {
+  if (!dispatchOptions(o).includes(next))
+    throw Error("Unavailable delivery stage");
+  const status =
+    next === "nearby"
+      ? "shipped"
+      : ["delivered", "shipped", "cancelled", "inventory_issue"].includes(next)
+        ? next
+        : "paid";
+  return {
+    status,
+    packageStage: ["packing", "packed", "nearby"].includes(next) ? next : null,
+    ...(next === "queued" ? { tailoringStage: next } : {}),
+  };
+}
+export type Point = { lat: number; lng: number };
+export function distanceMetres(a: Point, b: Point) {
+  const rad = Math.PI / 180;
+  const h =
+    Math.sin(((a.lat - b.lat) * rad) / 2) ** 2 +
+    Math.cos(a.lat * rad) *
+      Math.cos(b.lat * rad) *
+      Math.sin(((a.lng - b.lng) * rad) / 2) ** 2;
+  return Math.round(12742000 * Math.asin(Math.min(1, Math.sqrt(h))));
+}
+export type RiderUpdate = {
+  at: string;
+  minutes?: number | null;
+  metres?: number | null;
+  nearby: boolean;
+};
+export function riderStatus(p: RiderUpdate | null, now = Date.now()) {
+  if (!p) return null;
+  const age = now - Date.parse(p.at);
+  if (!(age >= 0 && age <= (p.metres == null ? 600000 : 120000))) return null;
+  return {
+    nearby: p.nearby || (p.metres != null && p.metres <= 500),
+    metres: p.metres,
+    minutes:
+      p.minutes && age < p.minutes * 60000
+        ? Math.ceil(p.minutes - age / 60000)
+        : null,
+    at: p.at,
+  };
+}

@@ -16,18 +16,30 @@ import { getProductById } from "@/sanity/lib/admin-queries";
 
 export const dynamic = "force-dynamic";
 
-const MATERIALS = ["wood", "metal", "fabric", "leather", "glass"];
-const COLORS = ["black", "white", "oak", "walnut", "grey", "natural"];
+import {
+  COLORS as colours,
+  MATERIALS as fabrics,
+} from "@/lib/constants/filters";
+import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
+import { sizeKey } from "@/lib/commerce/stock";
+import { client } from "@/sanity/lib/client";
+const MATERIALS = fabrics.map((m) => m.value);
+const COLORS = colours.map((c) => c.value);
 
 interface ProductDetailPageProps {
   params: Promise<{ id: string }>;
 }
 
-export default async function ProductDetailPage({ params }: ProductDetailPageProps) {
+export default async function ProductDetailPage({
+  params,
+}: ProductDetailPageProps) {
   const { id } = await params;
   const product = await getProductById(id);
   if (!product) notFound();
 
+  const categories = await client.fetch<{ _id: string; title: string }[]>(
+    '*[_type=="category"]|order(title){_id,title}',
+  );
   const saveAction = saveProductFromForm.bind(null, product._id);
   const deleteAction = deleteProductAndRedirect.bind(null, product._id);
   const uploadAction = uploadProductImage.bind(null, product._id);
@@ -48,11 +60,13 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
             {product.name ?? "Untitled Product"}
           </h1>
           <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-            Changes are saved securely through the server.
+            {product.catalogVisible === false
+              ? "Hidden from the shop. Tick Visible in shop and save to publish."
+              : "Visible in the shop."}
           </p>
         </div>
-        <div className="flex gap-2">
-          {product.slug && (
+        <div className="flex flex-wrap gap-2">
+          {product.catalogVisible !== false && product.slug && (
             <Button asChild variant="outline">
               <Link href={`/shop/products/${product.slug}`} target="_blank">
                 View product
@@ -60,29 +74,65 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
               </Link>
             </Button>
           )}
-          <form action={deleteAction}>
-            <Button type="submit" variant="destructive">
-              <Trash2 className="h-4 w-4" />
-              Delete
-            </Button>
-          </form>
+          <details className="relative">
+            <summary className="cursor-pointer py-2 px-3 text-sm text-rose-700">
+              Delete…
+            </summary>
+            <form
+              action={deleteAction}
+              className="absolute left-0 sm:left-auto sm:right-0 top-full z-20 w-52 space-y-3 bg-background p-4 shadow-xl border rounded-lg text-sm"
+            >
+              <p>
+                Permanent deletion can’t be undone. To hide the product, clear
+                Visible in shop and save.
+              </p>
+              <input name="revision" type="hidden" value={product._rev} />
+              <label className="block">
+                <input name="confirmed" type="checkbox" required /> Confirm
+                deletion
+              </label>
+              <Button type="submit" variant="destructive">
+                <Trash2 className="h-4 w-4" />
+                Delete
+              </Button>
+            </form>
+          </details>
         </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3 lg:gap-8">
         <form action={saveAction} className="space-y-6 lg:col-span-2">
+          <input type="hidden" name="revision" value={product._rev} />
           <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
             <h2 className="mb-4 font-semibold text-zinc-900 dark:text-zinc-100">
               Basic Information
             </h2>
             <div className="space-y-4">
               <div className="space-y-2">
+                <label className="flex items-center gap-2 pb-3 font-semibold">
+                  <input
+                    type="checkbox"
+                    name="catalogVisible"
+                    defaultChecked={product.catalogVisible !== false}
+                  />{" "}
+                  Visible in shop
+                </label>
                 <Label htmlFor="name">Name</Label>
-                <Input id="name" name="name" defaultValue={product.name ?? ""} required />
+                <Input
+                  id="name"
+                  name="name"
+                  defaultValue={product.name ?? ""}
+                  required
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="slug">Slug</Label>
-                <Input id="slug" name="slug" defaultValue={product.slug ?? ""} required />
+                <Input
+                  id="slug"
+                  name="slug"
+                  defaultValue={product.slug ?? ""}
+                  required
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="description">Description</Label>
@@ -102,19 +152,19 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
             </h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="price">Price (₦)</Label>
+                <Label htmlFor="price">Price (₦, zero for enquiries)</Label>
                 <Input
                   id="price"
                   name="price"
                   type="number"
-                  min="1"
+                  min="0"
                   step="1"
-                  defaultValue={product.price ?? 1}
+                  defaultValue={product.price ?? 0}
                   required
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="stock">Stock</Label>
+                <Label htmlFor="stock">Total units or custom slots</Label>
                 <Input
                   id="stock"
                   name="stock"
@@ -142,6 +192,12 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                   className="h-9 w-full rounded-md border border-zinc-200 bg-transparent px-3 text-sm dark:border-zinc-700"
                 >
                   <option value="">Not specified</option>
+                  {product.material &&
+                    !MATERIALS.some((m) => m === product.material) && (
+                      <option value={product.material}>
+                        {product.material}
+                      </option>
+                    )}
                   {MATERIALS.map((material) => (
                     <option key={material} value={material}>
                       {material[0].toUpperCase() + material.slice(1)}
@@ -158,6 +214,10 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                   className="h-9 w-full rounded-md border border-zinc-200 bg-transparent px-3 text-sm dark:border-zinc-700"
                 >
                   <option value="">Not specified</option>
+                  {product.color &&
+                    !COLORS.some((c) => c === product.color) && (
+                      <option value={product.color}>{product.color}</option>
+                    )}
                   {COLORS.map((color) => (
                     <option key={color} value={color}>
                       {color[0].toUpperCase() + color.slice(1)}
@@ -171,7 +231,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                   id="dimensions"
                   name="dimensions"
                   defaultValue={product.dimensions ?? ""}
-                  placeholder='e.g. 120cm x 80cm x 75cm'
+                  placeholder="e.g. Inside leg 80 cm"
                 />
               </div>
             </div>
@@ -182,31 +242,120 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
               Options
             </h2>
             <div className="space-y-4">
+              <label className="grid gap-2">
+                Category
+                <select
+                  name="categoryId"
+                  className="rounded border bg-background p-2"
+                  defaultValue={product.categoryId || ""}
+                >
+                  <option value="">Choose category</option>
+                  {categories.map((c) => (
+                    <option value={c._id} key={c._id}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <input
+                  type="checkbox"
+                  defaultChecked={!!product.customOnly}
+                  name="customOnly"
+                />{" "}
+                Made to order · require height
+              </label>
+              <label className="block">
+                <input
+                  type="checkbox"
+                  defaultChecked={!!product.openOrders}
+                  name="openOrders"
+                />{" "}
+                Accept made-to-order pieces without a slot limit. Per-size stock
+                overrides this.
+              </label>
+              <label className="block">
+                <input
+                  type="checkbox"
+                  defaultChecked={!!product.customizationEnabled}
+                  name="customizationEnabled"
+                />{" "}
+                Offer alternative fabrics
+              </label>
+              <label className="grid gap-1">
+                Metres per custom piece including cutting allowance
+                <Input
+                  name="meters"
+                  defaultValue={product.fabricRequiredMeters || ""}
+                  type="number"
+                  min="0"
+                  max="20"
+                  step="0.01"
+                  placeholder="Leave blank to take requests only"
+                />
+              </label>
+              <label className="grid gap-1">
+                Fit notes
+                <Textarea
+                  name="sizeAndFit"
+                  defaultValue={product.sizeAndFit ?? ""}
+                />
+              </label>
+              <fieldset className="space-y-3 border-y py-4">
+                <legend className="font-medium">Sizes for this colour</legend>
+                <p className="text-sm">
+                  Tick the sizes you offer. Other sizes accept requests only.
+                  For ties and other one-size pieces, leave all sizes ticked and
+                  use total stock.
+                </p>
+                <label className="block">
+                  <input
+                    type="checkbox"
+                    name="perSize"
+                    defaultChecked={!!product.sizeStock}
+                  />{" "}
+                  Track quantities by size. Their sum replaces the total for the
+                  photographed piece. Alternative fabrics use their own metre
+                  balances.
+                </label>
+                <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+                  {ALPHA_SIZES.map((s) => (
+                    <div key={s}>
+                      <label>
+                        <input
+                          name={"offer" + s}
+                          type="checkbox"
+                          defaultChecked={
+                            !product.availableSizes ||
+                            product.availableSizes.includes(s)
+                          }
+                        />{" "}
+                        {s}
+                      </label>
+                      <Input
+                        type="number"
+                        min="0"
+                        aria-label={s + " quantity"}
+                        name={sizeKey(s)}
+                        defaultValue={product.sizeStock?.[sizeKey(s)] ?? 0}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </fieldset>
               <label className="flex items-center justify-between gap-4">
                 <span>
                   <span className="block font-medium text-zinc-900 dark:text-zinc-100">
                     Featured Product
                   </span>
-                  <span className="text-sm text-zinc-500">Show on homepage and promotions</span>
+                  <span className="text-sm text-zinc-500">
+                    Show on homepage and promotions
+                  </span>
                 </span>
                 <input
                   type="checkbox"
                   name="featured"
                   defaultChecked={product.featured ?? false}
-                  className="h-5 w-5 accent-zinc-900"
-                />
-              </label>
-              <label className="flex items-center justify-between gap-4">
-                <span>
-                  <span className="block font-medium text-zinc-900 dark:text-zinc-100">
-                    Assembly Required
-                  </span>
-                  <span className="text-sm text-zinc-500">Customer needs to assemble it</span>
-                </span>
-                <input
-                  type="checkbox"
-                  name="assemblyRequired"
-                  defaultChecked={product.assemblyRequired ?? false}
                   className="h-5 w-5 accent-zinc-900"
                 />
               </label>
@@ -237,8 +386,19 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                       />
                     )}
                   </div>
-                  <form action={removeProductImage.bind(null, product._id, image._key)}>
-                    <Button type="submit" size="sm" variant="outline" className="w-full">
+                  <form
+                    action={removeProductImage.bind(
+                      null,
+                      product._id,
+                      image._key,
+                    )}
+                  >
+                    <Button
+                      type="submit"
+                      size="sm"
+                      variant="outline"
+                      className="w-full"
+                    >
                       Remove
                     </Button>
                   </form>
@@ -259,8 +419,9 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
               Advanced Editing
             </h2>
             <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
-              Categories and schema-level fields remain available in Sanity Studio.
-              Studio uses Sanity membership authentication separately from Clerk.
+              Categories and schema-level fields remain available in Sanity
+              Studio. Studio uses Sanity membership authentication separately
+              from Clerk.
             </p>
             <Link
               href={`/studio/structure/product;${product._id}`}

@@ -22,8 +22,7 @@ export const fabricPatternType = defineType({
       title: "Repeat Texture",
       type: "image",
       description:
-        "An edge-to-edge fabric swatch. Undyed white is part of the cloth. Avoid garment photos or transparent margins.",
-      validation: (r) => r.required(),
+        "Optional internal fabric swatch. Product photos stay unchanged.",
     }),
     defineField({
       name: "enabled",
