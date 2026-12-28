@@ -32,10 +32,18 @@ export const productType = defineType({
     }),
     defineField({
       name: "customizationEnabled",
-      title: "Enable Colour & Pattern Preview",
+      title: "Offer custom fabrics and colours",
       type: "boolean",
       group: "customization",
       initialValue: false,
+    }),
+    defineField({
+      name: "originalMaterial",
+      title: "Fabric and colour in the photograph",
+      type: "reference",
+      to: [{type:"fabricMaterial"}],
+      group: "customization",
+      description: "Link this exact colour to its fabric stock so sold-out ready sizes can be tailored.",
     }),
     defineField({
       name: "previewPattern",
@@ -44,7 +52,7 @@ export const productType = defineType({
       to: [{ type: "fabricPattern" }],
       group: "customization",
       description:
-        "Select the matching fabric pattern. Choosing a new dye colour preserves the original photographed resist marks.",
+        "For a photo without a linked colour, select the pattern shown on the garment.",
     }),
     defineField({
       name: "originalColorHex",
@@ -110,7 +118,7 @@ export const productType = defineType({
       type: "number",
       group: "details",
       description:
-        "Price in Naira (e.g., 5000). Leave empty for a design preview with price on request; purchasing requires a positive price.",
+        "Price for the original piece in naira. A blank price disables fixed-price sales. Custom fabrics have separate pricing.",
       validation: (rule) => [
         rule.positive().error("Price must be a positive number"),
       ],

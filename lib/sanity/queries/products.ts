@@ -178,7 +178,9 @@ export const PRODUCT_BY_SLUG_QUERY = defineQuery(`*[
   catalogVisible,
   customizationEnabled,
   fabricRequiredMeters,
-  "previewPatternId": previewPattern._ref,
+  "originalMaterialId": originalMaterial._ref,
+"previewPatternName": coalesce(originalMaterial->pattern->name,previewPattern->name),
+"previewPatternId": coalesce(originalMaterial->pattern._ref,previewPattern._ref),
   originalColorHex,
   seo{title, description},
   colourVariants[]->{_id, name, "slug": slug.current, "image": images[0]{alt, crop, hotspot, asset->{_id, url}}},
@@ -310,7 +312,9 @@ export const PRODUCTS_BY_IDS_QUERY = defineQuery(`*[
   customizationEnabled,
   fabricRequiredMeters,
   originalColorHex,
-  "previewPatternId": previewPattern._ref,
+  "originalMaterialId": originalMaterial._ref,
+"previewPatternName": coalesce(originalMaterial->pattern->name,previewPattern->name),
+"previewPatternId": coalesce(originalMaterial->pattern._ref,previewPattern._ref),
   category->{
     "slug": slug.current,
     sizingMode

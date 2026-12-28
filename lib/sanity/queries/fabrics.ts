@@ -8,5 +8,7 @@ export const FABRIC_MATERIALS_QUERY =
 
 export const FABRIC_PRODUCT_QUERY =
   defineQuery(`*[_type == "product" && _id == $id && catalogVisible != false][0]{
-  _id, name, catalogVisible, customizationEnabled, fabricRequiredMeters, originalColorHex, "previewPatternId": previewPattern._ref
+  _id, name, catalogVisible, customizationEnabled, fabricRequiredMeters, originalColorHex, color, material, price, stock, sizeStock, customOnly, openOrders, availableSizes, "originalMaterialId": originalMaterial._ref,
+"previewPatternName": coalesce(originalMaterial->pattern->name,previewPattern->name),
+"previewPatternId": coalesce(originalMaterial->pattern._ref,previewPattern._ref)
 }`);

@@ -40,6 +40,10 @@ export interface AdminProductDetail extends AdminProductSummary {
   sizeStock?: Record<string, number> | null;
   categoryId?: string;
   availableSizes?: string[];
+  originalMaterialId?: string | null;
+  previewPatternId?: string | null;
+  previewPatternName?: string | null;
+  originalColorHex?: string | null;
   fabricRequiredMeters?: number;
   shippingGrams?: number;
   hsCode?: string;
@@ -199,7 +203,9 @@ export async function getProductById(
 
   return writeClient.fetch<AdminProductDetail | null>(
     groq`*[_type == "product" && _id == $id][0]{catalogVisible,
-      _id,_rev,sizeStock,customOnly,openOrders,"categoryId":category._ref,availableSizes,customizationEnabled,fabricRequiredMeters,shippingGrams,hsCode,sizeAndFit,
+      _id,_rev,sizeStock,customOnly,openOrders,"categoryId":category._ref,availableSizes,customizationEnabled,fabricRequiredMeters,shippingGrams,hsCode,sizeAndFit,originalColorHex,"originalMaterialId": originalMaterial._ref,
+"previewPatternName": coalesce(originalMaterial->pattern->name,previewPattern->name),
+"previewPatternId": coalesce(originalMaterial->pattern._ref,previewPattern._ref),
       name,
       "slug": slug.current,
       price,

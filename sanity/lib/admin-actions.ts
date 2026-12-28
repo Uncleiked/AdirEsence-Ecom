@@ -1,7 +1,7 @@
 "use server";
 
 import { costDocument } from "@/lib/commerce/costs";
-import { styleSchema, cutCm } from "@/lib/commerce/pricing";
+import { styleFromForm, cutCm } from "@/lib/commerce/pricing";
 import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
 import { sizeKey } from "@/lib/commerce/stock";
 
@@ -224,16 +224,18 @@ export async function saveProductFromForm(id: string, formData: FormData) {
     ? Object.values(sizeStock).reduce((a, b) => a + b, 0)
     : formNumber(formData, "stock");
   const enabled = formData.has("customizationEnabled");
-  const style = enabled
-    ? styleSchema.parse(
-        Object.fromEntries(
-          ["yards", "tailoring", "packaging", "profit"].map((k) => [
-            k,
-            formText(formData, k) === "" ? null : Number(formText(formData, k)),
-          ]),
-        ),
-      )
-    : undefined;
+  const style=enabled?styleFromForm(formData):undefined;
+  const source=formText(formData,"originalMaterial")
+  let photo={}
+  if(source==="unlink")photo={originalMaterial:null,previewPattern:null,originalColorHex:null}
+  else if(source){
+    assertDocumentId(source)
+    const material=await writeClient.fetch<{patternId:string;colorHex:string;colorName:string}|null>(
+      '*[_type=="fabricMaterial"&&_id==$source&&enabled&&pattern->enabled][0]{"patternId":pattern._ref,colorName,colorHex}',
+      {source},{cache:"no-store"})
+    if(!material?.patternId||!material.colorName||!/^#[a-f0-9]{6}$/i.test(material.colorHex))throw Error("Choose an active fabric and colour.")
+    photo={originalMaterial:{_type:"reference",_ref:source},previewPattern:{_type:"reference",_ref:material.patternId},originalColorHex:material.colorHex,color:material.colorName.toLowerCase()}
+  }
   const meters = style ? cutCm(style.yards) / 100 : 0;
   const mass = Number(formText(formData, "shippingGrams"));
   const hs = formText(formData, "hsCode");
@@ -293,6 +295,7 @@ export async function saveProductFromForm(id: string, formData: FormData) {
       stock,
       material: formText(formData, "material") || null,
       color: formText(formData, "color") || null,
+      ...photo,
       dimensions: formText(formData, "dimensions"),
       featured: formData.get("featured") === "on",
       sizeAndFit: formText(formData, "sizeAndFit"),

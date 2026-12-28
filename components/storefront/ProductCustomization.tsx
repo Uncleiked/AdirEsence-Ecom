@@ -1,66 +1,36 @@
 "use client";
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
-import { useCartItems } from "@/lib/store/cart-store-provider";
-import { useHydrated } from "@/hooks/use-hydrated";
-import {
-  describeFabric,
-  materialCapacity,
-  metresToCentimetres,
-  type FabricMaterial,
-  type FabricSelection,
-  type FabricProduct,
-} from "@/lib/customization/fabrics";
-interface Options {
-  product: FabricProduct;
-  materials: FabricMaterial[];
-  selection?: FabricSelection;
-  choice: string;
-  choose: (id: string) => void;
-  confirmed: boolean;
-  capacity: number;
-  customPrice?: number | null;
+import {createContext,useContext,useEffect,useState,type ReactNode} from "react";
+import {useCartItems} from "@/lib/store/cart-store-provider"
+import {useHydrated} from "@/hooks/use-hydrated"
+import type {FabricMaterial,PurchaseProduct} from "@/lib/customization/fabrics"
+import {purchaseOptions,type Choice} from "@/lib/customization/purchase"
+import {purchaseSizing,type AlphaSize} from "@/lib/sizing/garment-sizing"
+
+type Product=PurchaseProduct & {category?:Parameters<typeof purchaseSizing>[0]}
+type Options=ReturnType<typeof purchaseOptions>&{
+  product:Product; confirmed:boolean; choose:(choice?:Choice)=>void; alphaSize?:AlphaSize; selectSize:(size:AlphaSize)=>void
 }
-const Context = createContext<Options | null>(null);
-export const useProductCustomization = () => useContext(Context);
-export function usePurchaseFabric(stock: number, price: number) {
-  const state = useProductCustomization();
-  const interactive = useHydrated();
-  if (state?.choice) price = state.customPrice || 0;
-  return {
-    price,
-    interactive,
-    stock: price <= 0 ? 0 : state?.choice ? state.capacity : stock,
-    customization: state?.selection,
-    blockedLabel:
-      price <= 0
-        ? "Price on request"
-        : state?.choice && !state.capacity
-          ? "Fabric unavailable"
-          : undefined,
-  };
+const Context=createContext<Options|null>(null)
+export const useProductCustomization=()=>useContext(Context)
+export function usePurchaseFabric(stock:number,price:number){
+ const state=useProductCustomization()
+ const option=state?.current
+ const interactive=useHydrated()
+ return {interactive,price:state?option?.price??0:price,
+  stock:state?option?.remaining??0:price>0?stock:0,
+  customization:option?.selection,
+  blockedLabel:state&&!option?.price||!state&&!price?"Not available":undefined}
 }
-export function ProductCustomization({
-  product: initialProduct,
-  materials: initialMaterials,
-  children,
-}: {
-  product: FabricProduct;
-  materials: FabricMaterial[];
-  children: ReactNode;
-}) {
-  const [choice, choose] = useState("");
+
+export function ProductCustomization({product:initialProduct,materials:initialMaterials,children}:{product:Product;materials:FabricMaterial[];children:ReactNode}){
+ const [choice,choose]=useState<Choice>()
+ const [alphaSize,selectSize]=useState<AlphaSize>()
   const [product, setProduct] = useState(initialProduct);
   const [materials, setMaterials] = useState(initialMaterials);
   const [confirmed, setConfirmed] = useState(initialMaterials.length > 0);
   const cart = useCartItems();
   useEffect(() => {
-    if (!initialProduct.customizationEnabled) return;
+    
     const controller = new AbortController();
     let busy = false;
     const refresh = async () => {
@@ -95,42 +65,7 @@ export function ProductCustomization({
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [initialProduct]);
-  const chosen = materials.find((m) => m._id === choice);
-  const selection = chosen?.pattern
-    ? describeFabric(chosen, product)
-    : undefined;
-  let capacity = confirmed ? materialCapacity(chosen, product) : 0;
-  if (chosen && capacity && selection) {
-    const used = cart.reduce(
-      (sum, i) =>
-        sum +
-        (i.productId !== product._id && i.customization?.materialId === choice
-          ? i.quantity * i.customization.fabricUsageCm
-          : 0),
-      0,
-    );
-    capacity = Math.max(
-      0,
-      Math.floor(
-        ((metresToCentimetres(chosen.stockMeters) || 0) - used) /
-          selection.fabricUsageCm,
-      ),
-    );
-  }
-  return (
-    <Context.Provider
-      value={{
-        choice,
-        choose,
-        product,
-        materials,
-        selection,
-        confirmed,
-        customPrice: confirmed ? chosen?.customPrice : null,
-        capacity,
-      }}
-    >
-      {children}
-    </Context.Provider>
-  );
+
+ const options=purchaseOptions(product,materials,cart,purchaseSizing(product.category)==="alpha",confirmed,choice,alphaSize)
+ return <Context.Provider value={{...options,product,confirmed,choose,alphaSize,selectSize}}>{children}</Context.Provider>
 }

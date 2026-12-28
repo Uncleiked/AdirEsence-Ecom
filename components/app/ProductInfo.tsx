@@ -27,9 +27,7 @@ export function ProductInfo({
   const purchaseProps = {
     productId: product._id,
     name: product.name || "Adire piece",
-    price: product.price ?? 0,
     image,
-    stock: product.stock ?? 0,
     slug: product.slug || "",
   };
   // Several renamed Adire documents still contain the original furniture seed copy.
@@ -43,11 +41,11 @@ export function ProductInfo({
   const inheritedAttributes =
     /adire/i.test(product.name || "") &&
     ["metal", "wood", "glass"].includes(product.material || "");
-  const verifiedMaterial =
+  const verifiedMaterial = product.previewPatternName || (
     !inheritedCopy &&
-    !["metal", "wood", "glass"].includes(product.material || "")
+    !["metal", "wood", "glass","fabric"].includes(product.material || "")
       ? product.material
-      : null;
+      : null);
   return (
     <section className="sf-product-info" aria-label="Product information">
       {product.category?.slug && (
@@ -101,9 +99,7 @@ export function ProductInfo({
           mode={mode}
           bottom={groupFor(product.category?.slug)?.slug === "bottoms"}
           skirt={product.category?.slug === "skirts"}
-          availableSizes={product.availableSizes}
           fitNotes={product.sizeAndFit}
-          supply={product}
         />
       </div>
 
@@ -179,7 +175,7 @@ export function ProductInfo({
               "Care requirements depend on the fabric and dye finish. Contact us for this piece’s care instructions before washing."}
           </p>
           <Link href="/contact" className="mt-3 inline-block">
-            Ask about this piece
+            Contact us about care
           </Link>
         </ProductAccordion>
         <ProductAccordion title="Shipping & returns">

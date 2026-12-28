@@ -6,6 +6,7 @@ import type { CartItem } from "@/lib/store/cart-store";
 
 export interface StockInfo {
   bySize?: boolean;
+  priceChanged?:boolean;
   productId: string;
   currentStock: number;
   isOutOfStock: boolean;

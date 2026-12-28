@@ -354,6 +354,12 @@ export type Product = {
   _rev: string;
   catalogVisible?: boolean;
   customizationEnabled?: boolean;
+  originalMaterial?: {
+    _ref: string;
+    _type: "reference";
+    _weak?: boolean;
+    [internalGroqTypeReferenceTo]?: "fabricMaterial";
+  };
   previewPattern?: {
     _ref: string;
     _type: "reference";
@@ -686,7 +692,7 @@ export type FABRIC_MATERIALS_QUERYResult = Array<{
   } | null;
 }>;
 // Variable: FABRIC_PRODUCT_QUERY
-// Query: *[_type == "product" && _id == $id && catalogVisible != false][0]{  _id, name, catalogVisible, customizationEnabled, fabricRequiredMeters, originalColorHex, "previewPatternId": previewPattern._ref}
+// Query: *[_type == "product" && _id == $id && catalogVisible != false][0]{  _id, name, catalogVisible, customizationEnabled, fabricRequiredMeters, originalColorHex, color, material, price, stock, sizeStock, customOnly, openOrders, availableSizes, "originalMaterialId": originalMaterial._ref,"previewPatternName": coalesce(originalMaterial->pattern->name,previewPattern->name),"previewPatternId": coalesce(originalMaterial->pattern._ref,previewPattern._ref)}
 export type FABRIC_PRODUCT_QUERYResult = {
   _id: string;
   name: string | null;
@@ -694,6 +700,24 @@ export type FABRIC_PRODUCT_QUERYResult = {
   customizationEnabled: boolean | null;
   fabricRequiredMeters: number | null;
   originalColorHex: string | null;
+  color: "black" | "blue" | "brown" | "green" | "grey" | "indigo" | "multicolour" | "natural" | "orange" | "pink" | "purple" | "red" | "white" | "yellow" | null;
+  material: "cotton-blend" | "cotton" | "denim" | "fabric" | "leather" | "linen" | "silk" | "viscose" | null;
+  price: number | null;
+  stock: number | null;
+  sizeStock: {
+    sizeS?: number;
+    sizeM?: number;
+    sizeL?: number;
+    sizeXL?: number;
+    size2XL?: number;
+    size3XL?: number;
+    size4XL?: number;
+  } | null;
+  customOnly: boolean | null;
+  openOrders: boolean | null;
+  availableSizes: Array<"2XL" | "3XL" | "4XL" | "L" | "M" | "S" | "XL"> | null;
+  originalMaterialId: string | null;
+  previewPatternName: string | null;
   previewPatternId: string | null;
 } | null;
 
@@ -1047,7 +1071,7 @@ export type PRODUCTS_BY_CATEGORY_QUERYResult = Array<{
   stock: number | null;
 }>;
 // Variable: PRODUCT_BY_SLUG_QUERY
-// Query: *[  _type == "product" && catalogVisible != false  && slug.current == $slug][0] {  _id,  name,  "slug": slug.current,  description,  details[]{_key, label, value},  availableSizes, customOnly, openOrders, sizeStock,  sizeAndFit,  careInstructions,  shippingInformation,  returnsInformation,  sku,  catalogVisible,  customizationEnabled,  fabricRequiredMeters,  "previewPatternId": previewPattern._ref,  originalColorHex,  seo{title, description},  colourVariants[]->{_id, name, "slug": slug.current, "image": images[0]{alt, crop, hotspot, asset->{_id, url}}},  price,  "images": images[]{    _key,    alt,    crop,    asset->{      _id,      url    },    hotspot  },  category->{    _id,    title,    "slug": slug.current,    sizingMode  },  material,  color,  dimensions,  stock,  featured,  assemblyRequired}
+// Query: *[  _type == "product" && catalogVisible != false  && slug.current == $slug][0] {  _id,  name,  "slug": slug.current,  description,  details[]{_key, label, value},  availableSizes, customOnly, openOrders, sizeStock,  sizeAndFit,  careInstructions,  shippingInformation,  returnsInformation,  sku,  catalogVisible,  customizationEnabled,  fabricRequiredMeters,  "originalMaterialId": originalMaterial._ref,"previewPatternName": coalesce(originalMaterial->pattern->name,previewPattern->name),"previewPatternId": coalesce(originalMaterial->pattern._ref,previewPattern._ref),  originalColorHex,  seo{title, description},  colourVariants[]->{_id, name, "slug": slug.current, "image": images[0]{alt, crop, hotspot, asset->{_id, url}}},  price,  "images": images[]{    _key,    alt,    crop,    asset->{      _id,      url    },    hotspot  },  category->{    _id,    title,    "slug": slug.current,    sizingMode  },  material,  color,  dimensions,  stock,  featured,  assemblyRequired}
 export type PRODUCT_BY_SLUG_QUERYResult = {
   _id: string;
   name: string | null;
@@ -1078,6 +1102,8 @@ export type PRODUCT_BY_SLUG_QUERYResult = {
   catalogVisible: boolean | null;
   customizationEnabled: boolean | null;
   fabricRequiredMeters: number | null;
+  originalMaterialId: string | null;
+  previewPatternName: string | null;
   previewPatternId: string | null;
   originalColorHex: string | null;
   seo: {
@@ -1265,7 +1291,7 @@ export type FILTER_PRODUCTS_BY_RELEVANCE_QUERYResult = Array<{
   openOrders: boolean | null;
 }>;
 // Variable: PRODUCTS_BY_IDS_QUERY
-// Query: *[  _type == "product" && catalogVisible != false  && _id in $ids] {  _id,  name,  "slug": slug.current,  price,  "image": images[0]{    alt,    crop,    asset->{      _id,      url    },    hotspot  },  stock,  availableSizes, customOnly, openOrders, sizeStock, color, shippingGrams, hsCode,  catalogVisible,  customizationEnabled,  fabricRequiredMeters,  originalColorHex,  "previewPatternId": previewPattern._ref,  category->{    "slug": slug.current,    sizingMode  }}
+// Query: *[  _type == "product" && catalogVisible != false  && _id in $ids] {  _id,  name,  "slug": slug.current,  price,  "image": images[0]{    alt,    crop,    asset->{      _id,      url    },    hotspot  },  stock,  availableSizes, customOnly, openOrders, sizeStock, color, shippingGrams, hsCode,  catalogVisible,  customizationEnabled,  fabricRequiredMeters,  originalColorHex,  "originalMaterialId": originalMaterial._ref,"previewPatternName": coalesce(originalMaterial->pattern->name,previewPattern->name),"previewPatternId": coalesce(originalMaterial->pattern._ref,previewPattern._ref),  category->{    "slug": slug.current,    sizingMode  }}
 export type PRODUCTS_BY_IDS_QUERYResult = Array<{
   _id: string;
   name: string | null;
@@ -1300,6 +1326,8 @@ export type PRODUCTS_BY_IDS_QUERYResult = Array<{
   customizationEnabled: boolean | null;
   fabricRequiredMeters: number | null;
   originalColorHex: string | null;
+  originalMaterialId: string | null;
+  previewPatternName: string | null;
   previewPatternId: string | null;
   category: {
     slug: string | null;
@@ -1642,7 +1670,7 @@ declare module "@sanity/client" {
     "*[\n  _type == \"customer\"\n  && email == $email\n][0]{\n  _id,\n  email,\n  name,\n  clerkUserId,\n  paystackCustomerCode,\n  createdAt\n}": CUSTOMER_BY_EMAIL_QUERYResult;
     "*[\n  _type == \"customer\"\n  && paystackCustomerCode == $paystackCustomerCode\n][0]{\n  _id,\n  email,\n  name,\n  clerkUserId,\n  paystackCustomerCode,\n  createdAt\n}": CUSTOMER_BY_PAYSTACK_CODE_QUERYResult;
     "*[_type == \"fabricMaterial\"] | order(pattern->sortOrder asc, colorName asc) {\n  _id, _rev, name, colorName, colorHex, stockMeters, \"enabled\": coalesce(enabled, false),\n  pattern->{_id, name, \"slug\": slug.current, \"textureUrl\": texture.asset->url, \"enabled\": coalesce(enabled, false)}\n}": FABRIC_MATERIALS_QUERYResult;
-    "*[_type == \"product\" && _id == $id && catalogVisible != false][0]{\n  _id, name, catalogVisible, customizationEnabled, fabricRequiredMeters, originalColorHex, \"previewPatternId\": previewPattern._ref\n}": FABRIC_PRODUCT_QUERYResult;
+    "*[_type == \"product\" && _id == $id && catalogVisible != false][0]{\n  _id, name, catalogVisible, customizationEnabled, fabricRequiredMeters, originalColorHex, color, material, price, stock, sizeStock, customOnly, openOrders, availableSizes, \"originalMaterialId\": originalMaterial._ref,\n\"previewPatternName\": coalesce(originalMaterial->pattern->name,previewPattern->name),\n\"previewPatternId\": coalesce(originalMaterial->pattern._ref,previewPattern._ref)\n}": FABRIC_PRODUCT_QUERYResult;
     "\n  *[_type == \"hero\"] | order(_updatedAt desc)[0] {\n    beatA,\n    beatB,\n    beatC,\n    beatD,\n    animationSequence->{\n      title,\n      \"images\": images[].asset->url\n    }\n  }\n": HERO_QUERYResult;
     "\n  *[_type == \"about\"] | order(_updatedAt desc)[0] {\n    title,\n    description,\n    assetType,\n    \"image\": image.asset->url,\n    \"video\": video.asset->url,\n    videoUrl\n  }\n": ABOUT_QUERYResult;
     "\n  *[_type == \"feature\"] | order(order asc) {\n    title,\n    description,\n    icon\n  }\n": FEATURES_QUERYResult;
@@ -1655,13 +1683,13 @@ declare module "@sanity/client" {
     "*[\n  _type == \"product\" && catalogVisible != false\n] | order(name asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  description,\n  price,\n  \"images\": images[]{\n    _key,\n    alt,\n    crop,\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  dimensions,\n  stock,\n  featured,\n  assemblyRequired\n}": ALL_PRODUCTS_QUERYResult;
     "*[\n  _type == \"product\" && catalogVisible != false\n  && featured == true\n  && stock > 0\n] | order((name match \"*adire*\") desc, name asc) [0...6] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  description,\n  price,\n  \"images\": images[]{\n    _key,\n    alt,\n    crop,\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  stock\n}": FEATURED_PRODUCTS_QUERYResult;
     "*[\n  _type == \"product\" && catalogVisible != false\n  && category->slug.current == $categorySlug\n] | order(name asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"image\": images[0]{\n    alt,\n    crop,\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock\n}": PRODUCTS_BY_CATEGORY_QUERYResult;
-    "*[\n  _type == \"product\" && catalogVisible != false\n  && slug.current == $slug\n][0] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  description,\n  details[]{_key, label, value},\n  availableSizes, customOnly, openOrders, sizeStock,\n  sizeAndFit,\n  careInstructions,\n  shippingInformation,\n  returnsInformation,\n  sku,\n  catalogVisible,\n  customizationEnabled,\n  fabricRequiredMeters,\n  \"previewPatternId\": previewPattern._ref,\n  originalColorHex,\n  seo{title, description},\n  colourVariants[]->{_id, name, \"slug\": slug.current, \"image\": images[0]{alt, crop, hotspot, asset->{_id, url}}},\n  price,\n  \"images\": images[]{\n    _key,\n    alt,\n    crop,\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  dimensions,\n  stock,\n  featured,\n  assemblyRequired\n}": PRODUCT_BY_SLUG_QUERYResult;
+    "*[\n  _type == \"product\" && catalogVisible != false\n  && slug.current == $slug\n][0] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  description,\n  details[]{_key, label, value},\n  availableSizes, customOnly, openOrders, sizeStock,\n  sizeAndFit,\n  careInstructions,\n  shippingInformation,\n  returnsInformation,\n  sku,\n  catalogVisible,\n  customizationEnabled,\n  fabricRequiredMeters,\n  \"originalMaterialId\": originalMaterial._ref,\n\"previewPatternName\": coalesce(originalMaterial->pattern->name,previewPattern->name),\n\"previewPatternId\": coalesce(originalMaterial->pattern._ref,previewPattern._ref),\n  originalColorHex,\n  seo{title, description},\n  colourVariants[]->{_id, name, \"slug\": slug.current, \"image\": images[0]{alt, crop, hotspot, asset->{_id, url}}},\n  price,\n  \"images\": images[]{\n    _key,\n    alt,\n    crop,\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  dimensions,\n  stock,\n  featured,\n  assemblyRequired\n}": PRODUCT_BY_SLUG_QUERYResult;
     "*[\n  _type == \"product\" && catalogVisible != false\n  && (\n    name match $searchQuery + \"*\"\n    || description match $searchQuery + \"*\"\n  )\n] | score(\n  boost(name match $searchQuery + \"*\", 3),\n  boost(description match $searchQuery + \"*\", 1)\n) | order(_score desc) {\n  _id,\n  _score,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"image\": images[0]{\n    alt,\n    crop,\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current\n  },\n  material,\n  color,\n  stock\n}": SEARCH_PRODUCTS_QUERYResult;
     "*[\n  _type == \"product\" && catalogVisible != false\n  && ($categorySlug == \"\" || category->slug.current == $categorySlug\n    || ($categorySlug == \"bottoms\" && category->slug.current in [\"trousers\",\"skirts\",\"shorts\",\"jorts\",\"jeans\",\"leggings\",\"joggers\",\"pants\",\"denim-shorts\",\"culottes\"])\n    || ($categorySlug == \"tops\" && category->slug.current in [\"shirts\",\"t-shirts\",\"corsets\",\"blouses\",\"tank-tops\",\"singlets\",\"jackets\",\"hoodies\"])\n    || ($categorySlug == \"accessories\" && category->slug.current in [\"ties\",\"hats\",\"caps\",\"bags\",\"scarves\",\"belts\"]))\n  && ($color == \"\" || color == $color)\n  && ($material == \"\" || material == $material)\n  && ($minPrice == 0 || price >= $minPrice)\n  && ($maxPrice == 0 || price <= $maxPrice)\n  && ($searchQuery == \"\" || name match $searchQuery + \"*\" || description match $searchQuery + \"*\")\n  && ($inStock == false || (price > 0 && (stock > 0 || (customOnly && openOrders && !defined(sizeStock)))))\n] | order(name asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock, customOnly, openOrders\n}": FILTER_PRODUCTS_BY_NAME_QUERYResult;
     "*[\n  _type == \"product\" && catalogVisible != false\n  && ($categorySlug == \"\" || category->slug.current == $categorySlug\n    || ($categorySlug == \"bottoms\" && category->slug.current in [\"trousers\",\"skirts\",\"shorts\",\"jorts\",\"jeans\",\"leggings\",\"joggers\",\"pants\",\"denim-shorts\",\"culottes\"])\n    || ($categorySlug == \"tops\" && category->slug.current in [\"shirts\",\"t-shirts\",\"corsets\",\"blouses\",\"tank-tops\",\"singlets\",\"jackets\",\"hoodies\"])\n    || ($categorySlug == \"accessories\" && category->slug.current in [\"ties\",\"hats\",\"caps\",\"bags\",\"scarves\",\"belts\"]))\n  && ($color == \"\" || color == $color)\n  && ($material == \"\" || material == $material)\n  && ($minPrice == 0 || price >= $minPrice)\n  && ($maxPrice == 0 || price <= $maxPrice)\n  && ($searchQuery == \"\" || name match $searchQuery + \"*\" || description match $searchQuery + \"*\")\n  && ($inStock == false || (price > 0 && (stock > 0 || (customOnly && openOrders && !defined(sizeStock)))))\n] | order(price asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock, customOnly, openOrders\n}": FILTER_PRODUCTS_BY_PRICE_ASC_QUERYResult;
     "*[\n  _type == \"product\" && catalogVisible != false\n  && ($categorySlug == \"\" || category->slug.current == $categorySlug\n    || ($categorySlug == \"bottoms\" && category->slug.current in [\"trousers\",\"skirts\",\"shorts\",\"jorts\",\"jeans\",\"leggings\",\"joggers\",\"pants\",\"denim-shorts\",\"culottes\"])\n    || ($categorySlug == \"tops\" && category->slug.current in [\"shirts\",\"t-shirts\",\"corsets\",\"blouses\",\"tank-tops\",\"singlets\",\"jackets\",\"hoodies\"])\n    || ($categorySlug == \"accessories\" && category->slug.current in [\"ties\",\"hats\",\"caps\",\"bags\",\"scarves\",\"belts\"]))\n  && ($color == \"\" || color == $color)\n  && ($material == \"\" || material == $material)\n  && ($minPrice == 0 || price >= $minPrice)\n  && ($maxPrice == 0 || price <= $maxPrice)\n  && ($searchQuery == \"\" || name match $searchQuery + \"*\" || description match $searchQuery + \"*\")\n  && ($inStock == false || (price > 0 && (stock > 0 || (customOnly && openOrders && !defined(sizeStock)))))\n] | order(price desc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock, customOnly, openOrders\n}": FILTER_PRODUCTS_BY_PRICE_DESC_QUERYResult;
     "*[\n  _type == \"product\" && catalogVisible != false\n  && ($categorySlug == \"\" || category->slug.current == $categorySlug\n    || ($categorySlug == \"bottoms\" && category->slug.current in [\"trousers\",\"skirts\",\"shorts\",\"jorts\",\"jeans\",\"leggings\",\"joggers\",\"pants\",\"denim-shorts\",\"culottes\"])\n    || ($categorySlug == \"tops\" && category->slug.current in [\"shirts\",\"t-shirts\",\"corsets\",\"blouses\",\"tank-tops\",\"singlets\",\"jackets\",\"hoodies\"])\n    || ($categorySlug == \"accessories\" && category->slug.current in [\"ties\",\"hats\",\"caps\",\"bags\",\"scarves\",\"belts\"]))\n  && ($color == \"\" || color == $color)\n  && ($material == \"\" || material == $material)\n  && ($minPrice == 0 || price >= $minPrice)\n  && ($maxPrice == 0 || price <= $maxPrice)\n  && ($searchQuery == \"\" || name match $searchQuery + \"*\" || description match $searchQuery + \"*\")\n  && ($inStock == false || (price > 0 && (stock > 0 || (customOnly && openOrders && !defined(sizeStock)))))\n] | score(\n  boost(name match $searchQuery + \"*\", 3),\n  boost(description match $searchQuery + \"*\", 1)\n) | order(_score desc, name asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock, customOnly, openOrders\n}": FILTER_PRODUCTS_BY_RELEVANCE_QUERYResult;
-    "*[\n  _type == \"product\" && catalogVisible != false\n  && _id in $ids\n] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"image\": images[0]{\n    alt,\n    crop,\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  stock,\n  availableSizes, customOnly, openOrders, sizeStock, color, shippingGrams, hsCode,\n  catalogVisible,\n  customizationEnabled,\n  fabricRequiredMeters,\n  originalColorHex,\n  \"previewPatternId\": previewPattern._ref,\n  category->{\n    \"slug\": slug.current,\n    sizingMode\n  }\n}": PRODUCTS_BY_IDS_QUERYResult;
+    "*[\n  _type == \"product\" && catalogVisible != false\n  && _id in $ids\n] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"image\": images[0]{\n    alt,\n    crop,\n    asset->{\n      _id,\n      url\n    },\n    hotspot\n  },\n  stock,\n  availableSizes, customOnly, openOrders, sizeStock, color, shippingGrams, hsCode,\n  catalogVisible,\n  customizationEnabled,\n  fabricRequiredMeters,\n  originalColorHex,\n  \"originalMaterialId\": originalMaterial._ref,\n\"previewPatternName\": coalesce(originalMaterial->pattern->name,previewPattern->name),\n\"previewPatternId\": coalesce(originalMaterial->pattern._ref,previewPattern._ref),\n  category->{\n    \"slug\": slug.current,\n    sizingMode\n  }\n}": PRODUCTS_BY_IDS_QUERYResult;
     "*[_type == \"product\" && catalogVisible != false && _id != $id && defined(slug.current) && ($adireOnly == false || name match \"*adire*\")] | order((category._ref == $categoryId) desc, featured desc, name asc)[0...4] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock, customOnly, openOrders\n}": RELATED_PRODUCTS_QUERYResult;
     "*[_type == \"product\" && catalogVisible != false && _id in $ids && defined(slug.current)] {\n  _id,\n  name,\n  \"slug\": slug.current,\n  price,\n  \"images\": images[0...4]{\n    _key,\n    alt,\n    crop,\n    hotspot,\n    asset->{\n      _id,\n      url\n    }\n  },\n  category->{\n    _id,\n    title,\n    \"slug\": slug.current,\n    sizingMode\n  },\n  material,\n  color,\n  stock, customOnly, openOrders\n}": WISHLIST_PRODUCTS_QUERYResult;
     "*[\n  _type == \"product\" && catalogVisible != false\n  && stock > 0\n  && stock <= 5\n] | order(stock asc) {\n  _id,\n  name,\n  \"slug\": slug.current,\n  stock,\n  \"image\": images[0]{\n    alt,\n    crop,\n    asset->{\n      _id,\n      url\n    }\n  }\n}": LOW_STOCK_PRODUCTS_QUERYResult;

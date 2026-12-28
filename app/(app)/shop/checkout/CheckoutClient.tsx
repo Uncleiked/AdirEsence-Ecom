@@ -617,7 +617,7 @@ export function CheckoutClient({
                     )}
                     {item.customization && (
                       <p className="text-xs">
-                        Custom fabric · pattern differs from photograph
+                        Made to order · dye patterns may vary
                       </p>
                     )}
                     {(item.sizing || item.alphaSize || item.customization) && (

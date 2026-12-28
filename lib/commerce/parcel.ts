@@ -2,11 +2,11 @@ import "server-only";
 import { client } from "@/sanity/lib/client";
 import { PRODUCTS_BY_IDS_QUERY } from "@/lib/sanity/queries/products";
 import { FABRIC_MATERIALS_QUERY } from "@/lib/sanity/queries/fabrics";
-import { customPrice } from "./pricing";
+import { customCut } from "./pricing";
 import { costSheet } from "./costs";
 import { needsHeight } from "./stock";
 import {
-  metresToCentimetres,
+  metresToCentimetres, requiresFabric,findFabricShortages,
   resolveFabricSelection,
   type FabricMaterial,
   type FabricProduct,
@@ -26,14 +26,10 @@ export async function unitPricing(items: CheckoutItem[]) {
         custom.flatMap((i) => [i.productId, i.customization!.materialId]),
       )
     : null;
-  return (product: Shippable, item: CheckoutItem) =>
-    item.customization
-      ? customPrice(
-          costs?.get(item.productId),
-          costs?.get(item.customization.materialId),
-          metresToCentimetres(product.fabricRequiredMeters) || 0,
-        )
-      : product.price;
+  return (product:Shippable,item:CheckoutItem):{price?:number|null;usageCm?:number}=>{
+    if(!item.customization)return {price:requiresFabric(product)?null:product.price}
+    return customCut(costs?.get(item.productId),costs?.get(item.customization.materialId),metresToCentimetres(product.fabricRequiredMeters)||0,item.alphaSize)??{price:null,usageCm:0}
+  };
 }
 export function shippingFields(product: Shippable) {
   return {
@@ -60,19 +56,22 @@ export async function parcelForCart(
         )
       : [],
   ]);
-  return items.map((i) => {
+  const lines=items.map((i) => {
     const p = products.find((p) => p._id === i.productId);
     if (!p || !p.name || p.catalogVisible === false)
       throw Error("Unavailable item");
-    if (i.customization) resolveFabricSelection(p, i.customization, materials);
-    const unitPrice = price(p, i);
+    const {price:unitPrice,usageCm}=price(p,i);
+    const customization=i.customization?resolveFabricSelection(p,i.customization,materials,usageCm,i.alphaSize):undefined
     if (!unitPrice || unitPrice !== i.price) throw Error("Price changed");
     return {
       quantity: i.quantity,
+      customization,
       name: p.name,
       unitPrice,
       ...shippingFields(p),
       fulfilment: needsHeight(p, i.customization) ? "custom" : "ready",
     };
   });
+  if(findFabricShortages(lines,materials).length)throw Error("Not enough fabric for the bag.")
+  return lines;
 }

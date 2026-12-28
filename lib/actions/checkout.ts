@@ -195,7 +195,8 @@ export async function createCheckoutSession(
 
     for (const item of parsedItems) {
       const product = productById.get(item.productId);
-      const unitPrice = product ? priceFor(product, item) : null;
+      const priced=product?priceFor(product,item):undefined;
+      const unitPrice=priced?.price;
 
       if (!product) {
         validationErrors.push(`Product "${item.name}" is no longer available`);
@@ -208,7 +209,7 @@ export async function createCheckoutSession(
         unitPrice <= 0
       ) {
         validationErrors.push(
-          `"${product.name ?? item.name}" does not have a valid price`,
+          `"${product.name ?? item.name}" is not available for this selection`,
         );
         continue;
       }
@@ -231,7 +232,7 @@ export async function createCheckoutSession(
         item.sizing,
         item.alphaSize,
         sizingMode,
-        product.availableSizes,
+        item.customization?undefined:product.availableSizes,
       );
       if (sizingErrors.length > 0) {
         validationErrors.push(
@@ -247,6 +248,8 @@ export async function createCheckoutSession(
             product,
             item.customization,
             materials,
+            priced?.usageCm,
+            item.alphaSize,
           );
         } catch (error) {
           validationErrors.push(

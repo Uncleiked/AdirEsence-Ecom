@@ -1,6 +1,6 @@
-import { available, type Supply } from "../commerce/stock.ts";
+import { type Supply } from "../commerce/stock.ts";
 import {
-  resolveFabricSelection,
+  resolveFabricSelection, originalCapacity,
   aggregateFabricDemand,
   metresToCentimetres,
   type FabricMaterial,
@@ -10,6 +10,7 @@ import {
 
 export interface AvailabilityLine {
   alphaSize?: string;
+  price?:number;
   lineId: string;
   productId: string;
   name: string;
@@ -24,6 +25,7 @@ export function assessCartAvailability(
   items: AvailabilityLine[],
   products: AvailabilityProduct[],
   materials: FabricMaterial[],
+  prices?:ReadonlyMap<string,{price?:number|null;usageCm?:number}>,
 ) {
   const canonical = new Map<string, FabricSelection>();
   for (const item of items) {
@@ -32,7 +34,7 @@ export function assessCartAvailability(
       try {
         canonical.set(
           item.lineId,
-          resolveFabricSelection(product, item.customization, materials),
+          resolveFabricSelection(product, item.customization, materials,prices?.get(item.lineId)?.usageCm,item.alphaSize),
         );
       } catch {
         /* Unavailable lines fail closed below. */
@@ -46,10 +48,12 @@ export function assessCartAvailability(
   );
   return items.map((item) => {
     const product = products.find((p) => p._id === item.productId);
+    const price=prices?.get(item.lineId)?.price
+    const priceChanged=!!prices&&!!price&&price!==item.price;
     let currentStock = 0;
     let requested = 0;
     if (
-      product &&
+      product && (!prices||!!price&&!priceChanged)&&
       product.catalogVisible !== false &&
       (!!item.customization || (product.price || 0) > 0)
     ) {
@@ -61,7 +65,8 @@ export function assessCartAvailability(
             .filter(
               (line) =>
                 line.productId === item.productId &&
-                line.customization?.materialId === material._id,
+                line.customization?.materialId === material._id &&
+              line.alphaSize===item.alphaSize && canonical.has(line.lineId),
             )
             .reduce((sum, line) => sum + line.quantity, 0);
           const usedElsewhere =
@@ -78,7 +83,7 @@ export function assessCartAvailability(
           );
         }
       } else {
-        currentStock = available(product, item.alphaSize);
+        currentStock = originalCapacity(product, item.alphaSize);
         requested = items
           .filter(
             (line) =>
@@ -92,7 +97,8 @@ export function assessCartAvailability(
     return {
       lineId: item.lineId,
       productId: item.productId,
-      bySize: !!product?.sizeStock && !item.customization,
+      bySize: !!product?.sizeStock || !!item.customization,
+      priceChanged,
       currentStock,
       isOutOfStock: currentStock === 0,
       exceedsStock: requested > currentStock,

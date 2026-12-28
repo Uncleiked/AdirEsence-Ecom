@@ -96,7 +96,7 @@ export function CartItem({ item, stockInfo }: CartItemProps) {
         {item.heightCm && <p className="text-xs">Height {item.heightCm} cm</p>}
         {item.customization && (
           <p className="text-xs">
-            Custom fabric · pattern differs from photograph
+            Made to order · dye patterns may vary
           </p>
         )}
         {(item.sizing || item.alphaSize) && (
@@ -107,11 +107,12 @@ export function CartItem({ item, stockInfo }: CartItemProps) {
           />
         )}
 
+        {stockInfo?.priceChanged && <p role="status" className="text-xs text-amber-800">Price changed. Remove this piece and select it again.</p>}
         {/* Stock Badge & Quantity Controls */}
         <div className="mt-2 flex flex-row flex-wrap justify-between items-center gap-2">
           {item.customization ? (
             <span className="text-xs">
-              {hasIssue ? "Fabric unavailable" : "Made to order"}
+              {hasIssue ? "Not available" : "Made to order"}
             </span>
           ) : (
             <StockBadge

@@ -1,3 +1,8 @@
+import {available,type Supply} from "../commerce/stock.ts"
+import {getAvailableAlphaSizes} from "../sizing/garment-sizing.ts"
+import type {AlphaSize} from "../sizing/garment-sizing.ts";
+import type {Cut} from "../commerce/pricing.ts";
+
 export interface FabricPattern {
   _id: string;
   name: string;
@@ -14,6 +19,7 @@ export interface FabricMaterial {
   colorHex: string;
   stockMeters: number | null;
   customPrice?: number | null;
+  cuts?: Partial<Record<AlphaSize,Cut|null>>;
   enabled: boolean;
   pattern: FabricPattern | null;
 }
@@ -38,10 +44,34 @@ export interface FabricProduct {
   catalogVisible?: boolean | null;
   customizationEnabled?: boolean | null;
   fabricRequiredMeters?: number | null;
+  originalMaterialId?: string | null;
+  previewPatternName?: string | null;
   previewPatternId?: string | null;
+  color?: string | null;
+  material?: string | null;
   originalColorHex?: string | null;
 }
 
+// A stable inventory ID wins. Older products identify a dye by its pattern and swatch.
+export function matchesOriginal(product: FabricProduct, material: FabricMaterial){
+ if(product.originalMaterialId)return material._id===product.originalMaterialId;
+ if(!product.previewPatternId || product.previewPatternId!==material.pattern?._id)return false;
+ if(product.originalColorHex)return material.colorHex.toLowerCase()===product.originalColorHex.toLowerCase();
+ return !!product.color&&material.colorName.trim().toLowerCase()===product.color.trim().toLowerCase();
+}
+export function requiresFabric(product:FabricProduct & {customOnly?:boolean|null}){
+ return !!(product.customOnly && product.customizationEnabled && (product.originalMaterialId||product.previewPatternId));
+}
+
+export interface PurchaseProduct extends FabricProduct, Supply {
+  price?: number | null;
+  availableSizes?: readonly string[] | null;
+}
+export function originalCapacity(product:PurchaseProduct,size?:string){
+ if(product.catalogVisible===false||!product.price||product.price<=0||requiresFabric(product))return 0;
+ if(size&&!getAvailableAlphaSizes(product.availableSizes).includes(size as AlphaSize))return 0;
+ return available(product,size);
+}
 export function isOriginalFabricPreview(selection: FabricSelection) {
   return (
     !selection.textureUrl &&
@@ -116,7 +146,10 @@ export function resolveFabricSelection(
   product: FabricProduct,
   requested: FabricSelection,
   materials: FabricMaterial[],
+  cutCm?:number,
+  size?:string,
 ): FabricSelection {
+  if(cutCm!==undefined)product={...product,fabricRequiredMeters:cutCm/100}
   const material = materials.find(
     (value) => value._id === requested.materialId,
   );
@@ -131,6 +164,8 @@ export function resolveFabricSelection(
     throw new Error(
       "This fabric has changed. Please choose your colour and pattern again.",
     );
+  if(cutCm!==undefined&&matchesOriginal(product,material)&&originalCapacity(product,size)>0)
+    throw new Error("This size is back in stock. Choose the ready piece again.");
   // Prices, names, texture paths and fabric consumption from the browser are not authoritative.
   return describeFabric(material, product);
 }

@@ -107,10 +107,10 @@ export default async function Tailors() {
                       : "Check height with the store"}
                   </p>
                   <p>
-                    {item.pattern || "As photographed"} ·{" "}
+                    {item.pattern || "Original fabric"} ·{" "}
                     {item.colour || "Check colour"}{" "}
                     {item.meters
-                      ? " · " + item.meters * item.quantity + " m"
+                      ? " · " + Number((item.meters / 0.9144).toFixed(2)) + " yd each · " + Number((item.meters * item.quantity).toFixed(2)) + " m total"
                       : ""}
                   </p>
                 </div>

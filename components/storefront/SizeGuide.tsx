@@ -202,10 +202,12 @@ export function BottomChart({
   selected,
   skirt,
   onSize,
+  disabledSizes = [],
   notes,
 }: {
   selected?: (typeof ALPHA_SIZES)[number];
   skirt?: boolean;
+  disabledSizes?: readonly string[];
   onSize: (size: (typeof ALPHA_SIZES)[number]) => void;
   notes?: string | null;
 }) {
@@ -285,7 +287,8 @@ export function BottomChart({
               <th className="p-2 text-left" scope="row">
                 <button
                   type="button"
-                  className="after:absolute after:inset-0"
+                  className="after:absolute after:inset-0 disabled:cursor-not-allowed disabled:line-through disabled:opacity-50"
+ disabled={disabledSizes.includes(size)}
                   aria-label={"Select size " + size}
                   aria-pressed={selected === size}
                   onClick={() => onSize(size)}
