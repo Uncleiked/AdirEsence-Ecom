@@ -1,6 +1,11 @@
+import { cutUnits, stockUnits } from "../commerce/yardage.ts";
+import { garmentPolicy, fixedDesign } from "../commerce/garment-policy.ts";
+import { suggestedPattern } from "../commerce/garment-defaults.ts";
+import { isTailored } from "../commerce/stock.ts";
 import { ALPHA_SIZES, type AlphaSize } from "../sizing/garment-sizing.ts";
 import {
   describeFabric,
+  listedSizes,
   materialAllowed,
   matchesOriginal,
   metresToCentimetres,
@@ -27,21 +32,30 @@ export type Option = {
 };
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function photoName(p: PurchaseProduct) {
-  const name = p.material?.trim();
-  return (
-    p.previewPatternName ||
-    (name && !["metal", "wood", "glass", "fabric"].includes(name.toLowerCase())
-      ? title(name.replaceAll("-", " "))
-      : "Adire")
-  );
+  return p.previewPatternName || suggestedPattern(p.name);
 }
 
-// Listing queries omit the rolls. Send shoppers to the live picker when only
-// made-to-order options might be available, without promising a stock balance.
-export function listingOffer(p: PurchaseProduct) {
+// Pages with priced inventory supply an offer. Other listings defer exact
+// availability to the picker rather than treating raw fabric as finished stock.
+export function listingOffer(
+  p: PurchaseProduct & {
+    offer?: { price: number | null; variable: boolean; hasCuts: boolean };
+  },
+) {
+  if (p.offer) return p.offer;
   const price = originalCapacity(p) > 0 ? p.price : null;
-  const hasCuts = !!(p.customizationEnabled && p.fabricRequiredMeters);
-  return { price, hasCuts, variable: !!(hasCuts && p.originalMaterialId) };
+  const policy = garmentPolicy(p.category);
+  const hasCuts = !!(
+    !policy.top &&
+    p.previewPatternId &&
+    p.customizationEnabled &&
+    p.fabricRequiredMeters
+  );
+  return {
+    price,
+    hasCuts,
+    variable: !!(!policy.accessory && hasCuts && p.originalMaterialId),
+  };
 }
 
 // One source of availability for the price, colours, size buttons and purchase action.
@@ -55,6 +69,7 @@ export function purchaseOptions(
   choice?: Choice,
   size?: AlphaSize,
 ) {
+  const policy = garmentPolicy(p.category);
   materials = materials.filter((m) => materialAllowed(p, m));
   const originalId = p.previewPatternId || "";
   const match = materials.find((m) => matchesOriginal(p, m));
@@ -62,18 +77,33 @@ export function purchaseOptions(
     p.previewPatternName ||
     materials.find((m) => m.pattern?._id === originalId)?.pattern?.name ||
     photoName(p);
-  const selectedPattern = choice?.patternId ?? originalId;
-  const selectedColour = choice ? choice.colourId : "";
-  const sizes: readonly (AlphaSize | undefined)[] = sized
-    ? ALPHA_SIZES
-    : [undefined];
+  const selectedPattern = originalId;
+  const selectedColour =
+    choice && !fixedDesign(p) && !policy.top
+      ? choice.patternId === originalId
+        ? choice.colourId
+        : null
+      : "";
+  const sizes: readonly (AlphaSize | undefined)[] =
+    sized && !policy.accessory
+      ? policy.top
+        ? listedSizes(p)
+        : ALPHA_SIZES
+      : [undefined];
   const used = new Map<string, number>();
+  const rolls = new Map(materials.map((m) => [m._id, m]));
   for (const l of bag)
     if (l.customization) {
       const f = l.customization;
       used.set(
         f.materialId,
-        (used.get(f.materialId) || 0) + l.quantity * f.fabricUsageCm,
+        (used.get(f.materialId) || 0) +
+          l.quantity *
+            cutUnits(
+              rolls.get(f.materialId) ?? {},
+              f.fabricUsageCm,
+              f.fabricUsageYards,
+            ),
       );
     }
   function variant(
@@ -105,7 +135,7 @@ export function purchaseOptions(
         .reduce((n, l) => n + l.quantity, 0);
       return {
         size: s,
-        kind: p.customOnly ? "tailored" : "ready",
+        kind: isTailored(p, undefined) ? "tailored" : "ready",
         price,
         remaining: Math.max(0, ready - inBag),
       };
@@ -121,23 +151,28 @@ export function purchaseOptions(
     const cut = s
       ? m.cuts?.[s]
       : {
-          price: m.customPrice,
+          price: policy.accessory ? p.price : m.customPrice,
           usageCm: metresToCentimetres(p.fabricRequiredMeters),
+          usageYards: undefined,
         };
-    if (!cut?.price || !cut.usageCm) return empty;
+    if (!cut?.price || cut.price <= 0 || !cut.usageCm) return empty;
     const cm = cut.usageCm;
-    const stock = metresToCentimetres(m.stockMeters) ?? 0;
-    if (stock < cm) return empty;
+    const stock = stockUnits(m);
+    const units = cutUnits(m, cm, cut.usageYards);
+    if (stock < units) return empty;
     const remaining = Math.max(
       0,
-      Math.floor((stock - (used.get(m._id) ?? 0)) / cm),
+      Math.floor((stock - (used.get(m._id) ?? 0)) / units),
     );
     return {
       size: s,
-      kind: "tailored",
+      kind: policy.accessory ? "ready" : "tailored",
       price: cut.price,
       remaining,
-      selection: describeFabric(m, { ...p, fabricRequiredMeters: cm / 100 }),
+      selection: {
+        ...describeFabric(m, { ...p, fabricRequiredMeters: cm / 100 }),
+        ...(cut.usageYards ? { fabricUsageYards: cut.usageYards } : {}),
+      },
     };
   }
   function colour(original: boolean, m?: FabricMaterial) {
@@ -155,34 +190,20 @@ export function purchaseOptions(
       available,
     };
   }
-  type Colour = ReturnType<typeof colour>;
-  const groups = new Map<
-    string,
-    { id: string; name: string; colours: Colour[] }
-  >();
-  groups.set(originalId, {
+  const colours = [colour(true, match)];
+  if (p.customizationEnabled && !fixedDesign(p))
+    for (const m of materials) {
+      if (!m.pattern || matchesOriginal(p, m)) continue;
+      colours.push(colour(false, m));
+    }
+  const group = {
     id: originalId,
     name: patternName,
-    colours: [colour(true, match)],
-  });
-  if (p.customizationEnabled)
-    for (const m of materials) {
-      if (!m.enabled || !m.pattern?.enabled || matchesOriginal(p, m)) continue;
-      const id = m.pattern._id;
-      const group = groups.get(id) ?? {
-        id,
-        name: m.pattern.name,
-        colours: [] as Colour[],
-      };
-      group.colours.push(colour(false, m));
-      groups.set(id, group);
-    }
-  const patterns = [...groups.values()].map((g) => ({
-    ...g,
-    available: g.colours.some((c) => c.available.length > 0),
-  }));
-  const group = patterns.find((g) => g.id === selectedPattern);
-  const selected = group?.colours.find((c) => c.id === selectedColour);
+    colours,
+    available: colours.some((c) => c.available.length > 0),
+  };
+  const patterns = [group];
+  const selected = group.colours.find((c) => c.id === selectedColour);
   const current = selected?.current;
   const prices = selected?.available.map((o) => o.price) ?? [];
   return {

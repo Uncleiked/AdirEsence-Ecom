@@ -1,10 +1,31 @@
 import "server-only";
+import { garmentPolicy } from "./garment-policy";
 import { costSheet } from "./costs";
 import { requireAdminAccess } from "@/sanity/lib/auth";
 import { writeClient } from "@/sanity/lib/client";
 import { FABRIC_MATERIALS_QUERY } from "@/lib/sanity/queries/fabrics";
 import type { FabricMaterial } from "@/lib/customization/fabrics";
 import type { AdminProductSummary } from "@/sanity/lib/admin-queries";
+export function setupIssues(product: AdminProductSummary) {
+  const policy = garmentPolicy({ slug: product.categorySlug });
+  const issues: string[] = [];
+  if (!product.categorySlug) issues.push("Category");
+  if (!product.originalMaterialId) issues.push("Photo fabric");
+  if (
+    policy.top &&
+    !(
+      product.availableSizes?.length ||
+      (product.availableSizes == null &&
+        Object.values(product.sizeStock ?? {}).some((n) => n > 0))
+    )
+  )
+    issues.push("Sizes");
+  if (policy.madeToOrder || (!policy.readyOnly && product.customOnly)) {
+    if (!product.customizationEnabled || !product.fabricRequiredMeters)
+      issues.push("Cut and costs");
+  } else if (!product.price) issues.push("Retail price");
+  return issues;
+}
 export function selectProducts(
   products: AdminProductSummary[],
   q: string,
@@ -15,11 +36,18 @@ export function selectProducts(
     if ((filter === "hidden") !== (product.catalogVisible === false))
       return false;
     if (filter === "unpriced" && product.price) return false;
-    if (filter === "custom" && !product.customOnly) return false;
+    const policy = garmentPolicy({ slug: product.categorySlug });
+    if (filter === "setup" && !setupIssues(product).length) return false;
+    if (
+      filter === "custom" &&
+      (policy.readyOnly || !(policy.madeToOrder || product.customOnly))
+    )
+      return false;
     if (
       filter === "low-stock" &&
       (!product.price ||
-        (product.customOnly && product.openOrders) ||
+        policy.madeToOrder ||
+        (!policy.readyOnly && product.customOnly) ||
         (product.stock ?? 0) > 5)
     )
       return false;

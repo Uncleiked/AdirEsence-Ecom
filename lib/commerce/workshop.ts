@@ -19,7 +19,7 @@ export async function tailorAccess() {
   return allow.emails.some((e) => emails.includes(e));
 }
 export const customLine =
-  'fulfilment=="custom" || defined(customization.materialId)';
+  'fulfilment=="custom" || (!defined(fulfilment) && defined(customization.materialId))';
 export const pendingWork =
   '_type=="order" && status=="paid" && !defined(packageStage) && count(items[' +
   customLine +

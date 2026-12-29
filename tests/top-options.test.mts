@@ -89,7 +89,7 @@ const gallery = {
   ],
 };
 
-test("tops and corsets use S–4XL and skip height without losing the tailor queue", () => {
+test("tops and corsets use only finished sizes and never require a height or tailoring", () => {
   for (const slug of [
     "tops",
     "shirts",
@@ -107,12 +107,12 @@ test("tops and corsets use S–4XL and skip height without losing the tailor que
     assert.equal(purchaseSizing(p.category), "alpha");
     assert.equal(needsHeight(p, blue), false);
     assert.equal(needsHeight({ ...p, customOnly: true }, undefined), false);
-    assert.equal(isTailored(p, blue), true);
-    assert.equal(isTailored({ ...p, customOnly: true }, undefined), true);
+    assert.equal(isTailored(p, blue), false);
+    assert.equal(isTailored({ ...p, customOnly: true }, undefined), false);
     assert.equal(isTailored(p, undefined), false);
   }
 });
-test("gowns of different lengths use the original fabric and ask for height only for tailoring", () => {
+test("gowns of different lengths use the original fabric and always need height and tailoring", () => {
   for (const slug of [
     "short-gown",
     "maxi-dresses",
@@ -124,15 +124,21 @@ test("gowns of different lengths use the original fabric and ask for height only
     const p = { ...shirt, category: { slug } };
     assert.equal(purchaseSizing(p.category), "alpha");
     assert.ok(garmentPolicy(p.category).dress, slug);
-    assert.equal(needsHeight(p, undefined), false);
+    assert.equal(needsHeight(p, undefined), true);
     assert.equal(needsHeight(p, blue), true);
     assert.equal(needsHeight({ ...p, customOnly: true }, undefined), true);
   }
   assert.equal(purchaseSizing({ slug: "ties" }), "none");
-  assert.equal(garmentPolicy({ slug: "shorts" }).singleFabric, false);
+  assert.equal(garmentPolicy({ slug: "shorts" }).singleFabric, true);
 });
-test("fixed styles offer only their own fabric, leave unavailable colours disabled and keep ready sizes separate", () => {
-  for (const slug of ["t-shirts", "shirts", "corsets", "gowns", "dresses"]) {
+test("made-to-order styles exclude other fabrics, disable unavailable colours and ignore old ready counts", () => {
+  for (const slug of [
+    "trousers",
+    "two-piece",
+    "jumpsuits",
+    "gowns",
+    "dresses",
+  ]) {
     const p = { ...shirt, category: { slug } };
     const state = purchaseOptions(p, options, [], true, true);
     assert.deepEqual(
@@ -142,8 +148,8 @@ test("fixed styles offer only their own fabric, leave unavailable colours disabl
     assert.deepEqual(
       state.group?.colours.map((c) => [c.name, c.available.length]),
       [
-        ["Green", 7],
-        ["Blue", 7],
+        ["Green", 8],
+        ["Blue", 8],
         ["Yellow", 0],
       ],
     );
@@ -151,7 +157,7 @@ test("fixed styles offer only their own fabric, leave unavailable colours disabl
       state.options.map((o) => o.size),
       ALPHA_SIZES,
     );
-    assert.equal(state.options.find((o) => o.size === "XL")?.kind, "ready");
+    assert.equal(state.options.find((o) => o.size === "XL")?.kind, "tailored");
     assert.equal(state.options.find((o) => o.size === "2XL")?.kind, "tailored");
     assert.equal(
       purchaseOptions(p, options, [], true, true, chooseBlue, "L").current
@@ -193,18 +199,18 @@ test("a stale or forged fabric switch fails during stock checks and server selec
     () => resolveFabricSelection(shirt, bad, options),
     /unavailable/,
   );
-  assert.equal(
-    resolveFabricSelection(shirt, describeFabric(blue, shirt), options)
-      .colorName,
-    "Blue",
+  assert.throws(
+    () => resolveFabricSelection(shirt, describeFabric(blue, shirt), options),
+    /unavailable/,
   );
-  assert.equal(
-    resolveFabricSelection(
-      { ...shirt, category: { slug: "shorts" } },
-      bad,
-      options,
-    ).materialId,
-    "other",
+  assert.throws(
+    () =>
+      resolveFabricSelection(
+        { ...shirt, category: { slug: "shorts" } },
+        bad,
+        options,
+      ),
+    /unavailable/,
   );
   const [result] = assessCartAvailability(
     [
@@ -258,6 +264,11 @@ test("a verified linked photo takes precedence over a clearly labelled fallback,
     sampleSize: "XL" as const,
     catalogVisible: true,
     categorySlug: "shirts",
+    colourMode: null,
+    price: 20000,
+    stock: 1,
+    availableSizes: ["XL"] as AlphaSize[],
+    sizeStock: null,
     originalMaterialId: "blue",
     previewPatternId: "star",
     image: photo("linked-photo"),

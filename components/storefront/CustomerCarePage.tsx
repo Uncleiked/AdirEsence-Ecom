@@ -43,7 +43,7 @@ const defaults: Record<
     sections: [
       {
         heading: "How do I choose a size?",
-        body: "Choose S to 4XL. Tops and corsets only need a size. For dresses and bottoms, height is optional for ready pieces and required for tailoring.",
+        body: "Tops come in the listed sizes. Accessories are one size. Choose S to 5XL and give your height in centimetres for trousers, gowns, jumpsuits and sets. For other bottoms, height is optional on ready stock.",
       },
       {
         heading: "Can I order the same piece in different sizes?",
@@ -205,11 +205,10 @@ export async function CustomerCarePage({ page }: { page: CarePage }) {
               periods. Check the current window at checkout.
             </p>
             <p>
-              Choose your colour to see available sizes and prices. Tops,
-              corsets and dresses use the fabric shown. The hand-dyed pattern
-              may vary with size or colour. If we have enough fabric, we can
-              tailor a size that isn’t ready. We ask for height on made-to-order
-              dresses and bottoms. Tops and corsets only need a size.
+              Each design uses one fabric. Available dyes vary, and some pieces
+              come only in the mix shown. Trousers, gowns, jumpsuits and sets
+              are made to order and need your height. Tops and corsets come in
+              listed sizes only. Accessories are one size.
             </p>
           </div>
         )}

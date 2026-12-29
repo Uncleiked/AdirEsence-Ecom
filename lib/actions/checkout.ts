@@ -33,6 +33,7 @@ import {
 import { getPaystackOrderIdentity } from "@/lib/payments/paystack-reference";
 import { FABRIC_MATERIALS_QUERY } from "@/lib/sanity/queries/fabrics";
 import {
+  listedSizes,
   resolveFabricSelection,
   findFabricShortages,
   type FabricMaterial,
@@ -234,7 +235,7 @@ export async function createCheckoutSession(
         item.sizing,
         item.alphaSize,
         sizingMode,
-        item.customization ? undefined : product.availableSizes,
+        item.customization ? undefined : listedSizes(product),
       );
       if (sizingErrors.length > 0) {
         validationErrors.push(
@@ -252,6 +253,7 @@ export async function createCheckoutSession(
             materials,
             priced?.usageCm,
             item.alphaSize,
+            priced?.usageYards,
           );
         } catch (error) {
           validationErrors.push(
@@ -266,7 +268,7 @@ export async function createCheckoutSession(
         quantity: item.quantity,
         unitPrice,
         ...shippingFields(product),
-        heightCm: garmentPolicy(product.category).top
+        heightCm: garmentPolicy(product.category).readyOnly
           ? undefined
           : item.heightCm,
         fulfilment: custom ? "custom" : "ready",
@@ -307,7 +309,7 @@ export async function createCheckoutSession(
 
     for (const shortage of findFabricShortages(orderItems, materials)) {
       validationErrors.push(
-        `${shortage.name}: not enough fabric is available for the pieces in your bag. Please reduce the quantity or choose another fabric.`,
+        `${shortage.name}: not enough fabric is available for the pieces in your bag. Please reduce the quantity or choose another available colour.`,
       );
     }
     if (validationErrors.length > 0) {

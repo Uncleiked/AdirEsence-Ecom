@@ -1737,6 +1737,10 @@
                     {
                       "type": "string",
                       "value": "4XL"
+                    },
+                    {
+                      "type": "string",
+                      "value": "5XL"
                     }
                   ]
                 },
@@ -2130,6 +2134,13 @@
           },
           "optional": true
         },
+        "fabricUsageYards": {
+          "type": "objectAttribute",
+          "value": {
+            "type": "number"
+          },
+          "optional": true
+        },
         "fabricUsageCm": {
           "type": "objectAttribute",
           "value": {
@@ -2179,6 +2190,44 @@
         "type": "objectAttribute",
         "value": {
           "type": "boolean"
+        },
+        "optional": true
+      },
+      "colourMode": {
+        "type": "objectAttribute",
+        "value": {
+          "type": "union",
+          "of": [
+            {
+              "type": "string",
+              "value": "fixed"
+            },
+            {
+              "type": "string",
+              "value": "options"
+            }
+          ]
+        },
+        "optional": true
+      },
+      "fitProfile": {
+        "type": "objectAttribute",
+        "value": {
+          "type": "union",
+          "of": [
+            {
+              "type": "string",
+              "value": "women"
+            },
+            {
+              "type": "string",
+              "value": "men"
+            },
+            {
+              "type": "string",
+              "value": "unisex"
+            }
+          ]
         },
         "optional": true
       },
@@ -2571,6 +2620,10 @@
                     {
                       "type": "string",
                       "value": "4XL"
+                    },
+                    {
+                      "type": "string",
+                      "value": "5XL"
                     }
                   ]
                 },
@@ -2740,6 +2793,10 @@
             {
               "type": "string",
               "value": "4XL"
+            },
+            {
+              "type": "string",
+              "value": "5XL"
             }
           ]
         },
@@ -2798,6 +2855,13 @@
                 "type": "number"
               },
               "optional": true
+            },
+            "size5XL": {
+              "type": "objectAttribute",
+              "value": {
+                "type": "number"
+              },
+              "optional": true
             }
           }
         },
@@ -2837,6 +2901,10 @@
               {
                 "type": "string",
                 "value": "4XL"
+              },
+              {
+                "type": "string",
+                "value": "5XL"
               }
             ]
           }
@@ -3113,6 +3181,13 @@
         "optional": true
       },
       "stockMeters": {
+        "type": "objectAttribute",
+        "value": {
+          "type": "number"
+        },
+        "optional": true
+      },
+      "stockYards": {
         "type": "objectAttribute",
         "value": {
           "type": "number"

@@ -284,7 +284,7 @@ const product = {
   _id: "custom",
   _rev: "a",
   name: "Custom",
-  category: { slug: "trousers" },
+  category: { slug: "shorts" },
   price: 60000,
   customOnly: true,
   stock: 2,
@@ -751,6 +751,7 @@ test("priced custom order travels from a server quote to signed Paystack and Ter
     name: "Skirt",
     price: 0,
     category: { slug: "skirts" },
+    previewPatternId: "batik",
     customOnly: false,
     stock: 0,
     customizationEnabled: true,
@@ -778,7 +779,11 @@ test("priced custom order travels from a server quote to signed Paystack and Ter
   assert.ok(
     !/"profit"|"tailoring"|"bundlePrice"/.test(JSON.stringify(options)),
   );
-  assert.deepEqual(options[0].cuts["4XL"], { price: 33000, usageCm: 457 });
+  assert.deepEqual(options[0].cuts["4XL"], {
+    price: 33000,
+    usageCm: 457,
+    usageYards: 5,
+  });
   const { unitPricing } = await import("../lib/commerce/parcel.ts");
   const ready = {
     ...skirt,
@@ -978,6 +983,8 @@ test("saving an inventory style links the photograph, stores private cuts and pr
   for (const [key, value] of Object.entries({
     revision: "o1",
     categoryId: "trousers",
+    colourMode: "options",
+    fitProfile: "unisex",
     sampleSize: "XL",
     name: "Cargo",
     price: 60000,
@@ -1006,25 +1013,40 @@ test("saving an inventory style links the photograph, stores private cuts and pr
   assert.equal(product.originalMaterial._ref, "oak");
   assert.equal(product.color, "green");
   assert.equal(product.previewPattern._ref, "stone");
-  assert.equal(product.stock, 3);
+  assert.equal(product.stock, 0);
+  assert.equal(product.customOnly, true);
+  assert.equal(product.fitProfile, "unisex");
+  assert.equal(product.colourMode, "options");
+  assert.equal(product.sizeStock, null);
   assert.equal(product.fabricRequiredMeters, 2.74);
   assert.equal(product.cuts, undefined);
   assert.equal(product.profit, undefined);
-  const priced = await pricedOptions(product, [roll]);
+  const priced = await pricedOptions(
+    {
+      ...product,
+      category: { slug: "trousers" },
+      previewPatternId: product.previewPattern._ref,
+    },
+    [roll],
+  );
   assert.equal(priced[0].cuts.M, null);
   assert.equal(priced[0].cuts["2XL"].usageCm, 411);
   const shop = {
     ...product,
+    category: { slug: "trousers" },
     originalMaterialId: product.originalMaterial._ref,
     previewPatternId: product.previewPattern._ref,
   };
   const options = purchaseOptions(shop, priced, [], true, true);
   assert.equal(options.options.find((o) => o.size === "M").kind, "unavailable");
   assert.equal(options.options.find((o) => o.size === "2XL").price, 31000);
-  assert.equal(options.options.find((o) => o.size === "4XL").price, 68000);
-  assert.equal(options.options.find((o) => o.size === "4XL").kind, "ready");
-  assert.equal(options.options.find((o) => o.size === "L").price, 60000);
-  assert.equal(options.options.find((o) => o.size === "L").kind, "ready");
+  assert.equal(options.options.find((o) => o.size === "4XL").price, 0);
+  assert.equal(
+    options.options.find((o) => o.size === "4XL").kind,
+    "unavailable",
+  );
+  assert.equal(options.options.find((o) => o.size === "L").price, 25000);
+  assert.equal(options.options.find((o) => o.size === "L").kind, "tailored");
   roll.enabled = false;
   await assert.rejects(() => saveProductFromForm(id, form), /active fabric/);
 });
@@ -1070,6 +1092,7 @@ test("publishing a dress verifies the sample and image tags and preserves photo 
   for (const [key, value] of Object.entries({
     name: "Dress",
     categoryId: "gowns",
+    colourMode: "options",
     revision: "d1",
     catalogVisible: "on",
     offerL: "on",
@@ -1089,7 +1112,7 @@ test("publishing a dress verifies the sample and image tags and preserves photo 
     () => saveProductFromForm(id, form),
     /size in the main photo/,
   );
-  form.set("sampleSize", "5XL");
+  form.set("sampleSize", "6XL");
   await assert.rejects(() => saveProductFromForm(id, form), /photo size/);
   form.set("sampleSize", "L");
   await assert.rejects(() => saveProductFromForm(id, form), /photo colours/);
@@ -1106,7 +1129,7 @@ test("publishing a dress verifies the sample and image tags and preserves photo 
   assert.deepEqual(saved.images[0].asset, photo.asset);
 });
 
-test("checkout validates fabric, accepts a tailored top without height and still queues it after payment", async () => {
+test("checkout refuses forged shirts, requires gown height and queues only real tailoring after payment", async () => {
   const { pricedOptions, costDocument } =
     await import("../lib/commerce/costs.ts");
   const { parcelForCart } = await import("../lib/commerce/parcel.ts");
@@ -1169,11 +1192,33 @@ test("checkout validates fabric, accepts a tailored top without height and still
     (await createCheckoutSession([item], address, 2200)).success,
     false,
   );
+  docs.set("top", p);
+  assert.deepEqual(await pricedOptions(p, [cloth]), []);
+  assert.equal(
+    (await createCheckoutSession([item], address, 2200)).success,
+    false,
+  );
+  const ready = {
+    ...item,
+    price: 20000,
+    customization: undefined,
+    lineId: createCartLineId("top", undefined, "2XL"),
+  };
+  assert.equal(
+    (await createCheckoutSession([ready], address, 2200)).success,
+    false,
+  );
+  docs.set("top", { ...p, availableSizes: ["L"] });
+  assert.equal(
+    (await createCheckoutSession([ready], address, 2200)).success,
+    false,
+  );
   docs.set("top", { ...p, category: { slug: "short-gowns" } });
   const refused = await createCheckoutSession([item], address, 2200);
   assert.equal(refused.success, false);
   assert.match(refused.error, /height/i);
-  docs.set("top", p);
+  item.heightCm = 173;
+  item.lineId = createCartLineId("top", undefined, "2XL", customization, 173);
   const [parcel] = await parcelForCart([item]);
   assert.equal(parcel.fulfilment, "custom");
   const checkout = await createCheckoutSession([item], address, 2200);
@@ -1197,10 +1242,99 @@ test("checkout validates fabric, accepts a tailored top without height and still
     (d) => d._type === "order" && d.clerkUserId === "user_top",
   );
   assert.equal(order.tailoringStage, "queued");
-  assert.equal(order.items[0].heightCm, undefined);
+  assert.equal(order.items[0].heightCm, 173);
   assert.equal(order.items[0].fulfilment, "custom");
   assert.equal(order.items[0].colour, "Blue");
   assert.equal(order.items[0].customization.fabricUsageCm, 366);
   assert.equal(docs.get("twill").stockMeters, 2.34);
   assert.equal(docs.get("top").stock, 4);
+});
+
+test("a paid tie in another dye debits the correct roll once and stays out of tailoring", async () => {
+  const { describeFabric } = await import("../lib/customization/fabrics.ts");
+  const { parcelForCart } = await import("../lib/commerce/parcel.ts");
+  const { pricedOptions } = await import("../lib/commerce/costs.ts");
+  const cloth = {
+    _id: "twill",
+    _type: "fabricMaterial",
+    _rev: "testrev",
+    stockYards: 6,
+    stockMeters: 5.49,
+    colorHex: "#0000ff",
+    colorName: "Blue",
+    enabled: true,
+    pattern: { _id: "star", name: "Star lattice", enabled: true },
+  };
+  const tie = {
+    _id: "tie",
+    _type: "product",
+    _rev: "r",
+    name: "Tie",
+    category: { slug: "ties" },
+    price: 9000,
+    stock: 1,
+    color: "red",
+    previewPatternId: "star",
+    originalMaterialId: "red",
+    customOnly: true,
+    customizationEnabled: true,
+    fabricRequiredMeters: 0.46,
+    shippingGrams: 100,
+  };
+  docs.set("tie", tie);
+  docs.set("twill", cloth);
+  const customization = describeFabric(cloth, tie);
+  const selection = {
+    name: "Tie",
+    productId: "tie",
+    quantity: 1,
+    price: 9000,
+    lineId: createCartLineId("tie", undefined, undefined, customization),
+    customization,
+  };
+  fx.user = { ...user(email), id: "user_tie" };
+  assert.equal((await pricedOptions(tie, [cloth]))[0].customPrice, 9000);
+  assert.equal((await parcelForCart([selection]))[0].fulfilment, "ready");
+  const sized = {
+    ...selection,
+    alphaSize: "L",
+    lineId: createCartLineId("tie", undefined, "L", customization),
+  };
+  assert.equal(
+    (await createCheckoutSession([sized], address, 2200)).success,
+    false,
+  );
+  docs.set("tie", { ...tie, colourMode: "fixed" });
+  assert.equal(
+    (await createCheckoutSession([selection], address, 2200)).success,
+    false,
+  );
+  docs.set("tie", tie);
+  const checkout = await createCheckoutSession([selection], address, 2200);
+  assert.ok(checkout.success, checkout.error);
+  const body = JSON.stringify({
+    event: "charge.success",
+    data: { ...initialized, status: "success", customer: { email } },
+  });
+  const signature = createHmac("sha512", process.env.PAYSTACK_SECRET_KEY)
+    .update(body)
+    .digest("hex");
+  for (const i of [1, 2]) {
+    const res = await POST(
+      new Request("https://store.example.com/webhook/paystack", {
+        method: "POST",
+        body,
+        headers: { "x-paystack-signature": signature },
+      }),
+    );
+    assert.equal(res.status, 200, "webhook " + i);
+  }
+  const order = [...docs.values()].find(
+    (d) => d._type === "order" && d.clerkUserId === "user_tie",
+  );
+  assert.equal(order.tailoringStage, undefined);
+  assert.equal(order.items[0].fulfilment, "ready");
+  assert.equal(order.items[0].colour, "Blue");
+  assert.equal(docs.get("tie").stock, 1);
+  assert.equal(docs.get("twill").stockYards, 5.5);
 });

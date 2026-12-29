@@ -13,13 +13,13 @@ import { assessCartAvailability } from "../lib/customization/cart-availability.t
 const style = { yards: 3, tailoring: 5000, packaging: 1000, profit: 7000 };
 const bundle = { bundleYards: 6, bundlePrice: 24000 };
 const product = {
-  _id: "forest",
+  _id: "shorts",
   customizationEnabled: true,
   previewPatternId: "stone",
   previewPatternName: "Stone resist",
   originalColorHex: "#28634a",
   color: "green",
-  category: { slug: "trousers" },
+  category: { slug: "shorts" },
   stock: 2,
   price: 60000,
   availableSizes: ["L"],
@@ -64,15 +64,17 @@ test("six yards at ₦24,000 give the standard 3 / 4 / 5 yard cuts with fixed fe
           size,
         )?.price,
     ),
-    [12000, 12000, 12000, 12000, 16000, 16000, 20000],
+    [12000, 12000, 12000, 12000, 16000, 16000, 20000, 20000],
   );
   assert.deepEqual(customCut(style, bundle, 274, "2XL"), {
     price: 29000,
     usageCm: 366,
+    usageYards: 4,
   });
   assert.deepEqual(customCut(style, bundle, 274, "4XL"), {
     price: 33000,
     usageCm: 457,
+    usageYards: 5,
   });
   assert.equal(
     customCut({ ...style, yards: 2 }, bundle, 183, "4XL")?.price,
@@ -137,7 +139,7 @@ test("photo fabric has one named selector and ready stock wins even if the cloth
     true,
   );
 });
-test("sold-out original sizes, alternate colours and alternate fabrics use custom stock", () => {
+test("sold-out sizes and alternate dyes use the same fabric only", () => {
   const large = purchaseOptions(
     product,
     [green, brown],
@@ -176,7 +178,7 @@ test("sold-out original sizes, alternate colours and alternate fabrics use custo
   assert.equal(
     purchaseOptions(product, [green, other], [], true, true, choose, "L")
       .current?.selection?.patternName,
-    "Star lattice",
+    undefined,
   );
   assert.throws(
     () => resolveFabricSelection(product, large.selection!, [green], 274, "L"),
@@ -254,7 +256,7 @@ test("mixed sizes share the same bolt across the selector and the bag, and stale
       alphaSize,
     ).current!;
     return {
-      productId: "forest",
+      productId: product._id,
       quantity: 1,
       name: "Forest",
       lineId: alphaSize,

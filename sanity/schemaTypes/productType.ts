@@ -4,6 +4,7 @@ import {
   MATERIALS_SANITY_LIST,
   COLORS_SANITY_LIST,
 } from "@/lib/constants/filters";
+import { fitProfiles, colourModes } from "@/lib/commerce/garment-policy";
 import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
 
 export const productType = defineType({
@@ -31,8 +32,44 @@ export const productType = defineType({
         "Hide sample or retired items without deleting their order history.",
     }),
     defineField({
+      name: "colourMode",
+      title: "Colours for this design",
+      type: "string",
+      group: "customization",
+      options: {
+        layout: "radio",
+        list: colourModes.map((value) => ({
+          value,
+          title:
+            value === "fixed"
+              ? "Only this design (no colour picker)"
+              : "Available colours of this fabric",
+        })),
+      },
+      description:
+        "When unset, multicolour pieces use only the photographed design. Fixed designs still need their own fabric record for stock.",
+    }),
+    defineField({
+      name: "fitProfile",
+      title: "Size chart cut",
+      type: "string",
+      group: "fit",
+      options: {
+        layout: "radio",
+        list: fitProfiles.map((value) => ({
+          value,
+          title:
+            value === "women" ? "Women" : value === "men" ? "Men" : "Unisex",
+        })),
+      },
+      description:
+        "Select the cut of this style. The chart covers upper and lower measurements on sets.",
+    }),
+    defineField({
       name: "customizationEnabled",
-      title: "Offer custom fabrics and colours",
+      title: "Use fabric inventory",
+      description:
+        "Enable for made-to-order styles and for accessories sold by measured fabric. Tops always use finished stock. Set private costs and yardage in Admin.",
       type: "boolean",
       group: "customization",
       initialValue: false,
@@ -88,7 +125,7 @@ export const productType = defineType({
       type: "number",
       group: "customization",
       description:
-        "Enter actual measured fabric consumption, including cutting allowance. Custom orders stay unavailable until this is confirmed; ready-made stock is separate.",
+        "Use Admin to set the cut in yards and keep it in sync with the private costs. The value here is its equivalent in metres.",
       validation: (r) => r.min(0.1).max(20).precision(2),
     }),
     defineField({
@@ -133,6 +170,8 @@ export const productType = defineType({
     defineField({
       name: "category",
       title: "Category",
+      description:
+        "Sets order type, height and size controls. Manage roll balances and size quantities in Admin.",
       type: "reference",
       to: [{ type: "category" }],
       group: "details",
@@ -140,7 +179,9 @@ export const productType = defineType({
     }),
     defineField({
       name: "material",
-      title: "Material",
+      title: "Fabric type",
+      description:
+        "This describes the fibre. Select the exact pattern and dye under Colour & Pattern.",
       type: "string",
       group: "details",
       options: {
@@ -250,14 +291,18 @@ export const productType = defineType({
     }),
     defineField({
       name: "openOrders",
-      title: "Take custom orders without a slot limit",
+      title: "Legacy unlimited ordering",
+      description:
+        "Applies only to legacy custom listings without linked stock. This setting cannot override fabric or size checks.",
       type: "boolean",
       group: "fit",
       initialValue: false,
     }),
     defineField({
       name: "customOnly",
-      title: "Made to order",
+      title: "Make other styles to order",
+      description:
+        "Trousers, gowns, jumpsuits and sets always require tailoring and height. Tops and accessories are always ready.",
       type: "boolean",
       group: "fit",
       initialValue: false,
@@ -291,8 +336,7 @@ export const productType = defineType({
       type: "array",
       group: "fit",
       description:
-        "For tops, bottoms and other clothing. Leave unset for the full range.",
-      initialValue: [...ALPHA_SIZES],
+        "For tops, only list sizes actually for sale. Unset means no finished sizes unless stock per size is recorded. Custom styles use the enabled cuts in Admin. Accessories ignore sizes.",
       of: [
         {
           type: "string",
@@ -376,7 +420,8 @@ export const productType = defineType({
       type: "number",
       group: "inventory",
       initialValue: 0,
-      description: "Number of items in stock",
+      description:
+        "Finished pieces only. When using size counts, update them together in Admin. The shop calculates availability for custom garments from the colour balance.",
       validation: (rule) => [
         rule.min(0).error("Stock cannot be negative"),
         rule.integer().error("Stock must be a whole number"),

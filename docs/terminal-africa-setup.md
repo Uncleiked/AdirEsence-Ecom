@@ -2,13 +2,16 @@
 
 Terminal Africa lets the shop request delivery prices from several couriers using one account. Its [carrier list for Nigerian merchants](https://docs.terminal.africa/tship/miscallaneous/carriers-available) includes GIG Logistics, Fez, Kwik, DHL Express and FedEx. The [shipment API](https://docs.terminal.africa/tship/ship-with-code) covers quotes, pickup and tracking. Each carrier decides which addresses and parcels it will serve.
 
-**Leave store rates active while setting up.** Installing this code does not change any prices or spend money. The checkout switch is separate for sandbox and live.
+Read the [delivery playbook](delivery-playbook.md) for the provider comparison, pilot checklist, parcel handover and manual backup.
+
+**Keep courier quotes off while setting up.** Check the stored fees or pause unsupported destinations before accepting orders. Installing this code does not change any prices or spend money. The checkout switch is separate for sandbox and live.
 
 ## 1. Create a merchant account
 
 1. Open the [Terminal dashboard](https://dashboard.terminal.africa). Sign up as a **Merchant** using the business contact details, verify the email and complete any account checks Terminal requests. See [registration instructions](https://www.terminal.africa/guides/how-to-sign-up-on-terminal-africa).
-2. In **Settings**, locate your API credentials. Start with the **test or sandbox secret key**. If API access or a test key is missing, ask Terminal support to enable it. Keep your live key separate. See [authentication and environments](https://docs.terminal.africa/tship/authentication).
-3. Confirm the couriers enabled on this account serve your pickup address and the cities you plan to advertise. Check a local delivery, another Nigerian state and an international route in the dashboard.
+2. In **Settings → KYC Ranks**, open the Rank 1 check. Terminal describes Rank 0 as unable to book. Complete the [Rank 1 verification](https://www.terminal.africa/guides/how-to-upgrade-to-rank-1-on-terminal-africa) with the account holder’s NIN and live photo in the official dashboard only. Keep these details out of store settings and support messages.
+3. In **Settings**, locate your API credentials. Start with the **test or sandbox secret key**. If API access or a test key is missing, ask Terminal support to enable it. Keep your live key separate. See [authentication and environments](https://docs.terminal.africa/tship/authentication).
+4. In [carrier settings](https://www.terminal.africa/guides/how-to-manage-carriers-on-terminal), enable carriers you can use from your collection address. Confirm their pickup coverage and destination options. Check a local delivery, another Nigerian state and an international route in the dashboard.
 
 ## 2. Connect a test store
 
@@ -34,7 +37,7 @@ NEXT_PUBLIC_BASE_URL=https://staging.example.com
 2. Measure the parcel as it travels. Use the external length, width and height in **centimetres**, empty packaging mass in **kilograms**, and maximum garment contents in **grams**. A 50 g mailer is 0.05 kg. Set a conservative limit so the items fit. The current checkout supports one package per order.
 3. Choose the type, enter a name and click **Save collection profile**. The shop [registers the packaging](https://docs.terminal.africa/tship/packaging/create-packaging) and shows its ID. Saving a changed package creates a new packaging record. Saving a profile does not book a pickup.
 4. In `/admin/inventory`, open each purchasable style. Save **Weight per piece (g)** using one finished item without its mailer. Use a verified 4 or 6 digit **Customs HS code** for international items where applicable. Check the [parcel item fields](https://docs.terminal.africa/tship/miscallaneous/parcel-item). Use accurate names, weights and declarations. Confirm any destination-specific paperwork with the carrier before promising delivery.
-5. For alternative fabric choices, set each colour's cost, yardage and stock, then set the style's price inputs. See [custom pricing](#custom-pricing). Confirm the ready and custom preparation windows in `/admin/delivery`.
+5. For made-to-order garments, link the photographed fabric. Set the cost, length and remaining balance of each permitted colour, then enter the style’s price inputs. See [custom pricing](#custom-pricing). Confirm the ready and custom preparation windows in `/admin/delivery`.
 
 ## 4. Turn on tracking and test quotes
 
@@ -63,15 +66,15 @@ NEXT_PUBLIC_BASE_URL=https://staging.example.com
 
 ## Custom pricing
 
-In `/admin/fabrics`, enter the cost of a whole bundle and its actual length for each colour. The form starts at 6 yards and accepts other lengths. Inventory balances stay in metres. In `/admin/inventory`, open the style, choose the fabric and colour shown in the photo, enable **Offer tailoring from fabric inventory**, and enter the base cut in yards including allowance, sewing, packaging and fixed profit per piece in naira. Use 0 for a waived cost. Choose a bundle for the preview, check the size rows and save.
+In `/admin/fabrics`, enter the cost of a whole bundle and its actual length for each colour. The form starts at 6 yards and accepts other lengths. Choose yards or metres for the remaining balance. A yard balance retains its own precision so two 3-yard cuts can fully use a 6-yard roll. In `/admin/inventory`, open the style, choose the fabric and colour shown in the photo, enable **Offer tailoring from fabric inventory**, and enter the base cut in yards including allowance, sewing, packaging and fixed profit per piece in naira. Use 0 for a waived cost. Choose a bundle for the preview, check the size rows and save.
 
 For example, a 6-yard bundle costing ₦24,000 works out to ₦4,000 per yard. With ₦5,000 sewing, ₦1,000 packaging and ₦7,000 profit, the following prices apply before delivery.
 
-| Size | Cut | Stock used | Fabric cost | Selling price |
+| Size | Cut | Approximate metres | Fabric cost | Selling price |
 | --- | ---: | ---: | ---: | ---: |
 | S–XL | 3 yd | 2.74 m | ₦12,000 | ₦25,000 |
 | 2XL–3XL | 4 yd | 3.66 m | ₦16,000 | ₦29,000 |
-| 4XL | 5 yd | 4.57 m | ₦20,000 | ₦33,000 |
+| 4XL–5XL | 5 yd | 4.57 m | ₦20,000 | ₦33,000 |
 
 Changing the bundle cost to ₦36,000 makes the 3-yard piece ₦31,000. Customers see only the final price. The same verified amount is used for the courier parcel and Paystack. If a price or availability changes, the shopper must review the selection before paying.
 

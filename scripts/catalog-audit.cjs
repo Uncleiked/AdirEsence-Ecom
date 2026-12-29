@@ -1,7 +1,6 @@
 const { loadEnvConfig } = require("@next/env");
 const { createClient } = require("@sanity/client");
 const fs = require("node:fs");
-const path = require("node:path");
 loadEnvConfig(process.cwd());
 const client = createClient({
   projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID,

@@ -32,11 +32,15 @@ The garment measurement feature added on the same date is documented in
 - The implementation is committed on `main` and `origin/main` at `d352748`.
 - Local verification passed. Production still needs a fresh deployment and
   browser-level acceptance testing after its environment variables are checked.
-- A structured sizing feature for trousers, shorts, jorts, and skirts is
-  implemented in the working tree. It is validated locally but is not yet
-  committed or deployed.
 
 ## Garment sizing feature memory
+
+The original August measurement workflow has been superseded. Use the [current size rules](garment-sizing-architecture.md), [product setup guide](colour-and-pattern-customization.md) and [store handbook](store-handbook.md). Old order measurements remain readable. New purchases use the category-specific sizing, height, fabric and fulfilment rules described in those guides.
+
+<details>
+<summary>Archived August sizing notes and original deployment checklist</summary>
+
+### Historical sizing feature
 
 - Applicable category documents now have a `sizingMode`: `alpha`, `trouser`,
   `shorts`, `skirt`, or `none`. Known shirt/top and measured-garment category
@@ -73,7 +77,7 @@ The garment measurement feature added on the same date is documented in
   all 18 payment/security tests. Full lint retains the same 13 unrelated legacy
   errors and 5 warnings already listed below.
 
-### Garment sizing deployment checklist
+### Superseded sizing checklist
 
 1. Review and commit the sizing working tree, including generated
    `schema.json` and `sanity.types.ts`.
@@ -89,6 +93,8 @@ The garment measurement feature added on the same date is documented in
    measurements render in customer and admin order detail pages.
 5. Verify two differently configured lines of one product cannot collectively
    exceed stock.
+
+</details>
 
 ## Semantic memory: facts and boundaries
 

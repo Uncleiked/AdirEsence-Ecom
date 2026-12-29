@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import {
+  fitFor,
   garmentPolicy,
   type GarmentCategory,
 } from "@/lib/commerce/garment-policy";
@@ -21,30 +22,35 @@ import {
 // adidas.com/us/help/size_charts/men-pants_shorts and nike.com/size-fit/womens-bottoms-alpha/
 const cuts = {
   straight: [
-    [75, 81, 89, 97, 107, 120, 133, 146],
-    [86, 92, 100, 108, 117, 126, 136, 146],
-    [88, 96, 104, 112, 122, 134, 146, 158],
+    [75, 81, 89, 97, 107, 120, 133, 146, 159],
+    [86, 92, 100, 108, 117, 126, 136, 146, 156],
+    [88, 96, 104, 112, 122, 134, 146, 158, 170],
   ],
   curved: [
-    [66, 73, 80, 88, 98, 108, 116, 125],
-    [90, 98, 104, 112, 120, 127, 137, 146],
-    [83, 90, 97, 105, 115, 125, 135, 145],
+    [66, 73, 80, 88, 98, 108, 116, 125, 134],
+    [90, 98, 104, 112, 120, 127, 137, 146, 155],
+    [83, 90, 97, 105, 115, 125, 135, 145, 155],
   ],
 };
 
 export function FitChart({
+  fitProfile,
   category,
   skirt = false,
   selected,
 }: {
   skirt?: boolean;
   category?: GarmentCategory | null;
+  fitProfile?: string | null;
   selected?: string;
 }) {
-  const { top, dress, corset } = garmentPolicy(category);
+  const { top, dress, jumpsuit, twoPiece, madeToOrder } =
+    garmentPolicy(category);
   const [unit, setUnit] = useState<"cm" | "in">("cm");
   const [cut, setCut] = useState<keyof typeof cuts>(
-    skirt || dress || corset ? "curved" : "straight",
+    (skirt && !fitProfile) || fitFor(category, fitProfile) === "women"
+      ? "curved"
+      : "straight",
   );
   const value = (n: number) =>
     unit === "cm" ? n : Math.round((n / 2.54) * 10) / 10;
@@ -125,7 +131,7 @@ export function FitChart({
           ))}
         </tbody>
       </table>
-      {!top && !dress && (
+      {!top && !dress && !twoPiece && !jumpsuit && (
         <>
           <p>
             <strong>Fixed waistband or belt loops</strong> · Allow room at both
@@ -174,12 +180,18 @@ export function FitChart({
             </table>
           </div>
           <p>
-            {dress
-              ? "For dress length, measure from the top of your shoulder to the desired hem."
-              : "Trouser length runs from crotch to ankle. For shorts and jorts, measure to the desired hem. Measure skirts from the waist down."}{" "}
-            {category
-              ? "Height is required for tailoring and optional for ready stock."
-              : "Tops and corsets only need a letter size. For dresses and bottoms, height is required for tailoring and optional for ready stock."}
+            {twoPiece
+              ? "Use the chest for the top and the waist and hips for the bottoms. Choose the larger size if they differ."
+              : jumpsuit
+                ? "Measure shoulder to waist and inside leg for length. Share any extra fit information with the shop before paying."
+                : dress
+                  ? "For dress length, measure from the top of your shoulder to the desired hem."
+                  : "Trouser length runs from crotch to ankle. For shorts and jorts, measure to the desired hem. Measure skirts from the waist down."}{" "}
+            {madeToOrder
+              ? "Enter your barefoot height in centimetres for tailoring."
+              : category
+                ? "Height is required for tailoring and optional for ready stock."
+                : "Tops and corsets only need a letter size. For dresses and bottoms, height is required for tailoring and optional for ready stock."}
           </p>
         </>
       )}
@@ -187,6 +199,7 @@ export function FitChart({
   );
 }
 export function SizeGuide({
+  fitProfile,
   category,
   mode,
   notes,
@@ -197,6 +210,7 @@ export function SizeGuide({
   notes?: string | null;
   skirt?: boolean;
   category?: GarmentCategory | null;
+  fitProfile?: string | null;
   selected?: string;
 }) {
   return (
@@ -215,7 +229,12 @@ export function SizeGuide({
         </DialogDescription>
         {notes && <p className="text-sm">{notes}</p>}
         {mode !== "none" && (
-          <FitChart category={category} skirt={skirt} selected={selected} />
+          <FitChart
+            fitProfile={fitProfile}
+            category={category}
+            skirt={skirt}
+            selected={selected}
+          />
         )}
         <Link href="/contact" className="sf-link text-sm">
           Ask us about sizing
@@ -225,13 +244,17 @@ export function SizeGuide({
   );
 }
 
-export function BottomChart({
+export function GarmentChart({
+  category,
+  fitProfile,
   selected,
   skirt,
   onSize,
   disabledSizes = [],
   notes,
 }: {
+  category?: GarmentCategory | null;
+  fitProfile?: string | null;
   selected?: (typeof ALPHA_SIZES)[number];
   skirt?: boolean;
   disabledSizes?: readonly string[];
@@ -239,9 +262,21 @@ export function BottomChart({
   notes?: string | null;
 }) {
   const [unit, setUnit] = useState<"cm" | "in">("cm");
+  const { twoPiece, jumpsuit, dress } = garmentPolicy(category);
+  const label = twoPiece
+    ? "Two-piece"
+    : jumpsuit
+      ? "Jumpsuit"
+      : dress
+        ? "Gown"
+        : "Bottoms";
+  const profile = fitFor(category, fitProfile);
   const [cut, setCut] = useState<keyof typeof cuts>(
-    skirt ? "curved" : "straight",
+    profile === "women" || (skirt && !fitProfile) ? "curved" : "straight",
   );
+  const full = twoPiece || jumpsuit || dress;
+  const columns = full ? [2, 0, 1] : [0, 1];
+  const headers = ["Waist", "Hip", cut === "curved" ? "Bust" : "Chest"];
   const range = (col: number, i: number) =>
     cuts[cut][col]
       .slice(i, i + 2)
@@ -250,11 +285,11 @@ export function BottomChart({
   const idx = selected ? ALPHA_SIZES.indexOf(selected) : -1;
   return (
     <section
-      aria-label="Bottoms size chart"
-      className="mt-4 rounded-xl border border-emerald-900/15 p-3 text-sm sm:p-4"
+      aria-label={label + " size chart"}
+      className="mt-4 min-w-0 rounded-xl border border-emerald-900/15 p-3 text-sm sm:p-4"
     >
       <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold">Bottoms size chart</h3>
+        <h3 className="font-semibold">{label} size chart</h3>
         <div className="flex rounded-lg border p-0.5">
           {(["cm", "in"] as const).map((u) => (
             <button
@@ -269,72 +304,112 @@ export function BottomChart({
           ))}
         </div>
       </header>
-      <label className="mb-2 flex items-center gap-2 text-xs">
-        Fit
-        <select
-          className="min-w-0 grow rounded-md border bg-background px-2 py-1.5"
-          value={cut}
-          onChange={(e) =>
-            setCut(e.target.value === "curved" ? "curved" : "straight")
-          }
-        >
-          <option value="straight">Straight / unisex</option>
-          <option value="curved">Curved / skirts</option>
-        </select>
-      </label>
+      {full || fitProfile ? (
+        <p className="text-xs font-medium">
+          {profile === "women"
+            ? "Women’s cut"
+            : profile === "men"
+              ? "Men’s cut"
+              : "Unisex cut"}{" "}
+          · Body measurements ({unit})
+        </p>
+      ) : (
+        <label className="mb-2 flex items-center gap-2 text-xs">
+          Fit
+          <select
+            className="min-w-0 grow rounded-md border bg-background px-2 py-1.5"
+            value={cut}
+            onChange={(e) =>
+              setCut(e.target.value === "curved" ? "curved" : "straight")
+            }
+          >
+            <option value="straight">Straight / unisex</option>
+            <option value="curved">Curved / skirts</option>
+          </select>
+        </label>
+      )}
       <p aria-live="polite" className="my-2 text-xs leading-5">
         {idx >= 0 ? (
           <>
-            <strong>Size {selected}</strong> · Waist {range(0, idx)} {unit} ·
-            Hip {range(1, idx)} {unit}
+            <strong>Size {selected}</strong>
+            {columns.map((c) => (
+              <span key={c}>
+                {" "}
+                · {headers[c]} {range(c, idx)} {unit}
+              </span>
+            ))}
           </>
+        ) : disabledSizes.length === ALPHA_SIZES.length ? (
+          "Size reference · currently unavailable"
         ) : (
-          "Choose a size above or tap a row below."
+          "Choose a size above or tap an available row."
         )}
       </p>
-      <table className="w-full text-left text-xs tabular-nums sm:text-sm">
-        <thead>
-          <tr className="text-muted-foreground">
-            <th className="p-2">Size</th>
-            <th>Waist ({unit})</th>
-            <th>Hip ({unit})</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ALPHA_SIZES.map((size, i) => (
-            <tr
-              key={size}
-              className={
-                "relative border-t " +
-                (size === selected
-                  ? "bg-brand-green font-semibold text-white"
-                  : "hover:bg-muted")
-              }
-            >
-              <th className="p-2 text-left" scope="row">
-                <button
-                  type="button"
-                  className="after:absolute after:inset-0 disabled:cursor-not-allowed disabled:line-through disabled:opacity-50"
-                  disabled={disabledSizes.includes(size)}
-                  aria-label={"Select size " + size}
-                  aria-pressed={selected === size}
-                  onClick={() => onSize(size)}
-                >
-                  {size}
-                </button>
-              </th>
-              <td>{range(0, i)}</td>
-              <td>{range(1, i)}</td>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs tabular-nums sm:text-sm">
+          <thead className="text-muted-foreground">
+            {twoPiece && (
+              <tr>
+                <th />
+                <th scope="col">Top</th>
+                <th scope="colgroup" colSpan={2}>
+                  Bottoms
+                </th>
+              </tr>
+            )}
+            <tr>
+              <th className="py-2">Size</th>
+              {columns.map((c) => (
+                <th scope="col" className="px-1" key={c}>
+                  {headers[c]} ({unit})
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {ALPHA_SIZES.map((size, i) => (
+              <tr
+                key={size}
+                className={
+                  "relative border-t " +
+                  (size === selected
+                    ? "bg-brand-green font-semibold text-white"
+                    : "hover:bg-muted")
+                }
+              >
+                <th className="py-2 pl-1 text-left" scope="row">
+                  <button
+                    type="button"
+                    className="after:absolute after:inset-0 disabled:cursor-not-allowed disabled:line-through disabled:opacity-50"
+                    disabled={disabledSizes.includes(size)}
+                    aria-label={"Select size " + size}
+                    aria-pressed={selected === size}
+                    onClick={() => onSize(size)}
+                  >
+                    {size}
+                  </button>
+                </th>
+                {columns.map((c) => (
+                  <td className="whitespace-nowrap px-1" key={c}>
+                    {range(c, i)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className="mt-3 text-xs leading-5 text-muted-foreground">
-        Approximate body measurements. Measure at your natural waist and fullest
-        hip. For elastic waists, fit the hips first. For fixed waistbands,
-        choose the larger size if between rows.
+        Approximate body ranges.{" "}
+        {twoPiece
+          ? "Choose one size for both pieces. Compare your upper and lower measurements and use the larger size."
+          : jumpsuit
+            ? "Measure at the fullest chest and hips and at the natural waist. Allow room to sit. Check torso and inside leg length with us for a close fit."
+            : dress
+              ? "Measure your fullest bust, natural waist and fullest hip. Height helps place the hem. Check shoulder-to-hem length with us if needed."
+              : "Measure your natural waist and fullest hip. For elastic waists, fit the hips first. For fixed waistbands choose the larger size if between rows."}
       </p>
-      {notes && <p className="mt-2 text-xs">{notes}</p>}
+      {notes && <p className="mt-2 whitespace-pre-wrap text-xs">{notes}</p>}
     </section>
   );
 }

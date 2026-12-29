@@ -24,7 +24,7 @@ export function ProductAccordion({
   const icon = useRef<SVGSVGElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const { contextSafe } = useGSAP({ scope: root });
-  const toggle = contextSafe(() => {
+  const toggle = () => {
     const element = panel.current;
     if (!element) return;
     const next = !open;
@@ -57,7 +57,7 @@ export function ProductAccordion({
       duration: 0.3,
       ease: "power2.out",
     });
-  });
+  };
   return (
     <div className="sf-accordion" ref={root}>
       <h3>
@@ -67,7 +67,7 @@ export function ProductAccordion({
           className="sf-accordion-button"
           aria-expanded={open}
           aria-controls={id}
-          onClick={toggle}
+          onClick={() => contextSafe(toggle)()}
         >
           {title}
           <Plus ref={icon} aria-hidden="true" />

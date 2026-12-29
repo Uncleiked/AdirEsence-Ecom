@@ -1,7 +1,13 @@
 import { getAdminAccess } from "@/sanity/lib/auth";
 import { workbook, type Sheet } from "@/lib/commerce/workbook";
 import { getAllProducts } from "@/sanity/lib/admin-queries";
-import { fabricInventory, selectProducts } from "@/lib/commerce/inventory";
+import { yardsLeft } from "@/lib/commerce/yardage";
+import { garmentPolicy, fulfilmentLabel } from "@/lib/commerce/garment-policy";
+import {
+  setupIssues,
+  fabricInventory,
+  selectProducts,
+} from "@/lib/commerce/inventory";
 import { lagosDay, windowDays } from "@/lib/commerce/insights";
 import { storeReport } from "@/lib/commerce/report";
 import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
@@ -41,6 +47,9 @@ export async function GET(req: Request) {
           "Visibility",
           "Price (NGN)",
           "Sales mode",
+          "Fabric",
+          "Colour mode",
+          "Check setup",
           "Stock or slots",
           "Available sizes",
           ...ALPHA_SIZES,
@@ -52,13 +61,12 @@ export async function GET(req: Request) {
           p.category,
           p.catalogVisible === false ? "Hidden" : "Visible",
           p.price || null,
-          !p.price
-            ? "No base price"
-            : p.customOnly
-              ? p.openOrders
-                ? "Open tailoring"
-                : "Limited tailoring"
-              : "Ready",
+          p.customOnly && !garmentPolicy({ slug: p.categorySlug }).readyOnly
+            ? "Made to order"
+            : fulfilmentLabel({ slug: p.categorySlug }),
+          p.previewPatternName ?? null,
+          p.colourMode ?? "Automatic",
+          setupIssues(p).join(", "),
           p.stock,
           p.availableSizes?.join(", "),
           ...ALPHA_SIZES.map((s) => p.sizeStock?.[sizeKey(s)]),
@@ -95,6 +103,7 @@ export async function GET(req: Request) {
             "Colour",
             "Hex",
             "Metres",
+            "Yards left",
             "Bundle (yards)",
             "Cost (NGN)",
             "Status",
@@ -104,6 +113,7 @@ export async function GET(req: Request) {
             m.colorName,
             m.colorHex,
             m.stockMeters,
+            yardsLeft(m),
             m.bundleYards ?? null,
             m.bundlePrice ?? null,
             !m.pattern?.enabled

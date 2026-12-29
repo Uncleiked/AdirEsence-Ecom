@@ -76,7 +76,9 @@ export function estimate(o: Timeline) {
 export function isTailored(o: Timeline) {
   return Boolean(
     o.tailoringStage ||
-    o.items?.some((i) => i.fulfilment === "custom" || i.customization),
+    o.items?.some(
+      (i) => i.fulfilment === "custom" || (!i.fulfilment && i.customization),
+    ),
   );
 }
 export function currentStep(o: Timeline): Step {

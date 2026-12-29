@@ -1,11 +1,11 @@
+import { collectionFabrics } from "@/lib/commerce/costs";
+import { filterCollection } from "@/lib/commerce/collection";
 import { collections } from "@/lib/commerce/categories";
 import type { Metadata } from "next";
 import { sanityFetch } from "@/sanity/lib/live";
 import {
   FEATURED_PRODUCTS_QUERY,
   FILTER_PRODUCTS_BY_NAME_QUERY,
-  FILTER_PRODUCTS_BY_PRICE_ASC_QUERY,
-  FILTER_PRODUCTS_BY_PRICE_DESC_QUERY,
   FILTER_PRODUCTS_BY_RELEVANCE_QUERY,
 } from "@/lib/sanity/queries/products";
 import { ALL_CATEGORIES_QUERY } from "@/lib/sanity/queries/categories";
@@ -46,13 +46,9 @@ export default async function ShopPage({ searchParams }: Props) {
   const searchQuery = params.q || "";
   const categorySlug = params.category || "";
   const query =
-    params.sort === "price_asc"
-      ? FILTER_PRODUCTS_BY_PRICE_ASC_QUERY
-      : params.sort === "price_desc"
-        ? FILTER_PRODUCTS_BY_PRICE_DESC_QUERY
-        : params.sort === "relevance" && searchQuery
-          ? FILTER_PRODUCTS_BY_RELEVANCE_QUERY
-          : FILTER_PRODUCTS_BY_NAME_QUERY;
+    params.sort === "relevance" && searchQuery
+      ? FILTER_PRODUCTS_BY_RELEVANCE_QUERY
+      : FILTER_PRODUCTS_BY_NAME_QUERY;
   const [{ data: products }, { data: categories }, { data: featured }] =
     await Promise.all([
       sanityFetch({
@@ -60,24 +56,34 @@ export default async function ShopPage({ searchParams }: Props) {
         params: {
           searchQuery,
           categorySlug,
-          color: params.color || "",
           material: params.material || "",
-          minPrice: Math.max(0, Number(params.minPrice) || 0),
-          maxPrice: Math.max(0, Number(params.maxPrice) || 0),
-          inStock: params.inStock === "true",
         },
       }),
       sanityFetch({ query: ALL_CATEGORIES_QUERY }),
       sanityFetch({ query: FEATURED_PRODUCTS_QUERY }),
     ]);
+  const fabrics = await collectionFabrics([...products, ...featured]);
+  const filtered = filterCollection(products, fabrics, {
+    colour: params.color,
+    minPrice: Math.max(0, Number(params.minPrice) || 0),
+    maxPrice: Math.max(0, Number(params.maxPrice) || 0),
+    readyOnly: params.inStock === "true",
+    sort: params.sort,
+  });
   const active = collections(categories)
     .flatMap((g) => [{ slug: g.slug, title: g.title }, ...g.children])
     .find((c) => c.slug === categorySlug);
   return (
     <>
-      {!categorySlug && !searchQuery && (
-        <FeaturedCarousel products={featured} />
-      )}
+      {!categorySlug &&
+        !searchQuery &&
+        !params.color &&
+        !params.material &&
+        !params.minPrice &&
+        !params.maxPrice &&
+        params.inStock !== "true" && (
+          <FeaturedCarousel products={filterCollection(featured, fabrics)} />
+        )}
       <div className="sf-width sf-shop-heading">
         <h1 className="sf-display">{active?.title || "The collection."}</h1>
         <p>Heritage patterns. Everyday pieces. All you.</p>
@@ -86,7 +92,7 @@ export default async function ShopPage({ searchParams }: Props) {
       <div className="sf-width pb-20 pt-3">
         <ProductSection
           categories={categories}
-          products={products}
+          products={filtered}
           searchQuery={searchQuery}
         />
       </div>

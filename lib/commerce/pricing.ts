@@ -23,12 +23,17 @@ export const styleSchema = z.object({
 });
 export type Bundle = z.infer<typeof bundleSchema>;
 export type Style = z.infer<typeof styleSchema>;
-export type Cut = { price: number; usageCm: number };
-export const cutCm = (yards: number) => Math.round(yards * 91.44);
+export type Cut = { price: number; usageCm: number; usageYards?: number };
+import { cutCm } from "./yardage.ts";
+export { cutCm };
 
 export function suggestedYards(base: number, size: AlphaSize) {
   if (base !== 3) return base;
-  return size === "4XL" ? 5 : size === "2XL" || size === "3XL" ? 4 : 3;
+  return size === "4XL" || size === "5XL"
+    ? 5
+    : size === "2XL" || size === "3XL"
+      ? 4
+      : 3;
 }
 export function styleFromForm(form: FormData) {
   const amount = (key: string) => {
@@ -50,7 +55,7 @@ export function styleFromForm(form: FormData) {
   });
 }
 
-// Price the exact yardage before rounding to naira. Round only the stock movement to centimetres.
+// Round the fabric cost once. Preserve exact yardage and the equivalent for metre rolls.
 export function customCut(
   style: unknown,
   bundle: unknown,
@@ -75,7 +80,7 @@ export function customCut(
   );
   const price = cost + tailoring + packaging + profit;
   return cost > 0 && price <= 100_000_000
-    ? { price, usageCm: cutCm(quantity) }
+    ? { price, usageCm: cutCm(quantity), usageYards: quantity }
     : null;
 }
 export function customPrice(

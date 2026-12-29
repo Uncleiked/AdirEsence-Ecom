@@ -1,3 +1,5 @@
+import { filterCollection } from "@/lib/commerce/collection";
+import { collectionFabrics } from "@/lib/commerce/costs";
 import { collections } from "@/lib/commerce/categories";
 import Image from "@/components/storefront/SanityImage";
 import { HeroSection } from "@/components/blocks/HeroSection";
@@ -7,12 +9,17 @@ import { HomeMotion, PatternRibbon } from "@/components/storefront/HomeMotion";
 import { productImage } from "@/lib/storefront";
 import type { STOREFRONT_QUERYResult } from "@/sanity.types";
 
-export function StorefrontHome({ data }: { data: STOREFRONT_QUERYResult }) {
+export async function StorefrontHome({
+  data,
+}: {
+  data: STOREFRONT_QUERYResult;
+}) {
   const content = data.content;
   const curated = (content?.featuredProducts ?? []).filter(
-    (p): p is NonNullable<typeof p> => !!p?.slug,
+    (p): p is NonNullable<typeof p> => !!p?.slug && p.catalogVisible !== false,
   );
-  const products = curated.length ? curated : data.products;
+  const listed = curated.length ? curated : data.products;
+  const products = filterCollection(listed, await collectionFabrics(listed));
   const mainProduct =
     products.find((p) => p.category?.slug === "two-piece") ||
     products.find((p) => p.category?.slug === "trousers") ||
@@ -21,12 +28,14 @@ export function StorefrontHome({ data }: { data: STOREFRONT_QUERYResult }) {
     [...products, ...data.products].find((p) => /jorts?/i.test(p.name || "")) ||
     [...products, ...data.products].find((p) => p.category?.slug === "jorts");
   const primary =
+    (content?.heroProduct?.catalogVisible !== false &&
     (content?.heroProduct?.categorySlug === "shorts" ||
-    /jorts?/i.test(content?.heroProduct?.name || "")
+      /jorts?/i.test(content?.heroProduct?.name || ""))
       ? content?.heroProduct
       : null) ||
     (jorts
       ? {
+          catalogVisible: true,
           _id: jorts._id,
           name: jorts.name,
           slug: jorts.slug,

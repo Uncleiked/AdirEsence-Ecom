@@ -42,6 +42,12 @@ export const fabricSelectionSchema = z
       }, "Invalid fabric texture")
       .optional(),
     fabricUsageCm: z.number().int().positive().max(2000),
+    fabricUsageYards: z
+      .number()
+      .positive()
+      .max(21.87)
+      .multipleOf(0.01)
+      .optional(),
   })
   .strict();
 

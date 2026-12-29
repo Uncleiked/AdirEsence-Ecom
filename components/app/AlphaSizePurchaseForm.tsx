@@ -7,10 +7,10 @@ import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
 import Image from "@/components/storefront/SanityImage";
 import { productImage } from "@/lib/storefront";
 import { patternNotice } from "@/lib/customization/photos";
-import { garmentPolicy } from "@/lib/commerce/garment-policy";
+import { fixedDesign, garmentPolicy } from "@/lib/commerce/garment-policy";
 import { validHeight, MIN_HEIGHT, MAX_HEIGHT } from "@/lib/commerce/stock";
 import { formatPrice } from "@/lib/utils";
-import { SizeGuide, BottomChart } from "@/components/storefront/SizeGuide";
+import { SizeGuide, GarmentChart } from "@/components/storefront/SizeGuide";
 import { useProductCustomization } from "@/components/storefront/ProductCustomization";
 
 interface Props {
@@ -44,20 +44,25 @@ export function AlphaSizePurchaseForm({
   const { current, options, alphaSize, selectSize, selected, group } = state;
   const policy = garmentPolicy(state.product.category);
   const preview =
-    policy.singleFabric &&
-    selected &&
-    !selected.original &&
-    !state.photos.fallback
+    selected && !selected.original && !state.photos.fallback
       ? productImage(state.photos.active, 180)
       : undefined;
-  const sized = mode === "alpha" || policy.singleFabric;
+  const sized =
+    !policy.accessory && (mode === "alpha" || policy.top || policy.madeToOrder);
+  const fixed = fixedDesign(state.product);
+  const choices = policy.top
+    ? options.flatMap((o) => (o.size ? [o.size] : []))
+    : ALPHA_SIZES;
+  const inlineChart = bottom || policy.madeToOrder;
   const tailored =
+    policy.madeToOrder ||
     current?.kind === "tailored" ||
     (!current &&
       !!selected?.available.length &&
       selected.available.every((o) => o.kind === "tailored"));
-  const heightCm = !policy.top && height ? Number(height) : undefined;
-  const valid = policy.top || (height ? validHeight(heightCm) : !tailored);
+  const heightCm = !policy.readyOnly && height ? Number(height) : undefined;
+  const valid =
+    policy.readyOnly || (height ? validHeight(heightCm) : !tailored);
   const missingColour = !selected && group?.available;
   const unavailable =
     !selected?.available.length || current?.kind === "unavailable";
@@ -73,13 +78,14 @@ export function AlphaSizePurchaseForm({
       : "Check delivery timing at checkout.";
   return (
     <section className="sf-size-form" aria-label="Choose your fit">
-      {sized && (
+      {sized && choices.length > 0 && (
         <>
           <div className="sf-size-heading">
             <h2>Select your size</h2>
             <SizeGuide
               mode="alpha"
               category={state.product.category}
+              fitProfile={state.product.fitProfile}
               skirt={skirt}
               selected={alphaSize}
               notes={fitNotes}
@@ -90,7 +96,7 @@ export function AlphaSizePurchaseForm({
             role="group"
             aria-label="Garment size"
           >
-            {ALPHA_SIZES.map((size) => (
+            {choices.map((size) => (
               <button
                 type="button"
                 className="sf-size-choice disabled:cursor-not-allowed disabled:line-through disabled:opacity-50"
@@ -104,7 +110,7 @@ export function AlphaSizePurchaseForm({
               </button>
             ))}
           </div>
-          {policy.singleFabric && selected && !unavailable && (
+          {selected && !unavailable && (!fixed || alphaSize) && (
             <div className="mt-3 flex items-center gap-3 rounded-md bg-muted/60 px-3 py-2.5 text-sm leading-relaxed">
               {preview && (
                 <a
@@ -131,7 +137,7 @@ export function AlphaSizePurchaseForm({
               </p>
             </div>
           )}
-          {selected && (
+          {selected && !policy.readyOnly && !policy.madeToOrder && (
             <dl className="mt-3 space-y-1 text-sm" aria-live="polite">
               {(
                 [
@@ -166,10 +172,10 @@ export function AlphaSizePurchaseForm({
         ) : unavailable ? (
           current && selected?.available.length ? (
             "Not available in this size. Choose another size or colour."
-          ) : policy.singleFabric ? (
-            "Not available in this colour."
+          ) : fixed || policy.top ? (
+            "Not available"
           ) : (
-            "Not available. Choose another fabric or colour."
+            "Not available in this colour."
           )
         ) : current ? (
           <div className="border-l-2 border-emerald-800 pl-3">
@@ -180,49 +186,48 @@ export function AlphaSizePurchaseForm({
               </span>
               <span>{formatPrice(current.price)}</span>
             </div>
-            {tailored && selected?.original && !state.product.customOnly && (
+            {tailored && current.selection && (
               <p>
-                {policy.singleFabric
-                  ? "We can tailor this size in the same fabric."
-                  : "This size is out of ready stock. We can make it in the same fabric."}
+                Fabric for this size ·{" "}
+                {current.selection.fabricUsageYards ??
+                  Number(
+                    (current.selection.fabricUsageCm / 91.44).toFixed(2),
+                  )}{" "}
+                yd
               </p>
             )}
             <p>{timing}</p>
           </div>
+        ) : tailored ? (
+          "Made to order · select your size to see fabric usage."
         ) : null}
       </div>
-      {sized && bottom && (
-        <BottomChart
-          selected={alphaSize}
-          disabledSizes={disabledSizes}
-          skirt={skirt}
-          onSize={selectSize}
-          notes={fitNotes}
-        />
-      )}
-      {!policy.top && (sized || tailored) && !unavailable && (
-        <label className="mt-4 grid gap-1.5 text-sm">
-          <span>
-            Height in cm · {tailored ? "required for tailoring" : "optional"}
-          </span>
-          <input
-            className="w-full rounded-md border bg-background p-3"
-            value={height}
-            onChange={(e) => setHeight(e.target.value)}
-            type="number"
-            min={MIN_HEIGHT}
-            max={MAX_HEIGHT}
-            required={tailored}
-            placeholder="e.g. 168"
-            inputMode="numeric"
-          />
-          {height && !valid && (
-            <span role="alert">
-              Enter a whole number from {MIN_HEIGHT} to {MAX_HEIGHT} cm.
+
+      {!policy.readyOnly &&
+        (sized || tailored) &&
+        (policy.madeToOrder || !unavailable) && (
+          <label className="mt-4 grid gap-1.5 text-sm">
+            <span>
+              Height in cm · {tailored ? "required for tailoring" : "optional"}
             </span>
-          )}
-        </label>
-      )}
+            <input
+              className="w-full rounded-md border bg-background p-3"
+              value={height}
+              onChange={(e) => setHeight(e.target.value)}
+              type="number"
+              min={MIN_HEIGHT}
+              max={MAX_HEIGHT}
+              required={tailored}
+              placeholder="e.g. 168"
+              inputMode="numeric"
+            />
+            {height && !valid && (
+              <span role="alert">
+                Enter a whole number from {MIN_HEIGHT} to {MAX_HEIGHT} cm.
+              </span>
+            )}
+          </label>
+        )}
       <button
         className="sf-purchase mt-4"
         type="button"
@@ -235,7 +240,7 @@ export function AlphaSizePurchaseForm({
             price: current.price,
             slug,
             image: productImage(state.photos.active, 600) ?? image,
-            alphaSize,
+            alphaSize: sized ? alphaSize : undefined,
             heightCm,
             customization: current.selection,
           });
@@ -259,6 +264,17 @@ export function AlphaSizePurchaseForm({
                     " · " +
                     formatPrice(current.price)}
       </button>
+      {sized && inlineChart && (
+        <GarmentChart
+          category={state.product.category}
+          fitProfile={state.product.fitProfile}
+          selected={alphaSize}
+          disabledSizes={disabledSizes}
+          skirt={skirt}
+          onSize={selectSize}
+          notes={fitNotes}
+        />
+      )}
     </section>
   );
 }

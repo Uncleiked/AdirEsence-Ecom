@@ -12,12 +12,8 @@ const PRODUCT_FILTER_CONDITIONS = `
     || ($categorySlug == "bottoms" && category->slug.current in ["trousers","skirts","shorts","jorts","jeans","leggings","joggers","pants","denim-shorts","culottes"])
     || ($categorySlug == "tops" && category->slug.current in ["shirts","t-shirts","corsets","blouses","tank-tops","singlets","jackets","hoodies"])
     || ($categorySlug == "accessories" && category->slug.current in ["ties","hats","caps","bags","scarves","belts"]))
-  && ($color == "" || color == $color)
   && ($material == "" || material == $material)
-  && ($minPrice == 0 || price >= $minPrice)
-  && ($maxPrice == 0 || price <= $maxPrice)
   && ($searchQuery == "" || name match $searchQuery + "*" || description match $searchQuery + "*")
-  && ($inStock == false || (price > 0 && (stock > 0 || (customOnly && openOrders && !defined(sizeStock)))))
 `;
 
 /** Projection for filtered product lists (includes multiple images for hover) */
@@ -44,7 +40,7 @@ const FILTERED_PRODUCT_PROJECTION = `{
   },
   material,
   color,
-  stock, customOnly, openOrders, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
+  stock, colourMode, fitProfile, sizeStock, availableSizes, originalColorHex, customOnly, openOrders, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
   "previewPatternName":coalesce(originalMaterial->pattern->name, previewPattern->name),
   "previewPatternId":coalesce(originalMaterial->pattern._ref, previewPattern._ref)
 }`;
@@ -101,7 +97,7 @@ export const ALL_PRODUCTS_QUERY = defineQuery(`*[
 export const FEATURED_PRODUCTS_QUERY = defineQuery(`*[
   _type == "product" && catalogVisible != false
   && featured == true
-  && stock > 0
+  && (stock > 0 || (customizationEnabled && fabricRequiredMeters > 0))
 ] | order((name match "*adire*") desc, name asc) [0...6] {
   _id,
   name,
@@ -124,7 +120,7 @@ export const FEATURED_PRODUCTS_QUERY = defineQuery(`*[
     "slug": slug.current,
     sizingMode
   },
-  stock, customOnly, openOrders, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
+  stock, colourMode, fitProfile, sizeStock, availableSizes, originalColorHex, customOnly, openOrders, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
   "previewPatternName":coalesce(originalMaterial->pattern->name, previewPattern->name),
   "previewPatternId":coalesce(originalMaterial->pattern._ref, previewPattern._ref)
 }`);
@@ -173,7 +169,7 @@ export const PRODUCT_BY_SLUG_QUERY = defineQuery(`*[
   "slug": slug.current,
   description,
   details[]{_key, label, value},
-  availableSizes, customOnly, openOrders, sizeStock,
+  colourMode, fitProfile, availableSizes, customOnly, openOrders, sizeStock,
   sizeAndFit,
   careInstructions,
   shippingInformation,
@@ -189,7 +185,7 @@ export const PRODUCT_BY_SLUG_QUERY = defineQuery(`*[
   seo{title, description},
   sampleSize,
   "colourVariants": *[_type == "product" && _id in ^.colourVariants[]._ref && catalogVisible != false && defined(slug.current)]{
-    _id, name, "slug": slug.current, color, sampleSize, catalogVisible,
+    _id, name, "slug": slug.current, color, colourMode, sampleSize, stock, sizeStock, availableSizes, price, catalogVisible,
     "categorySlug": category->slug.current,
     "originalMaterialId": originalMaterial._ref,
     "previewPatternId": coalesce(originalMaterial->pattern._ref,previewPattern._ref),
@@ -273,22 +269,6 @@ export const FILTER_PRODUCTS_BY_NAME_QUERY = defineQuery(
 );
 
 /**
- * Filter products - ordered by price ascending
- * Returns up to 4 images for hover preview in product cards
- */
-export const FILTER_PRODUCTS_BY_PRICE_ASC_QUERY = defineQuery(
-  `*[${PRODUCT_FILTER_CONDITIONS}] | order(price asc) ${FILTERED_PRODUCT_PROJECTION}`,
-);
-
-/**
- * Filter products - ordered by price descending
- * Returns up to 4 images for hover preview in product cards
- */
-export const FILTER_PRODUCTS_BY_PRICE_DESC_QUERY = defineQuery(
-  `*[${PRODUCT_FILTER_CONDITIONS}] | order(price desc) ${FILTERED_PRODUCT_PROJECTION}`,
-);
-
-/**
  * Filter products - ordered by relevance (when searching)
  * Uses score() for search term matching
  * Returns up to 4 images for hover preview in product cards
@@ -318,7 +298,7 @@ export const PRODUCTS_BY_IDS_QUERY = defineQuery(`*[
     hotspot
   },
   stock,
-  availableSizes, customOnly, openOrders, sizeStock, color, shippingGrams, hsCode,
+  colourMode, fitProfile, availableSizes, customOnly, openOrders, sizeStock, color, shippingGrams, hsCode,
   catalogVisible,
   customizationEnabled,
   fabricRequiredMeters,
@@ -406,10 +386,7 @@ export const AI_SEARCH_PRODUCTS_QUERY = defineQuery(`*[
     || ($categorySlug == "tops" && category->slug.current in ["shirts","t-shirts","corsets","blouses","tank-tops","singlets","jackets","hoodies"])
     || ($categorySlug == "accessories" && category->slug.current in ["ties","hats","caps","bags","scarves","belts"]))
   && ($material == "" || material == $material)
-  && ($color == "" || color == $color)
-  && ($minPrice == 0 || price >= $minPrice)
-  && ($maxPrice == 0 || price <= $maxPrice)
-] | order(name asc) [0...20] {
+] | order(name asc) {
   _id,
   name,
   "slug": slug.current,
@@ -426,12 +403,13 @@ export const AI_SEARCH_PRODUCTS_QUERY = defineQuery(`*[
   category->{
     _id,
     title,
-    "slug": slug.current
+    "slug": slug.current,
+    sizingMode
   },
   material,
   color,
   dimensions,
-  stock, customOnly, openOrders, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
+  stock, colourMode, fitProfile, sizeStock, availableSizes, originalColorHex, customOnly, openOrders, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
   "previewPatternName":coalesce(originalMaterial->pattern->name, previewPattern->name),
   "previewPatternId":coalesce(originalMaterial->pattern._ref, previewPattern._ref),
   featured,

@@ -11,7 +11,7 @@ export async function storeReport(input: unknown) {
     `{
  "visits":*[_type=="storeVisit"&&day>=$since]{day,views,clicks},
  "interest":*[_type=="pieceTraffic"&&day>=$since]{day,productId,views,clicks,adds},
- "catalogue":*[_type=="product"]{"key":_id,name,stock,customOnly,openOrders,price},
+ "catalogue":*[_type=="product"]{"key":_id,name,stock,customOnly,openOrders,price,availableSizes,sizeStock,"categorySlug":category->slug.current},
  "orders":*[_type=="order"&&dateTime(createdAt)>=dateTime($start)&&status in ["paid","shipped","delivered","inventory_issue"]]{
  createdAt,total,status,"buyer":coalesce(clerkUserId,customer._ref),items[]{"productId":product._ref,"name":coalesce(productName,product->name),quantity,"price":priceAtPurchase}}
  }`,

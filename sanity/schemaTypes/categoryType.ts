@@ -35,22 +35,25 @@ export const categoryType = defineType({
     }),
     defineField({
       name: "sizingMode",
-      title: "Required product sizing",
+      title: "Size selection for other categories",
       type: "string",
       initialValue: "none",
       description:
-        "Require a letter size or body measurements for products in this category.",
+        "Garment categories use letter sizes. Trousers, gowns, jumpsuits and two-piece sets also require height. Accessories skip sizing. This setting is a fallback for other category slugs.",
       options: {
         list: [
           { title: "No sizing", value: "none" },
           {
-            title: "Letter sizes — shirts, tops, gowns & corsets",
+            title: "Letter sizes · S to 5XL",
             value: "alpha",
           },
-          { title: "Trousers — waist, hip and inside leg", value: "trouser" },
-          { title: "Shorts / jorts — waist, hip and inseam", value: "shorts" },
+          { title: "Trousers · legacy, now letter sizes", value: "trouser" },
           {
-            title: "Skirts — waist, hip and waist-to-hem length",
+            title: "Shorts / jorts · legacy, now letter sizes",
+            value: "shorts",
+          },
+          {
+            title: "Skirts · legacy, now letter sizes",
             value: "skirt",
           },
         ],

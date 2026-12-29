@@ -3,7 +3,11 @@
 import { costDocument } from "@/lib/commerce/costs";
 import { styleFromForm, cutCm } from "@/lib/commerce/pricing";
 import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
-import { garmentPolicy } from "@/lib/commerce/garment-policy";
+import {
+  colourModes,
+  fitProfiles,
+  garmentPolicy,
+} from "@/lib/commerce/garment-policy";
 import { sizeKey } from "@/lib/commerce/stock";
 
 import { writeClient } from "./client";
@@ -206,7 +210,7 @@ export async function createProductAndRedirect() {
 function sizeInPhoto(form: FormData, field: string) {
   const size = formText(form, field);
   if (size && !ALPHA_SIZES.some((s) => s === size))
-    throw Error("Choose a photo size from S to 4XL.");
+    throw Error("Choose a photo size from S to 5XL.");
   return size || null;
 }
 type ProductImage = {
@@ -265,7 +269,27 @@ export async function saveProductFromForm(id: string, formData: FormData) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
   const price = formNumber(formData, "price");
-  const perSize = formData.get("perSize") === "on";
+  const categoryId = formText(formData, "categoryId");
+  const category = categoryId
+    ? await writeClient.fetch<{ slug: string } | null>(
+        '*[_type=="category" && _id==$categoryId][0]{"slug":slug.current}',
+        { categoryId },
+        { cache: "no-store" },
+      )
+    : null;
+
+  const policy = garmentPolicy(category);
+  const perSize =
+    !policy.madeToOrder &&
+    !policy.accessory &&
+    formData.get("perSize") === "on";
+  const colourMode = formText(formData, "colourMode");
+  const fitProfile = formText(formData, "fitProfile");
+  if (
+    !colourModes.some((m) => m === colourMode) ||
+    (fitProfile && !fitProfiles.some((f) => f === fitProfile))
+  )
+    throw Error("Check the design and fit options.");
   const sizes = ALPHA_SIZES.filter((s) => formData.has("offer" + s));
   const sizeStock = Object.fromEntries(
     ALPHA_SIZES.map((s) => [
@@ -276,7 +300,7 @@ export async function saveProductFromForm(id: string, formData: FormData) {
   const stock = perSize
     ? Object.values(sizeStock).reduce((a, b) => a + b, 0)
     : formNumber(formData, "stock");
-  const enabled = formData.has("customizationEnabled");
+  const enabled = !policy.top && formData.has("customizationEnabled");
   const hasCosts = [
     "yards",
     "tailoring",
@@ -284,7 +308,10 @@ export async function saveProductFromForm(id: string, formData: FormData) {
     "profit",
     ...ALPHA_SIZES.map((s) => "cut" + s),
   ].some((k) => formText(formData, k) !== "");
-  const style = enabled && hasCosts ? styleFromForm(formData) : undefined;
+  const style =
+    !policy.accessory && enabled && hasCosts
+      ? styleFromForm(formData)
+      : undefined;
   const source = formText(formData, "originalMaterial");
   const publish = formData.has("catalogVisible");
   const sampleSize = sizeInPhoto(formData, "sampleSize");
@@ -325,7 +352,21 @@ export async function saveProductFromForm(id: string, formData: FormData) {
       color: material.colorName.toLowerCase(),
     };
   }
-  const meters = style ? cutCm(style.yards) / 100 : 0;
+  const accessoryYards = formNumber(formData, "accessoryYards");
+  if (
+    policy.accessory &&
+    enabled &&
+    (accessoryYards < 0.11 || accessoryYards > 21.87)
+  )
+    throw Error(
+      "Enter the yardage for one accessory or turn off fabric inventory.",
+    );
+  const meters =
+    policy.accessory && enabled
+      ? cutCm(accessoryYards) / 100
+      : style
+        ? cutCm(style.yards) / 100
+        : 0;
   const mass = Number(formText(formData, "shippingGrams"));
   const hs = formText(formData, "hsCode");
   if (
@@ -335,11 +376,11 @@ export async function saveProductFromForm(id: string, formData: FormData) {
     (hs && !/^\d{4}(\d{2})?$/.test(hs))
   )
     throw Error("Check the shipping weight and customs code");
-  const categoryId = formText(formData, "categoryId");
+
   const rev = formText(formData, "revision");
   if (
     !rev ||
-    !sizes.length ||
+    (publish && !policy.accessory && !policy.madeToOrder && !sizes.length) ||
     ![stock, ...Object.values(sizeStock)].every(
       (n) => Number.isInteger(n) && n >= 0 && n <= 100000,
     ) ||
@@ -348,13 +389,6 @@ export async function saveProductFromForm(id: string, formData: FormData) {
     !Number.isInteger(price)
   )
     throw Error("Invalid stock, consumption or price");
-  const category = categoryId
-    ? await writeClient.fetch<{ slug: string } | null>(
-        '*[_type=="category" && _id==$categoryId][0]{"slug":slug.current}',
-        { categoryId },
-        { cache: "no-store" },
-      )
-    : null;
   if ((publish || categoryId) && !category?.slug)
     throw Error("Choose a category.");
   const current = await writeClient.getDocument<{
@@ -366,7 +400,7 @@ export async function saveProductFromForm(id: string, formData: FormData) {
   if (
     publish &&
     current.catalogVisible === false &&
-    garmentPolicy(category).singleFabric &&
+    !policy.accessory &&
     !sampleSize
   ) {
     throw Error("Select the size in the main photo before publishing.");
@@ -393,11 +427,18 @@ export async function saveProductFromForm(id: string, formData: FormData) {
       ...(formData.has("sampleSize") ? { sampleSize } : {}),
       ...(images ? { images } : {}),
       sizeStock: perSize ? sizeStock : null,
-      availableSizes: sizes,
-      customOnly: formData.has("customOnly"),
+      availableSizes: policy.accessory || policy.madeToOrder ? null : sizes,
+      colourMode,
+      fitProfile: fitProfile || null,
+      customOnly:
+        policy.madeToOrder || (!policy.readyOnly && formData.has("customOnly")),
       openOrders:
-        formData.has("customOnly") && formData.has("openOrders") && !perSize,
-      customizationEnabled: formData.has("customizationEnabled"),
+        !policy.readyOnly &&
+        !policy.madeToOrder &&
+        formData.has("customOnly") &&
+        formData.has("openOrders") &&
+        !perSize,
+      customizationEnabled: enabled,
       ...(enabled ? { fabricRequiredMeters: meters || null } : {}),
       slug: { _type: "slug", current: slug },
       description: formText(formData, "description"),

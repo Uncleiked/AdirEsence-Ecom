@@ -1,4 +1,5 @@
 "use server";
+import { measuredStock } from "@/lib/commerce/yardage";
 import { bundleSchema } from "@/lib/commerce/pricing";
 import { costDocument } from "@/lib/commerce/costs";
 import { z } from "zod";
@@ -203,12 +204,19 @@ export async function renameFabric(form: FormData) {
 }
 export async function updateCloth(form: FormData) {
   await requireAdminAccess();
-  const stockMeters = z.coerce
+  const unit = z.enum(["yd", "m"]).parse(form.get("stockUnit") ?? "m");
+  const raw = text(form, "balance") || text(form, "meters");
+  if (!raw) throw Error("Enter the remaining length.");
+  const amount = z.coerce
     .number()
     .min(0)
     .max(100000)
     .multipleOf(0.01)
-    .parse(form.get("meters"));
+    .parse(raw);
+  const balance: { stockYards: number | null; stockMeters: number } =
+    unit === "yd"
+      ? measuredStock(amount)
+      : { stockMeters: amount, stockYards: null };
   const patternId = docId.parse(text(form, "patternId"));
   const colorName = z.string().min(2).max(60).parse(text(form, "colorName"));
   const colorHex = z
@@ -230,7 +238,7 @@ export async function updateCloth(form: FormData) {
     name: pattern + " / " + colorName,
     colorName,
     colorHex,
-    stockMeters,
+    ...balance,
   };
   const key = id || crypto.randomUUID();
   const cost = costDocument(

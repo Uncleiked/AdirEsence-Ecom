@@ -19,23 +19,14 @@ For a connection-reset install failure, retry the locked install with fewer para
 npm.cmd ci --prefer-offline --maxsockets=5 --fetch-retries=5
 ```
 
-## Edit the storefront in Sanity
+## Operating the store
 
-Open `/studio` and use these sections:
+Start with the [store handbook](docs/store-handbook.md). Use `/admin` for products, colour balances, costing, orders, dispatch and team access. Use `/studio` for the homepage, catalogue, photographs, category slugs, product facts, care, policies, search previews and site settings.
 
-- **Storefront & Homepage:** hero products, heading, featured pieces and brand story.
-- **Products & Sizing:** gallery crops and alt text; product facts; available letter sizes; fit notes; care; delivery and returns overrides; linked colourways; SEO.
-- **Categories & Size Modes:** choose letter sizes for tops or the correct measurement form for trousers, shorts/jorts and skirts.
-- **Shared Fabric Patterns:** the eight reusable textile designs shown across garment categories.
-- **Fabric Stock · Colours & Metres:** measured stock for each pattern and dye colour, shared across all garments that use it.
-- **Customer Care & Policies:** publish shipping/returns, FAQ, sizing, privacy and terms sections and search descriptions.
-- **Site Settings:** contact channels, social links, announcement and shipping rates.
-
-Existing product documents remain compatible. New shirt/top products start with S, M, L and XL; existing documents without a size list keep their previous range. Checkout verifies size availability using Sanity before payment. Measurements and sizes continue into the order record.
-
-The catalogue contains 14 named clothing pieces, including five gowns and two corsets. Sixteen furniture sample records are hidden from the storefront while their historical references are preserved. Existing clothing prices and ready-made stock remain intact. New garments have no price and zero ready-made stock; all 64 new fabric combinations start at zero metres, as requested.
-
-Customers can preview colours on the garment's original pattern without stock. Pattern selection is temporarily paused; its inventory and existing orders are preserved. Selecting the original dye colour shows the original photograph. To enable custom purchasing, enter the garment's real price and **Measured Fabric Required per Garment (Metres)**, then publish the corresponding fabric stock and availability. Ready-made stock is counted separately. See [colour and pattern setup](docs/colour-and-pattern-customization.md) for the Studio workflow, inventory rules and validation.
+- [Set up a style and price each cut](docs/colour-and-pattern-customization.md)
+- [Sizes, fit and height by category](docs/garment-sizing-architecture.md)
+- [Payment, privacy and operational checks](docs/commerce-operations.md)
+- [Run delivery without a fleet](docs/delivery-playbook.md) and [connect Terminal Africa](docs/terminal-africa-setup.md)
 
 ## Public pages
 
@@ -47,6 +38,7 @@ Sanity provides responsive product images. WebGL textures use a cached image end
 
 ```powershell
 npm.cmd run typecheck
+npm.cmd run test:operations
 npm.cmd run test:security
 npm.cmd run test:ai
 npm.cmd run test:storefront

@@ -1,3 +1,4 @@
+import { inYards, measuredStock, stockUnits } from "../commerce/yardage.ts";
 import { onDemand, consumeSizes } from "../commerce/stock.ts";
 import {
   aggregatePurchasedItems,
@@ -8,6 +9,7 @@ import {
 } from "./order-fulfillment.ts";
 import {
   aggregateFabricDemand,
+  requestedUnits,
   findFabricShortages,
   remainingFabricMeters,
   type FabricMaterial,
@@ -48,10 +50,16 @@ export function planOrderInventory(
       return {
         id: material._id,
         revision: material._rev,
-        stockMeters: remainingFabricMeters(
-          material.stockMeters!,
-          demand.requestedCm,
-        ),
+        ...(inYards(material)
+          ? measuredStock(
+              (stockUnits(material) - requestedUnits(items, material)) / 100,
+            )
+          : {
+              stockMeters: remainingFabricMeters(
+                material.stockMeters!,
+                demand.requestedCm,
+              ),
+            }),
       };
     }),
   };

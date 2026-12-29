@@ -48,7 +48,7 @@ export const ORDER_BY_ID_QUERY = defineQuery(`*[
       lengthType
     },
     alphaSize, heightCm, colour, fulfilment,
-customization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm},
+customization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm,fabricUsageYards},
     product->{
       _id,
       name,
@@ -135,7 +135,7 @@ export const ORDER_DETAILS_BY_PAYMENT_ID_QUERY = defineQuery(`*[
       lengthType
     },
     alphaSize, heightCm, colour, fulfilment,
-customization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm},
+customization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm,fabricUsageYards},
     product->{
       _id,
       name,

@@ -12,7 +12,16 @@ export const GARMENT_SIZING_MODES = [
 
 export const FIT_PROFILES = ["men", "women", "unisex"] as const;
 export const MEASUREMENT_UNITS = ["in", "cm"] as const;
-export const ALPHA_SIZES = ["S", "M", "L", "XL", "2XL", "3XL", "4XL"] as const;
+export const ALPHA_SIZES = [
+  "S",
+  "M",
+  "L",
+  "XL",
+  "2XL",
+  "3XL",
+  "4XL",
+  "5XL",
+] as const;
 
 export function getAvailableAlphaSizes(
   sizes?: readonly string[] | null,
@@ -125,20 +134,10 @@ export function resolveGarmentSizingMode(
 
 /** Old measurement modes are still used when displaying historical orders. */
 export function purchaseSizing(category?: CategorySizingInput | null) {
-  if (garmentPolicy(category).singleFabric) return "alpha";
+  const policy = garmentPolicy(category);
+  if (policy.accessory) return "none";
+  if (policy.top || policy.madeToOrder) return "alpha";
   const slug = category?.slug || "";
-  if (
-    [
-      "accessories",
-      "ties",
-      "hats",
-      "caps",
-      "belts",
-      "bags",
-      "scarves",
-    ].includes(slug)
-  )
-    return "none";
   return !!SLUG_MODE_FALLBACKS[slug] ||
     resolveGarmentSizingMode(category) !== "none" ||
     [

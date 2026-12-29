@@ -1,3 +1,5 @@
+import { fixedDesign, garmentPolicy } from "@/lib/commerce/garment-policy";
+import { originalCapacity } from "@/lib/customization/fabrics";
 import { groupFor } from "@/lib/commerce/categories";
 import Link from "next/link";
 import { ShieldCheck, Truck } from "lucide-react";
@@ -24,6 +26,18 @@ export function ProductInfo({
 }) {
   const image = productImage(product.images?.[0], 600);
   const mode = purchaseSizing(product.category);
+  const policy = garmentPolicy(product.category);
+  const related =
+    !fixedDesign(product) && policy.readyOnly && product.previewPatternId
+      ? product.colourVariants?.filter(
+          (v) =>
+            v?.slug &&
+            v._id !== product._id &&
+            v.categorySlug === product.category?.slug &&
+            !fixedDesign(v) &&
+            v.previewPatternId === product.previewPatternId,
+        )
+      : null;
   const purchaseProps = {
     productId: product._id,
     name: product.name || "Adire piece",
@@ -68,31 +82,39 @@ export function ProductInfo({
         </div>
       </div>
       <SelectedPrice price={product.price ?? 0} />
-      {product.colourVariants?.some(
-        (v) => v?.slug && v._id !== product._id,
-      ) && (
-        <div className="my-4 flex flex-wrap gap-3 text-sm">
-          <p>Other photographed pieces</p>
-          {product.colourVariants.map(
-            (v) =>
-              v?.slug &&
-              v._id !== product._id && (
-                <Link
-                  className="underline"
-                  key={v._id}
-                  href={"/shop/products/" + v.slug}
-                >
-                  {v.name}
-                </Link>
-              ),
-          )}
-        </div>
-      )}
       <p className="sf-product-description">
         {description ||
           "A little heritage. A lot of you. Make this AdirEssence piece part of your everyday."}
       </p>
       <FabricPicker />
+      {!!related?.length && (
+        <div className="my-3 space-y-2 text-sm">
+          <p className="font-medium">Other finished colours</p>
+          <div className="flex flex-wrap gap-2">
+            {related.map((v) => {
+              const label = v.color || v.name;
+              return originalCapacity({ ...v, category: product.category }) >
+                0 ? (
+                <Link
+                  className="rounded-full border px-3 py-2 capitalize hover:border-current"
+                  href={"/shop/products/" + v.slug}
+                  key={v._id}
+                >
+                  {label}
+                </Link>
+              ) : (
+                <span
+                  className="rounded-full border px-3 py-2 text-muted-foreground"
+                  aria-disabled
+                  key={v._id}
+                >
+                  {label} · Not available
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
       <div className="sf-product-purchase">
         <AlphaSizePurchaseForm
           {...purchaseProps}
@@ -162,14 +184,17 @@ export function ProductInfo({
                 ? "Choose one of the available letter sizes before adding this piece to your bag."
                 : "This piece does not require a clothing size.")}
           </p>
-          <div className="mt-3">
-            <SizeGuide
-              mode={mode}
-              category={product.category}
-              skirt={product.category?.slug === "skirts"}
-              notes={product.sizeAndFit}
-            />
-          </div>
+          {mode !== "none" && (
+            <div className="mt-3">
+              <SizeGuide
+                fitProfile={product.fitProfile}
+                mode={mode}
+                category={product.category}
+                skirt={product.category?.slug === "skirts"}
+                notes={product.sizeAndFit}
+              />
+            </div>
+          )}
         </ProductAccordion>
         <ProductAccordion title="Material & care">
           <p>

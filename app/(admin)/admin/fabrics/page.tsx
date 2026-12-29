@@ -1,3 +1,4 @@
+import { inYards, yardsLeft } from "@/lib/commerce/yardage";
 import { requireAdminAccess } from "@/sanity/lib/auth";
 import { fabricInventory } from "@/lib/commerce/inventory";
 import type { FabricMaterial } from "@/lib/customization/fabrics";
@@ -23,7 +24,7 @@ export default async function Fabrics() {
   return (
     <Ops
       title="Fabric inventory"
-      copy="Set the cost of a full bundle for each colour. Stock stays in metres. Set yards per garment, sewing, packaging and profit in Inventory."
+      copy="Set the cost of a full bundle for each colour. Enter remaining stock in yards or metres for each dye. Set yards per garment, sewing, packaging and profit in Inventory."
     >
       <div className="flex flex-wrap justify-between gap-3 items-center">
         <p>
@@ -105,11 +106,9 @@ export default async function Fabrics() {
               {p.name} · {live.length}{" "}
               {live.length === 1 ? "colour" : "colours"} ·{" "}
               {Number(
-                live
-                  .reduce((sum, m) => sum + (m.stockMeters || 0), 0)
-                  .toFixed(2),
+                live.reduce((sum, m) => sum + yardsLeft(m), 0).toFixed(2),
               )}{" "}
-              m
+              yd
             </summary>
             <div className="flex flex-wrap gap-3 items-end">
               <form
@@ -183,7 +182,7 @@ export default async function Fabrics() {
                     className="flex flex-wrap justify-between items-center gap-3"
                   >
                     <span>
-                      {m.colorName} · {m.stockMeters || 0} m
+                      {m.colorName} · {yardsLeft(m)} yd · {m.stockMeters || 0} m
                     </span>
                     <Visibility row={m} />
                   </div>
@@ -251,17 +250,36 @@ function Balance({
   return (
     <div className="grid w-full gap-3 grid-cols-2 sm:grid-cols-3">
       <label>
-        Stock (m)
+        Stock left
         <input
           className={field}
           type="number"
           min={0}
           max={100000}
           step="0.01"
-          name="meters"
-          defaultValue={m?.stockMeters ?? 0}
+          name="balance"
+          defaultValue={
+            m && (m.stockMeters || 0) > 0 && !inYards(m)
+              ? (m.stockMeters ?? 0)
+              : m
+                ? yardsLeft(m)
+                : 0
+          }
           required
         />
+      </label>
+      <label>
+        Stock unit
+        <select
+          className={field}
+          name="stockUnit"
+          defaultValue={
+            m && (m.stockMeters || 0) > 0 && !inYards(m) ? "m" : "yd"
+          }
+        >
+          <option value="yd">Yards</option>
+          <option value="m">Metres</option>
+        </select>
       </label>
       <label>
         Bundle (yd)
@@ -290,7 +308,8 @@ function Balance({
         />
       </label>
       <p className="col-span-full text-sm text-muted-foreground">
-        Enter the total for the whole bundle. Six yards is about 5.49 m.
+        Stock left is the balance in your chosen unit. Enter bundle length in
+        yards and the price of the whole bundle separately.
         {m && !m.bundlePrice && " Add a cost to enable custom pricing."}
       </p>
     </div>

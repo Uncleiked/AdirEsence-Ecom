@@ -1,5 +1,7 @@
 import { ProductFabric } from "@/components/admin/ProductFabric";
-import { PiecePricing } from "@/components/admin/PiecePricing";
+import { yardsLeft } from "@/lib/commerce/yardage";
+import { fixedDesign } from "@/lib/commerce/garment-policy";
+import { suggestedPattern } from "@/lib/commerce/garment-defaults";
 import { costSheet } from "@/lib/commerce/costs";
 import { fabricInventory } from "@/lib/commerce/inventory";
 import Image from "next/image";
@@ -24,9 +26,7 @@ import {
   COLORS as colours,
   MATERIALS as fabrics,
 } from "@/lib/constants/filters";
-import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
 import { matchesOriginal } from "@/lib/customization/fabrics";
-import { sizeKey } from "@/lib/commerce/stock";
 import { client } from "@/sanity/lib/client";
 const MATERIALS = fabrics.map((m) => m.value);
 const COLORS = colours.map((c) => c.value);
@@ -170,18 +170,6 @@ export default async function ProductDetailPage({
                   required
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="stock">Total units or custom slots</Label>
-                <Input
-                  id="stock"
-                  name="stock"
-                  type="number"
-                  min="0"
-                  step="1"
-                  defaultValue={product.stock ?? 0}
-                  required
-                />
-              </div>
             </div>
           </section>
 
@@ -257,6 +245,34 @@ export default async function ProductDetailPage({
                 sampleSize={
                   product.images?.[0]?.photoSize || product.sampleSize
                 }
+                fixed={fixedDesign(product)}
+                fitProfile={product.fitProfile}
+                suggestion={
+                  product.previewPatternName || suggestedPattern(product.name)
+                }
+                availableSizes={product.availableSizes}
+                customOnly={product.customOnly}
+                sizeStock={product.sizeStock}
+                stock={product.stock}
+                priceEnabled={!!product.customizationEnabled}
+                accessoryYards={
+                  product.fabricRequiredMeters
+                    ? Number((product.fabricRequiredMeters / 0.9144).toFixed(2))
+                    : undefined
+                }
+                style={{
+                  yards:
+                    style?.yards ??
+                    (product.fabricRequiredMeters
+                      ? Number(
+                          (product.fabricRequiredMeters / 0.9144).toFixed(2),
+                        )
+                      : undefined),
+                  cuts: style?.cuts,
+                  tailoring: style?.tailoring,
+                  packaging: style?.packaging,
+                  profit: style?.profit,
+                }}
                 materialId={photo?._id}
                 images={product.images || []}
                 colours={materials.flatMap((m) =>
@@ -267,53 +283,16 @@ export default async function ProductDetailPage({
                           patternId: m.pattern._id,
                           pattern: m.pattern.name,
                           colour: m.colorName,
-                        },
-                      ]
-                    : [],
-                )}
-              />
-              <label className="block">
-                <input
-                  type="checkbox"
-                  defaultChecked={!!product.customOnly}
-                  name="customOnly"
-                />{" "}
-                Made to order
-              </label>
-              <label className="block">
-                <input
-                  type="checkbox"
-                  defaultChecked={!!product.openOrders}
-                  name="openOrders"
-                />{" "}
-                Accept made-to-order pieces without a slot limit. Per-size stock
-                overrides this.
-              </label>
-              <PiecePricing
-                enabled={!!product.customizationEnabled}
-                initial={{
-                  yards:
-                    style?.yards ??
-                    (product.fabricRequiredMeters
-                      ? Number(
-                          (product.fabricRequiredMeters / 0.9144).toFixed(2),
-                        )
-                      : undefined),
-                  cuts: style?.cuts,
-                  tailoring: style?.tailoring ?? undefined,
-                  packaging: style?.packaging ?? undefined,
-                  profit: style?.profit ?? undefined,
-                }}
-                options={materials.flatMap((m) =>
-                  m.enabled &&
-                  m.pattern?.enabled &&
-                  m.bundleYards &&
-                  m.bundlePrice
-                    ? [
-                        {
-                          name: m.pattern.name + " / " + m.colorName,
-                          bundlePrice: m.bundlePrice,
-                          bundleYards: m.bundleYards,
+                          yards: yardsLeft(m),
+                          stockMeters: m.stockMeters,
+                          stockYards: m.stockYards,
+                          cost:
+                            m.bundlePrice && m.bundleYards
+                              ? {
+                                  bundlePrice: m.bundlePrice,
+                                  bundleYards: m.bundleYards,
+                                }
+                              : undefined,
                         },
                       ]
                     : [],
@@ -348,49 +327,7 @@ export default async function ProductDetailPage({
                   defaultValue={product.sizeAndFit ?? ""}
                 />
               </label>
-              <fieldset className="space-y-3 border-y py-4">
-                <legend className="font-medium">Sizes for this colour</legend>
-                <p className="text-sm">
-                  Tick the sizes you have ready or offer at the original price.
-                  Other sizes need a priced cut and available cloth. For ties
-                  and other one-size pieces, leave all sizes ticked and use
-                  total stock.
-                </p>
-                <label className="block">
-                  <input
-                    type="checkbox"
-                    name="perSize"
-                    defaultChecked={!!product.sizeStock}
-                  />{" "}
-                  Track quantities by size. Their sum replaces the total for the
-                  photographed piece. Alternative fabrics use their own metre
-                  balances.
-                </label>
-                <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
-                  {ALPHA_SIZES.map((s) => (
-                    <div key={s}>
-                      <label>
-                        <input
-                          name={"offer" + s}
-                          type="checkbox"
-                          defaultChecked={
-                            !product.availableSizes ||
-                            product.availableSizes.includes(s)
-                          }
-                        />{" "}
-                        {s}
-                      </label>
-                      <Input
-                        type="number"
-                        min="0"
-                        aria-label={s + " quantity"}
-                        name={sizeKey(s)}
-                        defaultValue={product.sizeStock?.[sizeKey(s)] ?? 0}
-                      />
-                    </div>
-                  ))}
-                </div>
-              </fieldset>
+
               <label className="flex items-center justify-between gap-4">
                 <span>
                   <span className="block font-medium text-zinc-900 dark:text-zinc-100">

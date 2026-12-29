@@ -35,7 +35,7 @@ async (page) => {
       .getByRole("button", { name, exact: true })
   const buy = section.locator(".sf-purchase")
   const height = section.getByPlaceholder("e.g. 168")
-  const sizes = ["S", "M", "L", "XL", "2XL", "3XL", "4XL"]
+  const sizes = ["S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"]
   const product = {
     previewPatternId: "p",
     previewPatternName: "Split sunburst",
@@ -81,15 +81,21 @@ async (page) => {
       ),
     }),
   )
-  let withPhotos = true
+  const withPhotos = true
+  let mode = "fixed"
   const handler = (route) =>
     route.fulfill({
       json: {
-        product: { ...product, ...(withPhotos ? { images: photos } : {}) },
+        product: {
+          ...product,
+          colourMode: mode,
+          ...(withPhotos ? { images: photos } : {}),
+        },
         materials: rolls,
       },
     })
   const openStyle = async (slug) => {
+    mode = "options"
     await go(slug)
     await colour(/Blue.*Not available/).waitFor({ timeout: 30000 })
     await colour("Yellow").waitFor()
@@ -107,8 +113,8 @@ async (page) => {
       "Material selector visible",
     )
     check(
-      (await section.locator(".sf-size-choice").count()) === 7,
-      "Expected seven sizes",
+      (await section.locator(".sf-size-choice").count()) === 8,
+      "Expected eight sizes",
     )
   }
   const readItems = () =>
@@ -121,17 +127,41 @@ async (page) => {
   try {
     for (const width of [360, 1280]) {
       await page.setViewportSize({ width, height: 900 })
-      await openStyle("adire-shirt")
+      mode = "fixed"
+      product.availableSizes = ["L"]
+      await go("adire-shirt")
+      await size("L").click()
+      check(
+        (await section.locator(".sf-size-choice").count()) === 1 &&
+          (await buy.isEnabled()) &&
+          !(await height.count()) &&
+          !(await section
+            .getByRole("group", { name: "Fabric colour" })
+            .count()),
+        "Top inventory",
+      )
+      await section
+        .getByRole("button", { name: "Size guide", exact: true })
+        .first()
+        .click()
+      check(
+        !/height/i.test(await page.getByRole("dialog").innerText()),
+        "Height shown in top guide",
+      )
+      await page.keyboard.press("Escape")
+      product.availableSizes = ["L", "XL"]
+      await go("contour-adire-corset")
       await size("XL").click()
       check(
-        (await section.innerText()).includes("Green, size XL"),
-        "Ready size notice missing",
+        (await section.locator(".sf-size-choice").count()) === 2 &&
+          (await buy.isEnabled()) &&
+          !(await height.count()),
+        "Corset inventory",
       )
+      await openStyle("crosscurrent-gown")
       await size("2XL").click()
-      check(
-        (await buy.isEnabled()) && !(await height.count()),
-        "Shirt asks for height",
-      )
+      check(await buy.isDisabled(), "Gown allowed without height")
+      await height.fill("167")
       await colour("Yellow").click()
       check((await getUrl()) === other, "Did not show tagged photo")
       check(
@@ -154,15 +184,7 @@ async (page) => {
           (await section.innerText()).includes("Photo shows Green, size L"),
         "Wrong fallback",
       )
-      await section
-        .getByRole("button", { name: "Size guide", exact: true })
-        .first()
-        .click()
-      check(
-        !/height/i.test(await page.getByRole("dialog").innerText()),
-        "Height shown in top guide",
-      )
-      await page.keyboard.press("Escape")
+
       await colour("Yellow").click()
       await section
         .locator("fieldset")
@@ -185,53 +207,60 @@ async (page) => {
           "Mobile colour preview missing",
         )
       await page.screenshot({ path: "output/playwright/top-" + width + ".png" })
-      if (width === 1280) {
-        check(!(await readItems()).length, "Use a clean browser")
-        await buy.click()
-        const [saved] = await readItems()
-        check(
-          saved &&
-            !saved.heightCm &&
-            saved.alphaSize === "2XL" &&
-            saved.customization?.materialId === "yellow" &&
-            saved.image.includes(other),
-          "Wrong bag line",
-        )
-        await page
-          .getByRole("button", {
-            name: "Remove Sunburst Adire Shirt",
-            exact: true,
-          })
+      check(!(await readItems()).length, "Run in a clean browser")
+      for (const [slug, chart] of [
+        ["adire-piece", "Two-piece"],
+        ["adire-copper-sunburst-jumpsuit", "Jumpsuit"],
+      ]) {
+        mode = slug === "adire-piece" ? "fixed" : "options"
+        await go(slug)
+        await section
+          .getByText("Split sunburst", { exact: false })
           .first()
-          .click()
-        check(!(await readItems()).length, "Could not remove test item")
+          .waitFor({ state: "visible" })
+        const table = section.getByRole("region", {
+          name: chart + " size chart",
+        })
+        await table.getByRole("button", { name: "Select size 5XL" }).click()
+        check(
+          (await buy.isDisabled()) &&
+            (await height.evaluate((el) => el.required)),
+          chart + " needs height",
+        )
+        await height.fill("168")
+        check(await buy.isEnabled(), chart + " could not buy")
+        if (mode === "fixed")
+          check(
+            !(await colour("Green").count()) &&
+              /top/i.test(await table.innerText()) &&
+              /bottoms/i.test(await table.innerText()),
+            "Set options",
+          )
+        await table.evaluate((el) =>
+          el.scrollIntoView({ block: "center", behavior: "instant" }),
+        )
+        await page.screenshot({
+          path: "output/playwright/" + chart + "-" + width + ".png",
+        })
+        check(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+          "Overflow " + slug,
+        )
       }
+      mode = "options"
+      await go("adire-tie")
+      await colour("Yellow").click()
+      check(
+        !(await height.count()) &&
+          !(await section.locator(".sf-size-choice").count()) &&
+          (await buy.isEnabled()),
+        "Accessory required height or size",
+      )
     }
-    withPhotos = false
-    await page.setViewportSize({ width: 375, height: 850 })
-    await openStyle("contour-adire-corset")
-    await colour("Yellow").click()
-    await size("4XL").click()
-    check(
-      (await buy.isEnabled()) && !(await height.count()),
-      "Corset asks for height",
-    )
-    await openStyle("crosscurrent-gown")
-    await size("L").click()
-    check(
-      (await buy.isEnabled()) && !(await height.evaluate((el) => el.required)),
-      "Ready gown height not optional",
-    )
-    await colour("Red").click()
-    await size("4XL").click()
-    check(
-      (await buy.isDisabled()) && (await height.evaluate((el) => el.required)),
-      "Custom gown allowed without height",
-    )
-    await height.fill("167")
-    check(await buy.isEnabled(), "Valid gown height blocked")
     check(!errors.length, errors.join(" / "))
-    return "Verified colour photos, zoom, sizing, notices, bag, corset and gown height rules."
+    return "Verified shirt and corset sizes, tie colours, photos, zoom, fixed designs, height and charts for gowns, jumpsuits and sets."
   } finally {
     await page.unroute("**/api/fabrics?*", handler)
   }

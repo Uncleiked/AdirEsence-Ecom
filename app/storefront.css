@@ -1046,8 +1046,16 @@
 }
 .sf-size-choices {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: clamp(3px, 1vw, 8px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.sf-product-purchase {
+  container-type: inline-size;
+}
+@container (min-width: 400px) {
+  .sf-size-choices {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
 }
 .sf-size-choice {
   min-width: 0;

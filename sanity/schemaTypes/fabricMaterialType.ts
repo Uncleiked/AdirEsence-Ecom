@@ -40,8 +40,16 @@ export const fabricMaterialType = defineType({
       validation: (r) => r.required().min(0).max(100000).precision(2),
     }),
     defineField({
+      name: "stockYards",
+      title: "Remaining yards",
+      type: "number",
+      readOnly: true,
+      description:
+        "Set the balance in Admin → Fabrics. For rolls counted in yards, this is the exact amount. Overwriting metres in Studio switches to metre accounting.",
+    }),
+    defineField({
       name: "enabled",
-      title: "Available for Custom Orders",
+      title: "Allow sales from this roll",
       type: "boolean",
       initialValue: false,
     }),

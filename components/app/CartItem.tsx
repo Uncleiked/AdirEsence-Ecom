@@ -95,7 +95,7 @@ export function CartItem({ item, stockInfo }: CartItemProps) {
         />
         {item.heightCm && <p className="text-xs">Height {item.heightCm} cm</p>}
         {item.customization && (
-          <p className="text-xs">Made to order · dye patterns may vary</p>
+          <p className="text-xs">Hand-dyed markings may vary</p>
         )}
         {(item.sizing || item.alphaSize) && (
           <ProductSizingDetails
@@ -114,7 +114,11 @@ export function CartItem({ item, stockInfo }: CartItemProps) {
         <div className="mt-2 flex flex-row flex-wrap justify-between items-center gap-2">
           {item.customization ? (
             <span className="text-xs">
-              {hasIssue ? "Not available" : "Made to order"}
+              {hasIssue
+                ? "Not available"
+                : item.alphaSize
+                  ? "Made to order"
+                  : "Ready to wear"}
             </span>
           ) : (
             <StockBadge

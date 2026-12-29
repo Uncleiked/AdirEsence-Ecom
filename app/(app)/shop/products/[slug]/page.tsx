@@ -14,11 +14,9 @@ import { ProductGallery } from "@/components/app/ProductGallery";
 import { ProductInfo } from "@/components/app/ProductInfo";
 import { ProductCard } from "@/components/app/ProductCard";
 import { pageMetadata, siteUrl, structuredData } from "@/lib/seo";
-import { pricedOptions } from "@/lib/commerce/costs";
+import { collectionFabrics } from "@/lib/commerce/costs";
+import { filterCollection } from "@/lib/commerce/collection";
 import { ProductCustomization } from "@/components/storefront/ProductCustomization";
-import { FABRIC_MATERIALS_QUERY } from "@/lib/sanity/queries/fabrics";
-import { client } from "@/sanity/lib/client";
-import type { FabricMaterial } from "@/lib/customization/fabrics";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -61,17 +59,7 @@ export default async function ProductPage({ params }: Props) {
       customMax,
     }))
     .catch(() => undefined);
-  const materials = product.customizationEnabled
-    ? await client
-        .fetch<FabricMaterial[]>(
-          FABRIC_MATERIALS_QUERY,
-          {},
-          { cache: "no-store", stega: false },
-        )
-        .then((rows) => pricedOptions(product, rows))
-        .catch(() => [] as FabricMaterial[])
-    : [];
-  const { data: related } = await sanityFetch({
+  const { data: suggestions } = await sanityFetch({
     query: RELATED_PRODUCTS_QUERY,
     params: {
       id: product._id,
@@ -79,6 +67,9 @@ export default async function ProductPage({ params }: Props) {
       adireOnly: /adire/i.test(product.name || ""),
     },
   });
+  const fabrics = await collectionFabrics([product, ...suggestions]);
+  const related = filterCollection(suggestions, fabrics);
+  const materials = fabrics(product);
   const offer = purchaseOptions(
     product,
     materials,

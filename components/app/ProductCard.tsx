@@ -141,7 +141,7 @@ export function ProductCard({ product }: { product: Product }) {
             name={product.name || "piece"}
           />
         </div>
-        {!(product.price && product.price > 0) && (
+        {!offer.price && !product.price && (
           <span className="sf-card-status">New design</span>
         )}
       </div>
@@ -157,22 +157,24 @@ export function ProductCard({ product }: { product: Product }) {
           {offer.price
             ? (offer.variable ? "From " : "") + formatPrice(offer.price)
             : offer.hasCuts
-              ? "Check fabrics"
+              ? "Check colours"
               : "Not available"}
         </p>
       </div>
       <div className="sf-card-purchase">
-        {!offer.price || product.customOnly ? (
+        {!offer.price || product.customOnly || offer.hasCuts ? (
           <MotionLink href={`/shop/products/${product.slug}`}>
             {offer.hasCuts || offer.price
-              ? "Choose your fit"
+              ? sizingMode === "none"
+                ? "Choose colour"
+                : "Choose your fit"
               : "Explore this design"}
           </MotionLink>
         ) : sizingMode === "none" ? (
           <AddToCartButton
             productId={product._id}
             name={product.name || "Adire piece"}
-            price={product.price ?? 0}
+            price={offer.price}
             image={main}
             stock={stock}
             slug={product.slug || ""}

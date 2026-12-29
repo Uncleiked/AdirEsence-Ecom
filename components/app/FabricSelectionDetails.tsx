@@ -8,6 +8,7 @@ export function FabricSelectionDetails({
 }) {
   if (!selection || typeof selection !== "object") return null;
   const fabric = selection as {
+    fabricUsageYards?: unknown;
     patternName?: unknown;
     colorName?: unknown;
     colorHex?: unknown;
@@ -31,6 +32,8 @@ export function FabricSelectionDetails({
       />
       <span>
         {fabric.patternName} · {fabric.colorName}
+        {typeof fabric.fabricUsageYards === "number" &&
+          " · " + fabric.fabricUsageYards + " yd each"}
       </span>
     </div>
   );

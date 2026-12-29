@@ -1,9 +1,9 @@
+import { cutUnits, stockUnits } from "../commerce/yardage.ts";
 import { type Supply } from "../commerce/stock.ts";
 import {
   resolveFabricSelection,
   originalCapacity,
-  aggregateFabricDemand,
-  metresToCentimetres,
+  requestedUnits,
   type FabricMaterial,
   type FabricProduct,
   type FabricSelection,
@@ -26,7 +26,10 @@ export function assessCartAvailability(
   items: AvailabilityLine[],
   products: AvailabilityProduct[],
   materials: FabricMaterial[],
-  prices?: ReadonlyMap<string, { price?: number | null; usageCm?: number }>,
+  prices?: ReadonlyMap<
+    string,
+    { price?: number | null; usageCm?: number; usageYards?: number }
+  >,
 ) {
   const canonical = new Map<string, FabricSelection>();
   for (const item of items) {
@@ -41,6 +44,7 @@ export function assessCartAvailability(
             materials,
             prices?.get(item.lineId)?.usageCm,
             item.alphaSize,
+            prices?.get(item.lineId)?.usageYards,
           ),
         );
       } catch {
@@ -48,11 +52,9 @@ export function assessCartAvailability(
       }
     }
   }
-  const demand = aggregateFabricDemand(
-    items
-      .filter((item) => canonical.has(item.lineId))
-      .map((item) => ({ ...item, customization: canonical.get(item.lineId) })),
-  );
+  const checked = items
+    .filter((item) => canonical.has(item.lineId))
+    .map((item) => ({ ...item, customization: canonical.get(item.lineId) }));
   return items.map((item) => {
     const product = products.find((p) => p._id === item.productId);
     const price = prices?.get(item.lineId)?.price;
@@ -78,17 +80,16 @@ export function assessCartAvailability(
                 canonical.has(line.lineId),
             )
             .reduce((sum, line) => sum + line.quantity, 0);
+          const units = cutUnits(
+            material,
+            selected.fabricUsageCm,
+            selected.fabricUsageYards,
+          );
           const usedElsewhere =
-            (demand.find((d) => d.materialId === material._id)?.requestedCm ||
-              0) -
-            requested * selected.fabricUsageCm;
+            requestedUnits(checked, material) - requested * units;
           currentStock = Math.max(
             0,
-            Math.floor(
-              ((metresToCentimetres(material.stockMeters) || 0) -
-                usedElsewhere) /
-                selected.fabricUsageCm,
-            ),
+            Math.floor((stockUnits(material) - usedElsewhere) / units),
           );
         }
       } else {

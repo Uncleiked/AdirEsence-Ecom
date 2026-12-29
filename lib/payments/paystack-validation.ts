@@ -42,10 +42,15 @@ const paystackOrderItemSchema = z
       .optional(),
     fulfilment: z.enum(["ready", "custom"]).optional(),
     colour: z.string().max(80).optional(),
-    alphaSize: z.enum(["S", "M", "L", "XL", "2XL", "3XL", "4XL"]).optional(),
+    alphaSize: z
+      .enum(["S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"])
+      .optional(),
     customization: fabricSelectionSchema
       .extend({
         version: paystackNumericValue.pipe(z.literal(1)),
+        fabricUsageYards: paystackNumericValue
+          .pipe(z.number().positive().max(21.87).multipleOf(0.01))
+          .optional(),
         fabricUsageCm: paystackNumericValue.pipe(
           z.number().int().positive().max(2000),
         ),

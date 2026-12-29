@@ -18,6 +18,7 @@ export default function SanityImage(props: ImageProps) {
   return (
     <Image
       {...props}
+      alt={props.alt}
       loader={isSanity ? sanityLoader : props.loader}
       quality={Math.min(85, Number(props.quality) || 75)}
     />

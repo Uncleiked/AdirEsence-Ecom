@@ -114,7 +114,7 @@ export async function fulfillPaidOrder(
     const metadata = readCheckoutSnapshot(intent.snapshot, data);
     const productIds = metadata.items.map((item) => item.productId);
     const products = await writeClient.fetch<InventoryProduct[]>(
-      `*[_type == "product" && _id in $productIds] { _id, _rev, stock, sizeStock, customOnly, openOrders }`,
+      `*[_type == "product" && _id in $productIds] { _id, _rev, stock, sizeStock, customOnly, openOrders, category->{"slug":slug.current} }`,
       { productIds },
     );
     const materials = metadata.items.some((item) => item.customization)
@@ -185,13 +185,15 @@ export async function fulfillPaidOrder(
         ...(hasInventoryIssue
           ? [{ _key: "stock", stage: "inventory_issue", at: createdAt }]
           : metadata.items.some(
-                (i) => i.fulfilment === "custom" || i.customization,
+                (i) =>
+                  i.fulfilment === "custom" ||
+                  (!i.fulfilment && i.customization),
               )
             ? [{ _key: "queue", stage: "queued", at: createdAt }]
             : []),
       ],
       ...(metadata.items.some(
-        (i) => i.fulfilment === "custom" || i.customization,
+        (i) => i.fulfilment === "custom" || (!i.fulfilment && i.customization),
       )
         ? { tailoringStage: "queued" }
         : {}),
@@ -229,9 +231,10 @@ export async function fulfillPaidOrder(
     if (!hasInventoryIssue) {
       for (const update of inventory.materials)
         transaction = transaction.patch(update.id, (p) =>
-          p
-            .ifRevisionId(update.revision)
-            .set({ stockMeters: update.stockMeters }),
+          p.ifRevisionId(update.revision).set({
+            stockMeters: update.stockMeters,
+            stockYards: "stockYards" in update ? update.stockYards : null,
+          }),
         );
       for (const update of inventory.products)
         transaction = transaction.patch(update.id, (p) =>

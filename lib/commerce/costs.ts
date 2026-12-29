@@ -1,6 +1,8 @@
 import "server-only";
+import { garmentPolicy } from "./garment-policy";
 import { createHash } from "node:crypto";
-import { writeClient } from "@/sanity/lib/client";
+import { FABRIC_MATERIALS_QUERY } from "@/lib/sanity/queries/fabrics";
+import { client, writeClient } from "@/sanity/lib/client";
 import { ALPHA_SIZES } from "../sizing/garment-sizing.ts";
 import { customCut, type Style, type Bundle } from "./pricing";
 import {
@@ -33,9 +35,22 @@ export async function pricedOptions(
   materials: FabricMaterial[],
 ) {
   if (!product.customizationEnabled) return [];
-  materials = materials.filter((m) => materialAllowed(product, m));
+  const matching = materials.filter((m) => materialAllowed(product, m));
+  const costs =
+    !matching.length || garmentPolicy(product.category).accessory
+      ? new Map()
+      : await costSheet([product._id, ...matching.map((m) => m._id)]);
+  return priceMaterials(product, matching, costs);
+}
+
+function priceMaterials(
+  product: FabricProduct,
+  materials: FabricMaterial[],
+  costs: Awaited<ReturnType<typeof costSheet>>,
+) {
   if (!materials.length) return [];
-  const costs = await costSheet([product._id, ...materials.map((m) => m._id)]);
+  if (garmentPolicy(product.category).accessory)
+    return materials.map((m) => ({ ...m, customPrice: product.price ?? null }));
   const style = costs.get(product._id);
   const baseCm = metresToCentimetres(product.fabricRequiredMeters) || 0;
   return materials.map((m) => {
@@ -52,4 +67,41 @@ export async function pricedOptions(
       ),
     };
   });
+}
+
+// Fetch shared rolls and private prices once per catalogue page. Only the
+// calculated offer leaves the server, never the cost sheet.
+export async function collectionFabrics(products: FabricProduct[]) {
+  const styles = products.filter(
+    (p) =>
+      p.customizationEnabled &&
+      p.previewPatternId &&
+      p.fabricRequiredMeters &&
+      !garmentPolicy(p.category).top,
+  );
+  if (!styles.length) return () => [];
+  try {
+    const materials = await client.fetch<FabricMaterial[]>(
+      FABRIC_MATERIALS_QUERY,
+      {},
+      { cache: "no-store", stega: false },
+    );
+    const priced = styles.filter((p) => !garmentPolicy(p.category).accessory);
+    const costs = priced.length
+      ? await costSheet([...priced, ...materials].map((m) => m._id))
+      : new Map();
+    return (p: FabricProduct) =>
+      p.customizationEnabled
+        ? priceMaterials(
+            p,
+            materials.filter((m) => materialAllowed(p, m)),
+            costs,
+          )
+        : [];
+  } catch {
+    // The catalogue can still offer finished units. The detail page retries
+    // measured stock through /api/fabrics, and checkout verifies every price.
+    console.error("Unable to load fabric balances for collection prices.");
+    return () => [];
+  }
 }

@@ -1,107 +1,45 @@
-# Garment sizing and order-line measurement architecture
+# How sizes, cut and height work
 
-## Status
+## Customer selection
 
-Accepted — 2026-08-24
+The product’s category determines the purchase form. The shop offers **S, M, L, XL, 2XL, 3XL, 4XL and 5XL** where the style and stock allow them. Use the child category for the garment itself. A two-piece containing a shirt and trousers belongs in `two-piece`.
 
-## Context
+| Category | Size and body guide | Height |
+| --- | --- | --- |
+| Shirts, T-shirts, corsets, other tops | Only listed sizes can be bought. The reference guide covers chest and waist. A photograph in L alone does not enable L. | Hidden |
+| Accessories, including ties, hats and caps | No letter sizes | Hidden |
+| Trousers, pants, jeans, joggers | Waist and hip | Required |
+| Gowns and dresses | Bust or chest, waist and hip | Required |
+| Jumpsuits | Bust or chest, waist and hip. Confirm shoulder-to-waist and inside-leg concerns with the shop. | Required |
+| Two-piece sets | Top uses chest or bust. Bottoms use waist and hip. One size covers both parts. Compare both rows and choose the larger recommended size. | Required |
+| Skirts, shorts and jorts | Waist and hip | Optional for ready stock and required for tailoring |
 
-Customers ordering shirts and related tops need to select a compulsory letter
-size. Customers ordering trousers, shorts, jorts, or skirts need to provide the
-body and length measurements required to make or select the garment. These
-values must remain visible on the paid order.
+Open **Size guide** or use the chart below the purchase controls. Switching between cm and inches changes the display. Selecting an enabled row selects that size. A disabled row still explains the measurement range. The sewn garment can have additional ease, shaping or elastic. Record any specific hem, stretch or fit differences under **Size & Fit Notes**.
 
-A single generic "leg length" field is not accurate across these categories.
-Trouser length is an inside-leg measurement, short/jort inseam ends at the
-desired hem, and skirt length is measured from the waist to the desired hem.
-Established bottom-size guides also use hip/seat alongside waist, especially
-for women's trousers and skirts.
+Measure with a level tape at the fullest chest or bust, natural waist and fullest hip. Check both waist and hip for a fixed waistband. Check the seat even for elastic trousers. At a shared size boundary, prefer the larger size if the smaller one will be tight. For a particular hem, measure from shoulder to hem on a gown, from waist to hem on a skirt and from crotch to desired hem on trousers.
 
-## Research basis
+## Reference bands in centimetres
 
-- ISO 8559-1 defines anthropometric body-measurement procedures for clothing.
-- ISO 8559-2:2025 distinguishes body dimensions used for size designation from
-  garment measurements chosen by a designer.
-- Levi's and Nike bottom guides use waist, hip/seat, and inseam and instruct
-  customers to keep circumference measurements horizontal.
-- ASOS defines trouser inside leg from the crotch to the ankle and defines skirt
-  fit with waist and hip; skirt length varies by style.
-- NIST defines one inch as exactly 2.54 centimetres.
+These are the body ranges used by the store. The women’s chart uses the curved cut. The men’s and unisex charts use the straight cut. Choose the intended **Size chart cut** for each listing in Admin or Studio. For unconfigured products the curved chart is used for gowns, jumpsuits, corsets and skirts. The other categories start with the straight chart.
 
-## Decision
+| Size | Curved bust | Waist | Hip | Straight chest | Waist | Hip |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| S | 83–90 | 66–73 | 90–98 | 88–96 | 75–81 | 86–92 |
+| M | 90–97 | 73–80 | 98–104 | 96–104 | 81–89 | 92–100 |
+| L | 97–105 | 80–88 | 104–112 | 104–112 | 89–97 | 100–108 |
+| XL | 105–115 | 88–98 | 112–120 | 112–122 | 97–107 | 108–117 |
+| 2XL | 115–125 | 98–108 | 120–127 | 122–134 | 107–120 | 117–126 |
+| 3XL | 125–135 | 108–116 | 127–137 | 134–146 | 120–133 | 126–136 |
+| 4XL | 135–145 | 116–125 | 137–146 | 146–158 | 133–146 | 136–146 |
+| 5XL | 145–155 | 125–134 | 146–155 | 158–170 | 146–159 | 146–156 |
 
-### Product classification
+Treat these as provisional brand bands, especially the 5XL extension. Have the tailor compare each range against the actual pattern blocks and try samples before publishing fit promises. Brand charts vary. Examples for comparison include the [Nike chest and waist guide](https://www.nike.com/sk/size-fit/mens-tops-alpha/) and [ASOS dress measurements](https://www.asos.com/discover/size-charts/women/dresses/). The underlying numbers are maintained in `components/storefront/SizeGuide.tsx`. Admin selects the cut for a listing. Editing the numerical ranges requires a code change.
 
-Categories expose a `sizingMode` with one of `none`, `alpha`, `trouser`,
-`shorts`, or `skirt`. Known category slugs are supported as a compatibility
-fallback so the feature works before every existing Sanity category is updated.
+Customers enter barefoot height independently as a whole number from 90 to 250 cm. The length reference bands are petite 90–159, regular 160–174, tall 175–189 and extra tall 190–250. These are reference bands for the workshop. Height does not change a price, pick a letter size or guarantee an inseam.
 
-### Letter-sized products
+## From the bag to the workroom
 
-Shirts and other categories configured as `alpha` require exactly one of:
-`S`, `M`, `L`, `XL`, `2XL`, `3XL`, or `4XL`. The selected size participates in
-cart-line identity and is copied into the paid order item. Known shirt, T-shirt,
-tee, top, and blouse slugs use `alpha` as a compatibility fallback.
-
-### Required customer input
-
-Applicable products require a versioned sizing object containing:
-
-- fit profile: men's cut, women's cut, or unisex/custom cut;
-- unit: inches or centimetres;
-- natural waist circumference;
-- fullest hip/seat circumference;
-- category-specific length: inside leg, short/jort inseam, or waist-to-hem
-  skirt length.
-
-The UI provides common values as suggestions while retaining a numeric custom
-entry. The fit profile describes the block/cut used to construct the garment;
-it is not treated as an assertion about the customer's identity.
-
-### Ranges
-
-- Waist: 20–50 in (50.8–127 cm).
-- Hip/seat: 28–70 in (71.1–177.8 cm).
-- Trouser inside leg: 20–50 in (50.8–127 cm).
-- Shorts/jorts inseam: 2–20 in (5.1–50.8 cm).
-- Skirt waist-to-hem length: 10–50 in (25.4–127 cm).
-
-The shorter category-specific minimums are intentional: forcing a 20-inch
-minimum on shorts or a generic leg-length field on skirts would reject normal
-garments and record the wrong production instruction.
-
-### Cart and inventory
-
-The cart identity is product plus sizing configuration. This permits two lines
-of the same product for different letter sizes, people, or measurements. Stock
-checks and inventory decrements aggregate quantities by product so multiple
-configurations cannot reserve more than the product's total stock.
-
-### Trust boundary and persistence
-
-- The client provides a sizing configuration for usability.
-- Checkout resolves the authoritative product and category from Sanity and
-  validates that the required sizing mode and ranges match.
-- Paystack metadata version 3 carries the validated sizing snapshot.
-- Fulfilment copies that immutable snapshot into each Sanity order item.
-- Customer and administrator order views display the recorded measurements.
-
-## Consequences
-
-- Existing non-garment products and old orders remain valid without sizing.
-- Existing saved cart data is migrated to line IDs during hydration.
-- A product moved into or out of an applicable category is revalidated at
-  checkout, preventing stale cart configuration from bypassing requirements.
-- Categories should be explicitly classified in Studio even though known slugs
-  have a fallback.
-
-## Validation plan
-
-- Unit-test ranges, units, category modes, distinct configured lines, and
-  aggregated stock handling.
-- Verify letter-sized products cannot reach Paystack without an allowed size.
-- Verify measured products cannot reach Paystack without complete valid input.
-- Verify ordinary products continue to add and checkout unchanged.
-- Verify two differently sized lines of the same product share the same stock.
-- Verify measurements appear in cart, checkout, customer orders, admin orders,
-  and Sanity Studio.
+- `lib/commerce/garment-policy.ts` classifies categories and fixed designs. `purchaseSizing` in `lib/sizing/garment-sizing.ts` keeps legacy measurement formats readable for past orders. New apparel purchases use letter sizing.
+- `lib/customization/purchase.ts` checks finished sizes and priced fabric cuts against bag quantities. `lib/commerce/collection.ts` uses the same choices for shop filtering. Delivery and checkout read product, price and roll data again on the server.
+- The paid order records size, fulfilment and applicable height and fabric consumption. An accessory can consume fabric and still be a ready line. `/tailors` displays only custom work. The [inventory instructions](colour-and-pattern-customization.md) cover yardage, overrides and changing balances.
+- Test one ready size, a fixed multicolour gown, another available dye, an unavailable dye, a short roll, a tie and a two-piece. Try a missing or invalid height. Verify the selected values in the bag, the signed-in order and the workshop. Use a staging dataset and test payments for this rehearsal.

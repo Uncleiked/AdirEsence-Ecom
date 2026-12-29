@@ -2,7 +2,8 @@ import { tool } from "ai";
 import { z } from "zod";
 import { client } from "@/sanity/lib/client";
 import { AI_SEARCH_PRODUCTS_QUERY } from "@/lib/sanity/queries/products";
-import { listingOffer } from "@/lib/customization/purchase";
+import { filterCollection } from "@/lib/commerce/collection";
+import { collectionFabrics } from "@/lib/commerce/costs";
 import { formatPrice } from "@/lib/utils";
 import { productImage } from "@/lib/storefront";
 import { getStockStatus, getStockMessage } from "@/lib/constants/stock";
@@ -66,20 +67,21 @@ export const searchProductsTool = tool({
     });
 
     try {
-      const products = await client.fetch<AI_SEARCH_PRODUCTS_QUERYResult>(
+      const matches = await client.fetch<AI_SEARCH_PRODUCTS_QUERYResult>(
         AI_SEARCH_PRODUCTS_QUERY,
         {
           searchQuery: (query || "").trim().replace(/\bjorts\b/gi, "jort"),
           categorySlug: category || "",
           material: normalizedMaterial,
-          color: normalizedColor,
-          minPrice: minPrice || 0,
-          maxPrice: maxPrice || 0,
         },
         { perspective: "published", stega: false },
       );
 
-      console.log("[SearchProducts] Products found:", products.length);
+      const products = filterCollection(
+        matches,
+        await collectionFabrics(matches),
+        { colour: normalizedColor, minPrice, maxPrice },
+      ).slice(0, 20);
 
       if (products.length === 0) {
         return {
@@ -99,10 +101,8 @@ export const searchProductsTool = tool({
       }
 
       // Format the results with stock status for the AI to communicate
-      const formattedProducts: SearchProduct[] = (
-        products as AI_SEARCH_PRODUCTS_QUERYResult
-      ).map((product) => {
-        const offer = listingOffer(product);
+      const formattedProducts: SearchProduct[] = products.map((product) => {
+        const { offer } = product;
         return {
           id: product._id,
           name: product.name ?? null,
@@ -117,21 +117,21 @@ export const searchProductsTool = tool({
           material: product.previewPatternName || product.material || null,
           color: product.color ?? null,
           dimensions: product.dimensions ?? null,
-          stockCount: product.stock ?? 0,
+          stockCount: offer.finished ? (product.stock ?? 0) : 0,
           stockStatus: !offer.price
-            ? offer.hasCuts
-              ? "unknown"
-              : "out_of_stock"
-            : product.customOnly && product.openOrders
+            ? "out_of_stock"
+            : offer.tailored
               ? "made_to_order"
-              : getStockStatus(product.stock),
+              : offer.finished
+                ? getStockStatus(product.stock)
+                : "unknown",
           stockMessage: !offer.price
-            ? offer.hasCuts
-              ? "Check fabric, size and colour on the product page."
-              : "Not available"
-            : product.customOnly && product.openOrders
+            ? "Not available"
+            : offer.tailored
               ? "Available made to order."
-              : getStockMessage(product.stock),
+              : offer.finished
+                ? getStockMessage(product.stock)
+                : "Available in selected colours.",
           featured: product.featured ?? false,
           assemblyRequired: product.assemblyRequired ?? false,
           imageUrl: productImage(product.image, 600) ?? null,

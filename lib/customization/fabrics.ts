@@ -1,4 +1,6 @@
+import { cutUnits, inYards, stockUnits, cutCm } from "../commerce/yardage.ts";
 import {
+  fixedDesign,
   garmentPolicy,
   type GarmentCategory,
 } from "../commerce/garment-policy.ts";
@@ -22,6 +24,7 @@ export interface FabricMaterial {
   colorName: string;
   colorHex: string;
   stockMeters: number | null;
+  stockYards?: number | null;
   customPrice?: number | null;
   cuts?: Partial<Record<AlphaSize, Cut | null>>;
   enabled: boolean;
@@ -40,9 +43,14 @@ export interface FabricSelection {
   originalColorHex?: string;
   textureUrl?: string;
   fabricUsageCm: number;
+  fabricUsageYards?: number;
 }
 
 export interface FabricProduct {
+  slug?: string | null;
+  price?: number | null;
+  colourMode?: string | null;
+  fitProfile?: string | null;
   category?: GarmentCategory | null;
   sampleSize?: string | null;
   _id: string;
@@ -62,8 +70,10 @@ export interface FabricProduct {
 // Without a verified pattern the finished piece is the only safe option.
 export function materialAllowed(p: FabricProduct, m: FabricMaterial) {
   return (
-    !garmentPolicy(p.category).singleFabric ||
-    (!!p.previewPatternId && p.previewPatternId === m.pattern?._id)
+    !garmentPolicy(p.category).top &&
+    !!p.previewPatternId &&
+    p.previewPatternId === m.pattern?._id &&
+    (!fixedDesign(p) || matchesOriginal(p, m))
   );
 }
 
@@ -95,9 +105,12 @@ export function matchesOriginal(
 export function requiresFabric(
   product: FabricProduct & { customOnly?: boolean | null },
 ) {
-  return !!(
-    product.customOnly &&
-    (product.originalMaterialId || product.previewPatternId)
+  const policy = garmentPolicy(product.category);
+  return (
+    policy.madeToOrder ||
+    (!policy.readyOnly &&
+      !!product.customOnly &&
+      !!(product.originalMaterialId || product.previewPatternId))
   );
 }
 
@@ -114,11 +127,29 @@ export function readyPrice(
 ) {
   if (!p.price || p.price <= 0 || requiresFabric(p)) return null;
   const extra =
-    p.customizationEnabled && p.originalMaterialId && standard && cut
+    !garmentPolicy(p.category).readyOnly &&
+    p.customizationEnabled &&
+    p.originalMaterialId &&
+    standard &&
+    cut
       ? Math.max(0, cut - standard)
       : 0;
   const total = p.price + extra;
   return total <= 100_000_000 ? total : null;
+}
+// A photograph is not stock. Only offered sizes or a recorded size count
+// can put a one-off top up for sale.
+export function listedSizes(product: PurchaseProduct) {
+  if (!garmentPolicy(product.category).top)
+    return getAvailableAlphaSizes(product.availableSizes);
+  const explicit =
+    product.availableSizes ??
+    (product.sizeStock
+      ? getAvailableAlphaSizes().filter(
+          (size) => (product.sizeStock?.["size" + size] ?? 0) > 0,
+        )
+      : []);
+  return getAvailableAlphaSizes(explicit);
 }
 export function originalCapacity(product: PurchaseProduct, size?: string) {
   if (
@@ -128,11 +159,12 @@ export function originalCapacity(product: PurchaseProduct, size?: string) {
     requiresFabric(product)
   )
     return 0;
-  if (
-    size &&
-    !getAvailableAlphaSizes(product.availableSizes).includes(size as AlphaSize)
-  )
-    return 0;
+  const policy = garmentPolicy(product.category);
+  if (policy.accessory) return size ? 0 : available(product);
+  const offered = listedSizes(product);
+  if (!size && (policy.top || product.sizeStock))
+    return offered.reduce((n, s) => Math.max(n, available(product, s)), 0);
+  if (size && !offered.includes(size as AlphaSize)) return 0;
   return available(product, size);
 }
 export function isOriginalFabricPreview(selection: FabricSelection) {
@@ -165,8 +197,9 @@ export function metresToCentimetres(value: unknown): number | null {
 export function materialCapacity(
   material: FabricMaterial | undefined,
   product: FabricProduct,
+  yards?: number,
 ) {
-  const available = metresToCentimetres(material?.stockMeters);
+  const available = material ? stockUnits(material) : 0;
   const usage = metresToCentimetres(product.fabricRequiredMeters);
   if (
     !material?.enabled ||
@@ -174,11 +207,11 @@ export function materialCapacity(
     !materialAllowed(product, material) ||
     !product.customizationEnabled ||
     product.catalogVisible === false ||
-    available === null ||
+    !available ||
     !usage
   )
     return 0;
-  return Math.floor(available / usage);
+  return Math.floor(available / cutUnits(material, usage, yards));
 }
 
 export function describeFabric(
@@ -210,17 +243,18 @@ export function resolveFabricSelection(
   product: FabricProduct,
   requested: FabricSelection,
   materials: FabricMaterial[],
-  cutCm?: number,
+  cutLengthCm?: number,
   size?: string,
+  usageYards?: number,
 ): FabricSelection {
-  if (cutCm !== undefined)
-    product = { ...product, fabricRequiredMeters: cutCm / 100 };
+  if (cutLengthCm !== undefined)
+    product = { ...product, fabricRequiredMeters: cutLengthCm / 100 };
   const material = materials.find(
     (value) => value._id === requested.materialId,
   );
-  if (!material || !materialCapacity(material, product))
+  if (!material || !materialCapacity(material, product, usageYards))
     throw new Error(
-      "This colour and pattern is currently unavailable. Please check the options for this piece.",
+      "This fabric or colour is currently unavailable. Check the options for this piece.",
     );
   if (
     material.pattern?._id !== requested.patternId ||
@@ -230,7 +264,7 @@ export function resolveFabricSelection(
       "This fabric has changed. Please choose your colour and pattern again.",
     );
   if (
-    cutCm !== undefined &&
+    cutLengthCm !== undefined &&
     matchesOriginal(product, material) &&
     originalCapacity(product, size) > 0
   )
@@ -238,7 +272,10 @@ export function resolveFabricSelection(
       "This size is back in stock. Choose the ready piece again.",
     );
   // Prices, names, texture paths and fabric consumption from the browser are not authoritative.
-  return describeFabric(material, product);
+  const actual = describeFabric(material, product);
+  if (usageYards && cutCm(usageYards) === actual.fabricUsageCm)
+    actual.fabricUsageYards = usageYards;
+  return actual;
 }
 
 export function aggregateFabricDemand(items: FabricOrderLine[]) {
@@ -267,6 +304,19 @@ export function aggregateFabricDemand(items: FabricOrderLine[]) {
   return [...demand.values()];
 }
 
+export function requestedUnits(
+  items: FabricOrderLine[],
+  material: FabricMaterial,
+) {
+  return items.reduce((n, line) => {
+    const f = line.customization;
+    return f?.materialId === material._id
+      ? n +
+          line.quantity *
+            cutUnits(material, f.fabricUsageCm, f.fabricUsageYards)
+      : n;
+  }, 0);
+}
 export function findFabricShortages(
   items: FabricOrderLine[],
   materials: FabricMaterial[],
@@ -280,17 +330,23 @@ export function findFabricShortages(
           item.customization.colorHex.toLowerCase() !==
             material?.colorHex.toLowerCase()),
     );
+    const requested = material
+      ? requestedUnits(items, material)
+      : demand.requestedCm;
     const availableCm =
       !changed && material?.enabled && material.pattern?.enabled
-        ? metresToCentimetres(material.stockMeters) || 0
+        ? stockUnits(material)
         : 0;
-    return availableCm < demand.requestedCm
+    return availableCm < requested
       ? [
           {
             productId: demand.materialId,
             name: demand.name,
             requested: demand.requestedCm / 100,
-            available: availableCm / 100,
+            available:
+              material && inYards(material)
+                ? cutCm(availableCm / 100) / 100
+                : availableCm / 100,
             unit: "m" as const,
           },
         ]

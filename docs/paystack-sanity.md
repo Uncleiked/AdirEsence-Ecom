@@ -1,12 +1,10 @@
 # Paystack and Sanity payment flow
 
-Paystack and Sanity are compatible. Paystack confirms the charge; the server
-then creates a published `order` document in Sanity and decrements inventory in
-the same transaction.
+Paystack and Sanity are compatible. The server verifies the charge and checkout snapshot. It creates a Sanity order and updates stock in one transaction. A stock shortage after payment flags the order for review and leaves inventory unchanged.
 
 ## Production configuration
 
-Set these variables in the production deployment (not only in a local `.env`):
+Set these values in the hosting project. Use the actual store origin and matching keys for each environment.
 
 ```bash
 NEXT_PUBLIC_BASE_URL=https://www.adiressence.store
@@ -15,13 +13,13 @@ SANITY_API_WRITE_TOKEN=token_with_create_and_update_access
 ```
 
 In the Paystack dashboard, set the webhook URL for the matching Test or Live
-environment to:
+environment to the store origin followed by `/webhook/paystack`. For example, the following address uses the main store domain.
 
 ```text
 https://www.adiressence.store/webhook/paystack
 ```
 
-The application sends an explicit callback URL for every transaction:
+The application includes a callback URL when starting payment. For the same domain the callback is shown below.
 
 ```text
 https://www.adiressence.store/api/paystack/callback
@@ -35,8 +33,7 @@ payment tab before returning to the store.
 ## Expected successful flow
 
 1. Checkout calculates the authoritative price and stock from Sanity.
-2. The server initializes Paystack with a unique reference and signed-in user
-   metadata.
+2. The server saves a private checkout snapshot. Paystack receives the reference, payer details and a receipt with the user ID and expected amount. Height, delivery address and cut details stay in the store.
 3. Paystack returns the buyer to `/api/paystack/callback?reference=...`.
 4. The callback verifies the reference, amount, currency, status, and metadata
    directly with Paystack.
@@ -47,14 +44,13 @@ payment tab before returning to the store.
 
 ## Verification
 
-Run:
+Run the local payment and order tests before deployment.
 
 ```bash
+npm run test:operations
 npm run test:security
 npm run typecheck
 npm run build
 ```
 
-After deployment, make one Test Mode payment from the production domain and
-confirm that Paystack's transaction metadata contains a `cancel_action` origin
-of `https://www.adiressence.store`, not a temporary `*.vercel.app` deployment.
+Use a separate staging dataset with Paystack test keys. Check a successful payment, an abandoned one and a repeated notification. Verify the configured return origin. Review the [live checklist](commerce-operations.md#before-opening-checkout) before enabling real payments.

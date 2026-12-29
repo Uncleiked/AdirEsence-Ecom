@@ -5,7 +5,13 @@ import { motion, useScroll, useTransform } from 'framer-motion';
 import { useRef } from 'react';
 import { urlFor } from '@/sanity/lib/image';
 
-export function AboutSection({ data }: { data: any }) {
+import type { ABOUT_QUERYResult } from '@/sanity.types';
+
+type AboutData = Omit<NonNullable<ABOUT_QUERYResult>, 'image'> & {
+  image?: Parameters<typeof urlFor>[0] | string | null;
+};
+
+export function AboutSection({ data }: { data: AboutData | null }) {
   const containerRef = useRef<HTMLDivElement>(null);
   
   const { scrollYProgress } = useScroll({
@@ -15,7 +21,6 @@ export function AboutSection({ data }: { data: any }) {
 
   const y1 = useTransform(scrollYProgress, [0, 1], [0, -100]);
   const y2 = useTransform(scrollYProgress, [0, 1], [0, -50]);
-  const opacity = useTransform(scrollYProgress, [0, 0.2, 0.8, 1], [0, 1, 1, 0]);
 
   const title = data?.title || "About AdirEssence";
   const description = data?.description || "AdirEssence is more than a brand; it's a movement bridging heritage and modern luxury. We craft every piece to preserve the rich culture of artistry while offering you premium comfort and undeniable style.";

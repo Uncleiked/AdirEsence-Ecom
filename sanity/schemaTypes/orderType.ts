@@ -273,7 +273,7 @@ export const orderType = defineType({
               type: "string",
               readOnly: true,
               options: {
-                list: ["S", "M", "L", "XL", "2XL", "3XL", "4XL"],
+                list: ["S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"],
               },
             }),
           ],

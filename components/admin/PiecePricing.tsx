@@ -6,18 +6,21 @@ import {
   type Style,
   type Bundle,
 } from "@/lib/commerce/pricing";
+import { stockUnits, cutUnits, type Balance } from "@/lib/commerce/yardage";
 import { sizeKey } from "@/lib/commerce/stock";
 import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
 import { Input } from "@/components/ui/input";
 import { formatPrice } from "@/lib/utils";
 export function PiecePricing({
   initial,
+  requiredForSale,
   enabled,
   options,
 }: {
   initial: Partial<Style>;
+  requiredForSale?: boolean;
   enabled: boolean;
-  options: ({ name: string } & Bundle)[];
+  options: ({ name: string } & Bundle & Balance)[];
 }) {
   const [active, toggle] = useState(enabled);
   const [idx, pick] = useState(0);
@@ -27,7 +30,8 @@ export function PiecePricing({
     fields.some((k) => s[k] != null) ||
     !!Object.keys(s.cuts ?? {}).length ||
     initial.tailoring != null;
-  const base = customCut(s, options[idx]);
+  const choice = options[idx] ? idx : 0;
+  const base = customCut(s, options[choice]);
   const fixed = (s.profit ?? 0) + (s.tailoring ?? 0) + (s.packaging ?? 0);
   return (
     <fieldset className="min-w-0 space-y-3 border-y py-5">
@@ -43,7 +47,10 @@ export function PiecePricing({
       </label>
       <p className="text-sm text-muted-foreground">
         Set the base cut with allowance and the fixed costs per piece. Enter 0
-        for a waived cost. Turn off tailoring to sell only finished stock.
+        for a waived cost.{" "}
+        {requiredForSale
+          ? "Disabling tailoring pauses sales. A bundle cost and complete cuts are required for this style."
+          : "Turn off tailoring to sell only finished stock."}
       </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {fields.map((k, i) => (
@@ -80,15 +87,15 @@ export function PiecePricing({
           <h3 className="font-semibold">Cuts by size</h3>
           <p className="text-sm text-muted-foreground">
             Leave a cut blank to use its suggested yards. For a 3 yd base, 2XL
-            and 3XL use 4 yd and 4XL uses 5 yd. Other base cuts apply to all
-            sizes. Enter 0 to turn off tailoring for a size.
+            and 3XL use 4 yd. Both 4XL and 5XL use 5 yd. Other base cuts apply
+            to all sizes. Enter 0 to turn off tailoring for a size.
           </p>
           {options.length ? (
             <label className="block text-sm font-medium">
               Preview selling prices
               <select
                 className="mt-2 block w-full min-w-0 rounded-md border bg-background p-2.5"
-                value={idx}
+                value={choice}
                 onChange={(e) => pick(Number(e.target.value))}
               >
                 {options.map((m, i) => (
@@ -117,7 +124,15 @@ export function PiecePricing({
                 {ALPHA_SIZES.map((size) => {
                   const key = sizeKey(size);
                   const value = s.cuts?.[key];
-                  const cut = customCut(s, options[idx], undefined, size);
+                  const cut = customCut(s, options[choice], undefined, size);
+                  const roll = options[choice];
+                  const possible =
+                    cut && roll
+                      ? Math.floor(
+                          stockUnits(roll) /
+                            cutUnits(roll, cut.usageCm, cut.usageYards),
+                        )
+                      : null;
                   return (
                     <tr key={size}>
                       <th scope="row" className="p-2 text-left">
@@ -148,6 +163,11 @@ export function PiecePricing({
                       </td>
                       <td className="px-1">
                         {cut ? formatPrice(cut.price - fixed) : "—"}
+                        {possible != null && (
+                          <span className="block text-xs text-muted-foreground">
+                            {possible} {possible === 1 ? "cut" : "cuts"} left
+                          </span>
+                        )}
                       </td>
                       <td className="px-2 font-medium">
                         {cut
@@ -164,7 +184,7 @@ export function PiecePricing({
           </div>
           <p className="text-sm text-muted-foreground" aria-live="polite">
             {base
-              ? "One-size pieces use the base cut · " + formatPrice(base.price)
+              ? "Counts show how many of each size would fit if you used this entire colour for that size. All styles share the balance."
               : "Tailoring requires a priced fabric and all four base values."}
           </p>
         </div>

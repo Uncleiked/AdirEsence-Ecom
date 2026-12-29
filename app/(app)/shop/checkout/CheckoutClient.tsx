@@ -617,7 +617,8 @@ export function CheckoutClient({
                     )}
                     {item.customization && (
                       <p className="text-xs">
-                        Made to order · dye patterns may vary
+                        {item.alphaSize ? "Made to order" : "Ready to wear"} ·
+                        dye patterns may vary
                       </p>
                     )}
                     {(item.sizing || item.alphaSize || item.customization) && (

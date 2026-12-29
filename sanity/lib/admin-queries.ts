@@ -1,5 +1,6 @@
 ﻿import "server-only";
 
+import { selectProducts } from "@/lib/commerce/inventory";
 import { groq } from "next-sanity";
 import { writeClient } from "./client";
 import { requireAdminAccess } from "./auth";
@@ -14,6 +15,13 @@ const adminFetchOptions = {
 };
 
 export interface AdminProductSummary {
+  colourMode?: string | null;
+  fitProfile?: string | null;
+  categorySlug?: string | null;
+  originalMaterialId?: string | null;
+  previewPatternName?: string | null;
+  customizationEnabled?: boolean | null;
+  fabricRequiredMeters?: number | null;
   catalogVisible?: boolean | null;
   _id: string;
   name: string | null;
@@ -151,7 +159,8 @@ const PRODUCT_SUMMARY_PROJECTION = groq`{
   name,
   "slug": slug.current,
   price,
-  stock,customOnly,openOrders,sizeStock,availableSizes,catalogVisible,
+  stock,customOnly,openOrders,sizeStock,availableSizes,catalogVisible,colourMode,fitProfile,"categorySlug": category->slug.current,
+  "originalMaterialId": originalMaterial._ref, "previewPatternName": coalesce(originalMaterial->pattern->name,previewPattern->name),customizationEnabled,fabricRequiredMeters,
   featured,
   "category": category->title,
   "imageUrl": images[0].asset->url
@@ -170,21 +179,26 @@ const ORDER_SUMMARY_PROJECTION = groq`{ workingDays,carrierStatus, packageStage,
 export async function getAdminDashboardData(): Promise<AdminDashboardData> {
   await requireAdminAccess();
 
-  return writeClient.fetch<AdminDashboardData>(
+  const data = await writeClient.fetch<AdminDashboardData>(
     groq`{
       "stats": {
         "totalProducts": count(*[_type == "product" && catalogVisible != false]),
-        "totalOrders": count(*[_type == "order"]),
-        "lowStockProducts": count(*[_type == "product" && catalogVisible != false && price>0 && !(customOnly==true && openOrders==true) && stock <= 5])
+        "totalOrders": count(*[_type == "order"])
       },
       "recentOrders": *[_type == "order"] | order(createdAt desc)[0...5]
         ${ORDER_SUMMARY_PROJECTION},
-      "lowStock": *[_type == "product" && catalogVisible != false && price>0 && !(customOnly==true && openOrders==true) && stock <= 5] | order(stock asc)[0...5]
+      "lowStock": *[_type == "product" && catalogVisible != false && price>0 && stock <= 5] | order(stock asc)
         ${PRODUCT_SUMMARY_PROJECTION}
     }`,
     {},
     adminFetchOptions,
   );
+  const lowStock = selectProducts(data.lowStock, "", "low-stock");
+  return {
+    ...data,
+    stats: { ...data.stats, lowStockProducts: lowStock.length },
+    lowStock: lowStock.slice(0, 5),
+  };
 }
 
 export async function getAllProducts(): Promise<AdminProductSummary[]> {
@@ -206,7 +220,7 @@ export async function getProductById(
 
   return writeClient.fetch<AdminProductDetail | null>(
     groq`*[_type == "product" && _id == $id][0]{catalogVisible,
-      _id,_rev,sampleSize,sizeStock,customOnly,openOrders,"categoryId":category._ref,availableSizes,customizationEnabled,fabricRequiredMeters,shippingGrams,hsCode,sizeAndFit,originalColorHex,"originalMaterialId": originalMaterial._ref,
+      _id,_rev,colourMode,fitProfile,"categorySlug":category->slug.current,sampleSize,sizeStock,customOnly,openOrders,"categoryId":category._ref,availableSizes,customizationEnabled,fabricRequiredMeters,shippingGrams,hsCode,sizeAndFit,originalColorHex,"originalMaterialId": originalMaterial._ref,
 "previewPatternName": coalesce(originalMaterial->pattern->name,previewPattern->name),
 "previewPatternId": coalesce(originalMaterial->pattern._ref,previewPattern._ref),
       name,
@@ -291,7 +305,7 @@ export async function getOrderById(
           lengthType
         },
         alphaSize,heightCm,colour,fulfilment,
-customization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm},
+customization{version,materialId,patternId,patternName,colorName,colorHex,originalColorHex,textureUrl,fabricUsageCm,fabricUsageYards},
         product->{
           _id,
           name,

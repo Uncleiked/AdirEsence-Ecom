@@ -1,4 +1,5 @@
-import { selectProducts } from "@/lib/commerce/inventory";
+import { garmentPolicy } from "@/lib/commerce/garment-policy";
+import { setupIssues, selectProducts } from "@/lib/commerce/inventory";
 import Image from "next/image";
 import Link from "next/link";
 import { Package, Plus, Search } from "lucide-react";
@@ -95,7 +96,7 @@ export default async function InventoryPage({
           >
             <Link href="/admin/inventory?filter=low-stock">Low stock</Link>
           </Button>
-          {["unpriced", "custom", "hidden"].map((value) => (
+          {["setup", "unpriced", "custom", "hidden"].map((value) => (
             <Button
               asChild
               key={value}
@@ -103,11 +104,13 @@ export default async function InventoryPage({
               variant={filter === value ? "default" : "outline"}
             >
               <Link href={"/admin/inventory?filter=" + value}>
-                {value === "custom"
-                  ? "Custom"
-                  : value === "hidden"
-                    ? "Hidden"
-                    : "No base price"}
+                {value === "setup"
+                  ? "Needs setup"
+                  : value === "custom"
+                    ? "Custom"
+                    : value === "hidden"
+                      ? "Hidden"
+                      : "No base price"}
               </Link>
             </Button>
           ))}
@@ -140,7 +143,13 @@ export default async function InventoryPage({
             <TableBody>
               {visibleProducts.map((product) => {
                 const stock = product.stock ?? 0;
-                const open = product.customOnly && product.openOrders;
+                const policy = garmentPolicy({ slug: product.categorySlug });
+                const open =
+                  policy.madeToOrder ||
+                  (!policy.readyOnly &&
+                    product.customOnly &&
+                    product.openOrders);
+                const issues = setupIssues(product);
                 return (
                   <TableRow key={product._id}>
                     <TableCell>
@@ -168,6 +177,11 @@ export default async function InventoryPage({
                         {product.name ?? "Untitled Product"}
                       </Link>
                       <div className="mt-1 flex flex-wrap gap-1.5">
+                        {!!issues.length && (
+                          <span className="text-xs text-amber-800 dark:text-amber-300">
+                            Check {issues.join(" · ")}
+                          </span>
+                        )}
                         {product.catalogVisible === false && (
                           <Badge variant="outline">Hidden</Badge>
                         )}
@@ -199,10 +213,10 @@ export default async function InventoryPage({
                             : undefined
                         }
                       >
-                        {!product.price
-                          ? "No base price"
-                          : open
-                            ? "Made to order"
+                        {open
+                          ? "Made to order"
+                          : !product.price
+                            ? "No base price"
                             : stock}
                       </Badge>
                     </TableCell>

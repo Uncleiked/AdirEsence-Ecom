@@ -1,3 +1,4 @@
+import { garmentPolicy } from "./garment-policy.ts";
 export function lagosDay(when: number) {
   return new Date(when + 3600000).toISOString().slice(0, 10);
 }
@@ -73,6 +74,9 @@ export type Interest = {
   adds: number;
 };
 export type Catalogue = {
+  categorySlug?: string | null;
+  availableSizes?: string[] | null;
+  sizeStock?: Record<string, number> | null;
   key: string;
   name: string;
   stock: number | null;
@@ -153,22 +157,32 @@ function period(
       const sale = sales.get(key),
         piece = catalog.get(key),
         traffic = rows.get(key);
+      const policy = garmentPolicy({ slug: piece?.categorySlug });
       return {
         key,
         name: piece?.name || sale?.name || "Archived piece",
         units: sale?.units || 0,
         gross: sale?.gross || 0,
         buyers: sale?.buyers || 0,
-        stock: piece?.stock ?? null,
+        stock: policy.madeToOrder ? null : (piece?.stock ?? null),
         availability: !piece
           ? "Archived"
-          : !piece.price
-            ? "No base price"
-            : piece.customOnly && piece.openOrders
-              ? "Made to order"
-              : piece.stock
-                ? "In stock"
-                : "No stock",
+          : policy.madeToOrder
+            ? "Made to order"
+            : policy.top &&
+                !(
+                  piece.availableSizes?.length ||
+                  (piece.availableSizes == null &&
+                    Object.values(piece.sizeStock ?? {}).some((n) => n > 0))
+                )
+              ? "Check sizes"
+              : !piece.price
+                ? "No base price"
+                : !policy.readyOnly && piece.customOnly && piece.openOrders
+                  ? "Made to order"
+                  : piece.stock
+                    ? "In stock"
+                    : "No stock",
         views: traffic?.views || 0,
         clicks: traffic?.clicks || 0,
         adds: traffic?.adds || 0,

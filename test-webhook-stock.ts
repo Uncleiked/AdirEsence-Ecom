@@ -7,8 +7,8 @@ async function run() {
       .patch("product-arc-floor-lamp", (p) => p.dec({ stock: 1 }))
       .commit();
     console.log("Stock decreased successfully");
-  } catch (e: any) {
-    console.error("Error decreasing stock:", e.message);
+  } catch (e) {
+    console.error("Error decreasing stock:", e instanceof Error ? e.message : String(e));
   }
 }
 run();

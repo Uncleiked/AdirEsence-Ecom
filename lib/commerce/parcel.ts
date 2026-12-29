@@ -4,6 +4,7 @@ import { PRODUCTS_BY_IDS_QUERY } from "@/lib/sanity/queries/products";
 import { FABRIC_MATERIALS_QUERY } from "@/lib/sanity/queries/fabrics";
 import { customCut } from "./pricing";
 import { costSheet } from "./costs";
+import { garmentPolicy } from "./garment-policy";
 import { isTailored } from "./stock";
 import {
   metresToCentimetres,
@@ -27,6 +28,7 @@ export async function unitPricing(
 ) {
   const sources = items.flatMap((i) => {
     const p = products.find((p) => p._id === i.productId);
+    if (garmentPolicy(p?.category).readyOnly) return [];
     const fabric =
       i.customization?.materialId ??
       (i.alphaSize && p?.customizationEnabled ? p.originalMaterialId : null);
@@ -36,9 +38,12 @@ export async function unitPricing(
   return (
     product: Shippable,
     item: CheckoutItem,
-  ): { price?: number | null; usageCm?: number } => {
+  ): { price?: number | null; usageCm?: number; usageYards?: number } => {
     const style = costs?.get(item.productId);
     const base = metresToCentimetres(product.fabricRequiredMeters) || 0;
+    const policy = garmentPolicy(product.category);
+    if (item.customization && policy.top) return { price: null };
+    if (policy.accessory) return { price: readyPrice(product), usageCm: base };
     if (!item.customization) {
       const bundle = product.originalMaterialId
         ? costs?.get(product.originalMaterialId)
@@ -92,7 +97,7 @@ export async function parcelForCart(
     const p = products.find((p) => p._id === i.productId);
     if (!p || !p.name || p.catalogVisible === false)
       throw Error("Unavailable item");
-    const { price: unitPrice, usageCm } = price(p, i);
+    const { price: unitPrice, usageCm, usageYards } = price(p, i);
     const customization = i.customization
       ? resolveFabricSelection(
           p,
@@ -100,6 +105,7 @@ export async function parcelForCart(
           materials,
           usageCm,
           i.alphaSize,
+          usageYards,
         )
       : undefined;
     if (!unitPrice || unitPrice !== i.price) throw Error("Price changed");

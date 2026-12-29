@@ -12,7 +12,7 @@ async (page) => {
   }
   const errors = []
   page.on("pageerror", (e) => errors.push(e.message.slice(0, 140)))
-  const sizes = ["S", "M", "L", "XL", "2XL", "3XL", "4XL"]
+  const sizes = ["S", "M", "L", "XL", "2XL", "3XL", "4XL", "5XL"]
   const product = {
     previewPatternId: "p",
     previewPatternName: "Stone resist",
@@ -27,14 +27,14 @@ async (page) => {
     customOnly: false,
     availableSizes: ["L", "3XL"],
   }
-  const materials = ["Green", "Brown", "Yellow", "Blue"].map(
+  const materials = ["Green", "Brown", "Yellow", "Blue", "Red"].map(
     (colorName, k) => ({
       _id: "m" + k,
       colorName,
-      colorHex: ["#28634a", "#584332", "#ffff00", "#00558f"][k],
+      colorHex: ["#28634a", "#584332", "#ffff00", "#00558f", "#ff0000"][k],
       enabled: true,
       customPrice: k === 1 ? 31000 : 25000,
-      stockMeters: [10, 6, 0, 3][k],
+      stockMeters: [10, 6, 0, 9, 3][k],
       pattern: {
         _id: k === 3 ? "other" : "p",
         enabled: true,
@@ -44,8 +44,9 @@ async (page) => {
         sizes.map((s, i) => [
           s,
           {
-            price: 13000 + (k === 1 ? 6000 : 4000) * [3, 3, 3, 3, 4, 4, 5][i],
-            usageCm: [274, 274, 274, 274, 366, 366, 457][i],
+            price:
+              13000 + (k === 1 ? 6000 : 4000) * [3, 3, 3, 3, 4, 4, 5, 5][i],
+            usageCm: [274, 274, 274, 274, 366, 366, 457, 457][i],
           },
         ]),
       ),
@@ -80,19 +81,19 @@ async (page) => {
         "Unavailable colour was enabled",
       )
       await size("L").click()
-      await hasPrice("60000")
+      await hasPrice("25000")
       const buy = section.locator(".sf-purchase")
-      check(await buy.isEnabled(), "Ready stock unexpectedly blocked")
+      check(await buy.isDisabled(), "Trousers sold without height")
       await size("3XL").click()
-      await hasPrice("64000")
-      check(await buy.isEnabled(), "Larger ready cut should be available")
+      await hasPrice("29000")
+      check(await buy.isDisabled(), "Old stock bypassed height")
       await size("2XL").click()
       await hasPrice("29000")
       check(await buy.isDisabled(), "Custom piece needs height")
       await size("4XL").click()
       await hasPrice("33000")
       check(
-        (await section.innerText()).includes("out of ready stock"),
+        (await section.innerText()).includes("Fabric for this size · 5 yd"),
         "Tailoring message missing",
       )
       await section.getByPlaceholder("e.g. 168").fill("165")
@@ -102,11 +103,12 @@ async (page) => {
       )
       await colour("Brown").click()
       await hasPrice("43000")
-      await section
-        .getByRole("combobox", { name: "Material", exact: true })
-        .selectOption("other")
-      check(await buy.isDisabled(), "No colour chosen")
-      await colour(/Blue/).click()
+      check(
+        !(await section.getByRole("combobox", { name: "Material" }).count()) &&
+          !(await colour(/Blue/).count()),
+        "A different fabric leaked through",
+      )
+      await colour(/Red/).click()
       check(
         (await size("4XL").isDisabled()) && (await buy.isDisabled()),
         "Short roll allowed 4XL",
@@ -126,9 +128,9 @@ async (page) => {
         ),
         "Retired purchase flow visible",
       )
-      await section
-        .getByRole("combobox", { name: "Material", exact: true })
-        .selectOption("p")
+      await colour("Green").click()
+      await size("5XL").click()
+      await hasPrice("33000")
       await size("4XL").click()
       await hasPrice("33000")
       await section.locator("fieldset").first().scrollIntoViewIfNeeded()

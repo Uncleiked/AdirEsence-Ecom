@@ -39,13 +39,14 @@ type Job = Omit<Timeline, "items"> & {
     pattern?: string;
     slug?: string;
     meters?: number;
+    yards?: number;
   }[];
 };
 export default async function Tailors() {
   if (!(await tailorAccess())) notFound();
   const admin = (await getAdminAccess()).authorized;
   const jobs = await writeClient.fetch<Job[]>(
-    `*[${pendingWork}]|order(createdAt asc){_id,_rev,orderNumber,createdAt,workingDays,customMin,customMax,deliveryDays,estimatedDate,"tailoringStage":coalesce(tailoringStage,"queued"),"items":items[${customLine}]{_key,"name":coalesce(productName,product->name),"slug":product->slug.current,"categorySlug":product->category->slug.current,quantity,heightCm,alphaSize,"colour":coalesce(customization.colorName,colour,product->color),"pattern":customization.patternName,"meters":customization.fabricUsageCm/100}}`,
+    `*[${pendingWork}]|order(createdAt asc){_id,_rev,orderNumber,createdAt,workingDays,customMin,customMax,deliveryDays,estimatedDate,"tailoringStage":coalesce(tailoringStage,"queued"),"items":items[${customLine}]{_key,"name":coalesce(productName,product->name),"slug":product->slug.current,"categorySlug":product->category->slug.current,quantity,heightCm,alphaSize,"colour":coalesce(customization.colorName,colour,product->color),"pattern":customization.patternName,"yards":customization.fabricUsageYards,"meters":customization.fabricUsageCm/100}}`,
     {},
     { cache: "no-store" },
   );
@@ -118,9 +119,15 @@ export default async function Tailors() {
                     {item.colour || "Check colour"}{" "}
                     {item.meters
                       ? " · " +
-                        Number((item.meters / 0.9144).toFixed(2)) +
+                        (item.yards ??
+                          Number((item.meters / 0.9144).toFixed(2))) +
                         " yd each · " +
-                        Number((item.meters * item.quantity).toFixed(2)) +
+                        Number(
+                          (
+                            (item.yards ? item.yards * 0.9144 : item.meters) *
+                            item.quantity
+                          ).toFixed(2),
+                        ) +
                         " m total"
                       : ""}
                   </p>

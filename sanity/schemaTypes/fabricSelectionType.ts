@@ -55,6 +55,12 @@ export const fabricSelectionType = defineType({
         "Keeps the original colour's photograph unchanged in the bag and order preview.",
     }),
     defineField({
+      name: "fabricUsageYards",
+      title: "Cut per garment (yd)",
+      type: "number",
+      readOnly: true,
+    }),
+    defineField({
       name: "fabricUsageCm",
       title: "Fabric Used per Garment (Centimetres)",
       type: "number",
