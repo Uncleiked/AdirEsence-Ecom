@@ -1,4 +1,5 @@
 import "server-only";
+import { shirtStockIssue, lowShirtSizes } from "./shirt-stock";
 import { garmentPolicy } from "./garment-policy";
 import { costSheet } from "./costs";
 import { requireAdminAccess } from "@/sanity/lib/auth";
@@ -10,9 +11,12 @@ export function setupIssues(product: AdminProductSummary) {
   const policy = garmentPolicy({ slug: product.categorySlug });
   const issues: string[] = [];
   if (!product.categorySlug) issues.push("Category");
-  if (!product.originalMaterialId) issues.push("Photo fabric");
+  if (policy.shirt && !product.imageUrl) issues.push("Shirt photo");
+  if (policy.shirt && shirtStockIssue(product)) issues.push("Size counts");
+  if (!policy.shirt && !product.originalMaterialId) issues.push("Photo fabric");
   if (
     policy.top &&
+    !policy.shirt &&
     !(
       product.availableSizes?.length ||
       (product.availableSizes == null &&
@@ -37,6 +41,7 @@ export function selectProducts(
       return false;
     if (filter === "unpriced" && product.price) return false;
     const policy = garmentPolicy({ slug: product.categorySlug });
+    if (filter === "restock" && !lowShirtSizes(product).length) return false;
     if (filter === "setup" && !setupIssues(product).length) return false;
     if (
       filter === "custom" &&
@@ -52,7 +57,7 @@ export function selectProducts(
     )
       return false;
     if (!search) return true;
-    return [product.name, product.slug, product.category]
+    return [product.name, product.slug, product.category, product.color]
       .filter(Boolean)
       .some((value) => value!.toLowerCase().includes(search));
   });

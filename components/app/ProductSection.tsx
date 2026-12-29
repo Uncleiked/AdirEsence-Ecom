@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { ProductFilters } from "./ProductFilters";
@@ -18,10 +19,12 @@ export function ProductSection({
   categories,
   products,
   searchQuery,
+  overview,
 }: {
   categories: ALL_CATEGORIES_QUERYResult;
   products: FILTER_PRODUCTS_BY_NAME_QUERYResult;
   searchQuery: string;
+  overview?: boolean;
 }) {
   const [desktopOpen, setDesktopOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -29,7 +32,22 @@ export function ProductSection({
     <section aria-label="Shop products">
       <div className="sf-products-toolbar">
         <p aria-live="polite">
-          {products.length} {products.length === 1 ? "piece" : "pieces"}
+          {products.length}{" "}
+          {overview
+            ? products.length === 1
+              ? "category"
+              : "categories"
+            : products.length === 1
+              ? "piece"
+              : "pieces"}
+          {overview && (
+            <Link
+              className="ml-3 inline-block underline underline-offset-4"
+              href="/shop?view=all"
+            >
+              View every piece
+            </Link>
+          )}
           {searchQuery && <> for “{searchQuery}”</>}
         </p>
         <button
@@ -60,7 +78,7 @@ export function ProductSection({
           </aside>
         )}
         <div className="min-w-0">
-          <ProductGrid products={products} />
+          <ProductGrid products={products} overview={overview} />
         </div>
       </div>
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>

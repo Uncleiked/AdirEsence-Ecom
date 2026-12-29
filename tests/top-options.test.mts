@@ -89,7 +89,7 @@ const gallery = {
   ],
 };
 
-test("tops and corsets use only finished sizes and never require a height or tailoring", () => {
+test("ready tops use only finished sizes and never require a height or tailoring", () => {
   for (const slug of [
     "tops",
     "shirts",
@@ -97,8 +97,8 @@ test("tops and corsets use only finished sizes and never require a height or tai
     "tshirt",
     "tee",
     "tank-tops",
-    "corsets",
-    "corset",
+    "round necks",
+    "roundneck",
     "blouses",
     "short-sleeve-shirts",
   ]) {
@@ -133,6 +133,8 @@ test("gowns of different lengths use the original fabric and always need height 
 });
 test("made-to-order styles exclude other fabrics, disable unavailable colours and ignore old ready counts", () => {
   for (const slug of [
+    "corsets",
+    "corset",
     "trousers",
     "two-piece",
     "jumpsuits",

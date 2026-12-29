@@ -9,7 +9,7 @@ export const STOREFRONT_QUERY = defineQuery(`{
       "backImage": images[1]{alt, crop, hotspot, asset->{_id, url}}
     },
     featuredProducts[]->{catalogVisible,
-      _id, name, "slug": slug.current, price, stock, originalColorHex, colourMode, fitProfile, sizeStock, availableSizes, customOnly, openOrders, material, color, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
+      _id, name, "slug": slug.current, price, stock, "hasPhoto":defined(images[0].asset->url), "shirtOriginalId":shirtOriginal._ref, originalColorHex, colourMode, fitProfile, sizeStock, availableSizes, customOnly, openOrders, material, color, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
   "previewPatternName":coalesce(originalMaterial->pattern->name, previewPattern->name),
   "previewPatternId":coalesce(originalMaterial->pattern._ref, previewPattern._ref),
       "images": images[0...4]{_key, alt, crop, hotspot, asset->{_id, url}},
@@ -17,7 +17,7 @@ export const STOREFRONT_QUERY = defineQuery(`{
     }
   },
   "products": *[_type == "product" && catalogVisible != false && defined(slug.current)] | order(featured desc, name asc)[0...8] {
-    _id, name, "slug": slug.current, price, stock, originalColorHex, colourMode, fitProfile, sizeStock, availableSizes, customOnly, openOrders, material, color, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
+    _id, name, "slug": slug.current, price, stock, "hasPhoto":defined(images[0].asset->url), "shirtOriginalId":shirtOriginal._ref, originalColorHex, colourMode, fitProfile, sizeStock, availableSizes, customOnly, openOrders, material, color, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
   "previewPatternName":coalesce(originalMaterial->pattern->name, previewPattern->name),
   "previewPatternId":coalesce(originalMaterial->pattern._ref, previewPattern._ref),
     "images": images[0...4]{_key, alt, crop, hotspot, asset->{_id, url}},

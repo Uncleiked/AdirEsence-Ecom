@@ -8,6 +8,8 @@ import {
   fitProfiles,
   garmentPolicy,
 } from "@/lib/commerce/garment-policy";
+import { COLORS } from "@/lib/constants/filters";
+import { shirtStockIssue } from "@/lib/commerce/shirt-stock";
 import { sizeKey } from "@/lib/commerce/stock";
 
 import { writeClient } from "./client";
@@ -214,6 +216,7 @@ function sizeInPhoto(form: FormData, field: string) {
   return size || null;
 }
 type ProductImage = {
+  asset?: { _ref?: string };
   _key: string;
   photoMaterial?: { _ref: string } | null;
   photoSize?: string | null;
@@ -282,8 +285,10 @@ export async function saveProductFromForm(id: string, formData: FormData) {
   const perSize =
     !policy.madeToOrder &&
     !policy.accessory &&
-    formData.get("perSize") === "on";
-  const colourMode = formText(formData, "colourMode");
+    (policy.shirt || formData.get("perSize") === "on");
+  const colourMode = policy.shirt
+    ? "options"
+    : formText(formData, "colourMode");
   const fitProfile = formText(formData, "fitProfile");
   if (
     !colourModes.some((m) => m === colourMode) ||
@@ -312,10 +317,12 @@ export async function saveProductFromForm(id: string, formData: FormData) {
     !policy.accessory && enabled && hasCosts
       ? styleFromForm(formData)
       : undefined;
-  const source = formText(formData, "originalMaterial");
+  const source = policy.shirt
+    ? "unlink"
+    : formText(formData, "originalMaterial");
   const publish = formData.has("catalogVisible");
   const sampleSize = sizeInPhoto(formData, "sampleSize");
-  if (publish && (!source || source === "unlink"))
+  if (publish && !policy.shirt && (!source || source === "unlink"))
     throw Error(
       "Select the fabric and colour in the main photo before publishing.",
     );
@@ -395,15 +402,80 @@ export async function saveProductFromForm(id: string, formData: FormData) {
     _type: string;
     catalogVisible?: boolean;
     images?: ProductImage[];
+    stock?: number;
+    sizeStock?: Record<string, number> | null;
+    shirtOriginal?: { _ref: string };
+    category?: { _ref: string };
+    color?: string;
   }>(id);
   if (current?._type !== "product") throw Error("Product unavailable.");
   if (
     publish &&
-    current.catalogVisible === false &&
+    (current.catalogVisible === false || policy.shirt) &&
     !policy.accessory &&
     !sampleSize
   ) {
     throw Error("Select the size in the main photo before publishing.");
+  }
+  // Hiding an uncounted legacy shirt must preserve its old total for the stocktake.
+  const pendingCount =
+    policy.shirt && !publish && !sizes.length && !current.sizeStock;
+  const color = formText(formData, "color").toLowerCase();
+  if (
+    current.shirtOriginal &&
+    (!policy.shirt ||
+      categoryId !== current.category?._ref ||
+      color !== current.color)
+  )
+    throw Error(
+      "Each shirt colour keeps its original category and colour. Add a new colour instead.",
+    );
+  if (
+    current.category?._ref &&
+    categoryId !== current.category._ref &&
+    (await writeClient.fetch<number>(
+      'count(*[_type=="product" && shirtOriginal._ref==$id])',
+      { id },
+      { cache: "no-store" },
+    ))
+  )
+    throw Error("Keep the original shirt in the same category as its colours.");
+  if (
+    policy.shirt &&
+    !current.shirtOriginal &&
+    color &&
+    current.color !== color &&
+    (await writeClient.fetch<number>(
+      'count(*[_type=="product" && shirtOriginal._ref==$id && color==$color])',
+      { id, color },
+      { cache: "no-store" },
+    ))
+  )
+    throw Error(
+      "This colour already has a shirt listing. Edit that listing instead.",
+    );
+  if (policy.shirt && publish) {
+    const issue = shirtStockIssue({ stock, sizeStock, availableSizes: sizes });
+    if (issue) throw Error(issue);
+    if (
+      !current.images?.[0]?.asset?._ref ||
+      current.images.some((image) => image.photoMaterial?._ref)
+    )
+      throw Error(
+        "Upload photos of this colour only and remove any photos tagged to another fabric.",
+      );
+    if (!price) throw Error("Enter a retail price for this shirt.");
+    if (
+      current.shirtOriginal &&
+      (await writeClient.fetch<boolean>(
+        "$photo in *[_id==$id][0].images[].asset._ref",
+        { photo: current.images[0].asset._ref, id: current.shirtOriginal._ref },
+        { cache: "no-store" },
+      ))
+    )
+      throw Error(
+        "Use the photo of this colour, separate from the original shirt.",
+      );
   }
   const images =
     patternId && current.images?.length
@@ -426,7 +498,7 @@ export async function saveProductFromForm(id: string, formData: FormData) {
       catalogVisible: publish,
       ...(formData.has("sampleSize") ? { sampleSize } : {}),
       ...(images ? { images } : {}),
-      sizeStock: perSize ? sizeStock : null,
+      sizeStock: perSize && !pendingCount ? sizeStock : null,
       availableSizes: policy.accessory || policy.madeToOrder ? null : sizes,
       colourMode,
       fitProfile: fitProfile || null,
@@ -443,9 +515,10 @@ export async function saveProductFromForm(id: string, formData: FormData) {
       slug: { _type: "slug", current: slug },
       description: formText(formData, "description"),
       price: price || null,
-      stock,
-      material: formText(formData, "material") || null,
-      color: formText(formData, "color") || null,
+      stock: pendingCount ? (current.stock ?? 0) : stock,
+      material:
+        formText(formData, "material") || (policy.shirt ? "cotton" : null),
+      color: color || (policy.shirt ? "multicolour" : null),
       ...photo,
       dimensions: formText(formData, "dimensions"),
       featured: formData.get("featured") === "on",
@@ -477,6 +550,124 @@ export async function deleteProductAndRedirect(id: string, form: FormData) {
   revalidatePath("/admin");
   revalidatePath("/admin/inventory");
   redirect("/admin/inventory");
+}
+
+// One finished SKU per dye. A new colour remains hidden until the admin has
+// checked its photographs and counts. Never copy stock or photos from the parent.
+export async function createShirtColour(id: string, form: FormData) {
+  await requireAdminAccess();
+  assertDocumentId(id);
+  const source = await writeClient.fetch<{
+    _rev: string;
+    name: string;
+    slug: string;
+    categoryId: string;
+    categorySlug: string;
+    shirtOriginalId?: string;
+    color?: string;
+    price?: number;
+    material?: string;
+    description?: string;
+    fitProfile?: string;
+    shippingGrams?: number;
+    hsCode?: string;
+    sizeAndFit?: string;
+    careInstructions?: string;
+    colours: string[];
+    photos: string[];
+  } | null>(
+    `*[_type=="product" && _id==$id][0]{
+    _rev,name,"slug":slug.current,"categoryId":category._ref,"categorySlug":category->slug.current,
+    "shirtOriginalId":shirtOriginal._ref,color,price,material,description,fitProfile,shippingGrams,hsCode,sizeAndFit,careInstructions,
+    "colours":*[_type=="product" && shirtOriginal._ref==^._id].color,"photos":images[].asset._ref
+  }`,
+    { id },
+    { cache: "no-store" },
+  );
+  const colour = COLORS.find(
+    (c) => c.value === formText(form, "colour") && c.value !== "multicolour",
+  );
+  const size = sizeInPhoto(form, "size");
+  const count = formNumber(form, "quantity");
+  if (
+    !source ||
+    source._rev !== formText(form, "revision") ||
+    !source.slug ||
+    !source.name ||
+    !garmentPolicy({ slug: source.categorySlug }).shirt ||
+    source.shirtOriginalId
+  )
+    throw Error(
+      "Open the latest version of the original shirt to add a colour.",
+    );
+  if (
+    !colour ||
+    colour.value === source.color ||
+    source.colours?.includes(colour.value) ||
+    !size ||
+    !Number.isInteger(count) ||
+    count < 0 ||
+    count > 100000
+  )
+    throw Error("Choose an unused shirt colour, a size and the quantity.");
+  const file = form.get("image");
+  if (
+    !(file instanceof File) ||
+    !file.size ||
+    !/^image\/(png|webp|jpeg)$/.test(file.type) ||
+    file.size > 8 * 1024 * 1024
+  )
+    throw Error("Upload a JPG, PNG or WebP photo of this colour up to 8 MB.");
+  const asset = await writeClient.assets.upload("image", file, {
+    filename: file.name,
+  });
+  if (source.photos?.includes(asset._id))
+    throw Error("Use a new photo of this colour.");
+  const key = crypto.randomUUID();
+  const name = source.name + " · " + colour.label;
+  const slug = source.slug + "-" + colour.value + "-" + key.slice(0, 8);
+  await writeClient
+    .transaction()
+    .patch(id, (p) =>
+      p.ifRevisionId(source._rev).set({ colourMode: "options" }),
+    )
+    .create({
+      _type: "product",
+      _id: key,
+      name,
+      slug: { _type: "slug", current: slug },
+      category: { _type: "reference", _ref: source.categoryId },
+      shirtOriginal: { _type: "reference", _ref: id },
+      images: [
+        {
+          _type: "image",
+          _key: crypto.randomUUID(),
+          asset: { _type: "reference", _ref: asset._id },
+          alt: name,
+        },
+      ],
+      color: colour.value,
+      colourMode: "options",
+      sampleSize: size,
+      availableSizes: [size],
+      stock: count,
+      sizeStock: { [sizeKey(size)]: count },
+      catalogVisible: false,
+      customizationEnabled: false,
+      customOnly: false,
+      price: source.price ?? null,
+      material: source.material || "cotton",
+      description: source.description,
+      shippingGrams: source.shippingGrams,
+      hsCode: source.hsCode,
+      fitProfile: source.fitProfile,
+      sizeAndFit: source.sizeAndFit,
+      careInstructions: source.careInstructions,
+    })
+    .commit({ visibility: "sync" });
+  revalidatePath("/admin/inventory");
+  revalidatePath("/admin/inventory/" + id);
+  redirect("/admin/inventory/" + key);
 }
 
 export async function uploadProductImage(id: string, formData: FormData) {
@@ -518,8 +709,27 @@ export async function removeProductImage(id: string, imageKey: string) {
     throw new Error("Invalid image key");
   }
 
+  const product = await writeClient.fetch<{
+    _rev: string;
+    visible: boolean;
+    slug: string;
+    keys: string[];
+  } | null>(
+    '*[_type=="product" && _id==$id][0]{_rev,"visible":catalogVisible!=false,"slug":category->slug.current,"keys":images[]._key}',
+    { id },
+    { cache: "no-store" },
+  );
+  if (!product?.keys?.includes(imageKey))
+    throw Error("Reload to check the photos.");
+  if (
+    product.visible &&
+    garmentPolicy({ slug: product.slug }).shirt &&
+    product.keys.length === 1
+  )
+    throw Error("Hide this colour or upload its new photo first.");
   await writeClient
     .patch(id)
+    .ifRevisionId(product._rev)
     .unset([`images[_key == "${imageKey}"]`])
     .commit();
   revalidatePath("/admin/inventory");

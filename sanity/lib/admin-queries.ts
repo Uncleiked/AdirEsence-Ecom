@@ -15,6 +15,8 @@ const adminFetchOptions = {
 };
 
 export interface AdminProductSummary {
+  color?: string | null;
+  shirtOriginalId?: string | null;
   colourMode?: string | null;
   fitProfile?: string | null;
   categorySlug?: string | null;
@@ -47,6 +49,14 @@ export interface AdminProductImage {
 
 export interface AdminProductDetail extends AdminProductSummary {
   _rev: string;
+  shirtColours?: {
+    _id: string;
+    color?: string | null;
+    name: string;
+    catalogVisible?: boolean | null;
+    stock?: number | null;
+    imageUrl?: string | null;
+  }[];
   sizeStock?: Record<string, number> | null;
   categoryId?: string;
   sampleSize?: string | null;
@@ -159,7 +169,7 @@ const PRODUCT_SUMMARY_PROJECTION = groq`{
   name,
   "slug": slug.current,
   price,
-  stock,customOnly,openOrders,sizeStock,availableSizes,catalogVisible,colourMode,fitProfile,"categorySlug": category->slug.current,
+  color,"shirtOriginalId":shirtOriginal._ref,stock,customOnly,openOrders,sizeStock,availableSizes,catalogVisible,colourMode,fitProfile,"categorySlug": category->slug.current,
   "originalMaterialId": originalMaterial._ref, "previewPatternName": coalesce(originalMaterial->pattern->name,previewPattern->name),customizationEnabled,fabricRequiredMeters,
   featured,
   "category": category->title,
@@ -220,6 +230,8 @@ export async function getProductById(
 
   return writeClient.fetch<AdminProductDetail | null>(
     groq`*[_type == "product" && _id == $id][0]{catalogVisible,
+      "shirtOriginalId":shirtOriginal._ref,
+      "shirtColours": *[_type=="product" && !(_id in path("drafts.**")) && _id!=^._id && (_id==^.shirtOriginal._ref || shirtOriginal._ref == coalesce(^.shirtOriginal._ref,^._id))] | order(color asc){_id,name,color,stock,catalogVisible,"imageUrl":images[0].asset->url},
       _id,_rev,colourMode,fitProfile,"categorySlug":category->slug.current,sampleSize,sizeStock,customOnly,openOrders,"categoryId":category._ref,availableSizes,customizationEnabled,fabricRequiredMeters,shippingGrams,hsCode,sizeAndFit,originalColorHex,"originalMaterialId": originalMaterial._ref,
 "previewPatternName": coalesce(originalMaterial->pattern->name,previewPattern->name),
 "previewPatternId": coalesce(originalMaterial->pattern._ref,previewPattern._ref),

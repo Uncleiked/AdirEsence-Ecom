@@ -1,6 +1,6 @@
 # AdirEssence store handbook
 
-Use this guide to launch a design, sell it, make it where needed, dispatch it and review demand. The paths below start at your own store domain.
+Start with the [launch checklist](launch-checklist.md). Use this handbook to list a design, fulfil the sale, dispatch it and review demand. The paths below start at your own store domain.
 
 | I want to… | Open | Detailed instructions |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Use this guide to launch a design, sell it, make it where needed, dispatch it an
 
 1. Sign in as the verified store owner. Open **Listings to check** on `/admin`. Export the current inventory and fabric workbooks for reconciliation. Keep a separate protected Sanity backup before bulk changes.
 2. Count finished pieces by exact design, colour and size. Measure each remaining roll. Keep finished stock and uncut fabric separate. A photograph shows a design. It cannot establish a count, composition, cost or size.
-3. Verify the fabric suggestions for existing pieces. Link each main photo to the right inventory record. Create a separate record for a one-off mix. Check each piece’s category, colour mode and sample size. Confirm chart ranges and actual cuts with the tailor, including 5XL.
+3. Verify the fabric suggestions for existing pieces. Link fabric pieces to the correct roll. For ready shirts, check the actual photos and size counts of each colour. Create a separate record for a one-off mix. Check each piece’s category, colour mode and sample size. Confirm chart ranges and actual cuts with the tailor, including 5XL.
 4. Confirm ready prices and per-size counts. For custom pieces enter actual bundle cost, length, remaining cloth, sewing, packaging, profit and cuts. Compare each sale price with your intended price. Test small and large sizes and a colour you know has run out.
 5. Review weights, packing, advertised delivery times, routes, payment keys, webhooks, customer policies, permissions and [older order privacy](commerce-operations.md#protecting-older-data). Keep keys in the appropriate server environment.
 6. Rehearse a ready, a custom and a mixed purchase in a separate test environment. Test on a phone and a computer. Compare the bag, signed-in confirmation, stock movement, tailor queue, tracking and Insights. Only enable live payments and pickups after checking real provider accounts.
@@ -27,7 +27,7 @@ Use this guide to launch a design, sell it, make it where needed, dispatch it an
 | Area | What the shopper can do |
 | --- | --- |
 | Home `/` | Browse featured products and category links, use the interactive hero and read the brand story. The hero supports touch, keyboard controls and reduced motion. |
-| Collection `/shop` | Search names and descriptions, browse categories, filter colour, fabric type and price, select ready-made pieces only, sort or clear filters. A price range matches a purchasable option. The starting price can change with the selected size or colour. |
+| Collection `/shop` | All pieces shows one example per populated category. Select the category link for all its pieces or View every piece for the full grid. Search names and descriptions, browse categories, filter colour, fabric type and price, select ready-made pieces only, sort or clear filters. A price range matches a purchasable option. The starting price can change with the selected size or colour. |
 | Product `/shop/products/<slug>` | Inspect and zoom photos, save or share the piece, read fabric and fit details, compare sizes and view related products. Select an offered colour when applicable. Check the price and availability before adding. |
 | Wishlist `/wishlist` | Revisit favourites saved in the current browser. Clearing local storage can remove saved pieces. |
 | Bag | Check quantity, size, colour, height, price and availability. Remove and reselect a piece to change a fit. The same design can appear on separate lines with different selections. Adding to the bag does not reserve fabric. |
@@ -37,11 +37,12 @@ Use this guide to launch a design, sell it, make it where needed, dispatch it an
 
 ### How the picker behaves
 
-- **Tops** include shirts, T-shirts and corsets. Only sizes offered for the finished piece appear. A single L is sold as L alone. There is no height field or tailoring fallback. Other finished colours can link to their own listings.
+- **Shirts, T-shirts and round necks** are ready to wear. A mixed shirt appears as **Original**. Select a colour photo to open its garment page, then choose from its counted sizes. A sold colour is disabled. You can switch back to an available Original. A final unit shows a size-specific message. No height or tailoring applies.
+- **Corsets** stay in the Tops category. Each is made to order. Compare bust and waist, select a cut, enter height and confirm the dye and price. The paid piece goes to the workshop.
 - **Accessories** use one size automatically. Ties can have several available dyes of the same pattern. Their orders go to packing even when inventory is measured in yards.
 - **Trousers, gowns, dresses, jumpsuits and sets** use the same ordering steps. Choose an available cut from S to 5XL, compare body measurements in cm or inches and enter barefoot height in cm. The two-piece chart shows upper and lower measurements for one size. All these styles go to tailoring.
 - **Other bottoms** such as skirts, shorts and jorts can combine ready stock with costed tailoring. Height is optional on ready bottoms and required for tailored ones.
-- **Fixed designs** hide the colour control in every category. They keep the category’s size rules. For a variable dye, an unavailable colour or undersized roll cannot be ordered. A tagged photo takes precedence. When the reference colour, pattern placement or sample size may differ, check the notice near the selection.
+- **Fixed designs** hide the colour control for fabric pieces. Finished shirts use their own photographed colours. They keep the category’s size rules. For a variable dye, an unavailable colour or undersized roll cannot be ordered. A tagged photo takes precedence. When the reference colour, pattern placement or sample size may differ, check the notice near the selection.
 
 ### Checkout and payment
 
@@ -54,15 +55,16 @@ A changed price, insufficient balance or invalid selection must be corrected bef
 Clerk provides sign-in. The verified owner and verified users with eligible Sanity project roles can access `/admin` and `/insights`. The eligible roles in the app are administrator, editor and developer. Keep those permissions limited. Tailors have a separate allowlist. Studio has its own Sanity sign-in.
 
 - **Dashboard** shows product and order counts, recent order stages and low ready-stock items. Use its shortcuts to reach inventory, incomplete listings, fabric, delivery, tailor access, tailoring and insights.
-- **Inventory** supports name, slug and category search. **All** shows visible pieces. **Hidden** contains drafts or paused listings. **Low stock** focuses on finished quantities of five or fewer. **Custom** finds made-to-order styles. **No base price** checks retail price fields. A fully costed custom piece can legitimately have no ready price.
-- **Needs setup** identifies missing category, exact photo link, top sizes, retail price or basic cut configuration as applicable. It is a first check. Verify counted quantities, prices, enabled rolls, photos, fit, weights and shipping separately.
+- **Inventory** supports name, slug, colour and category search. **All** shows visible pieces. **Hidden** contains drafts or paused listings. **Low stock** focuses on finished quantities of five or fewer. **Custom** finds made-to-order styles. **No base price** checks retail price fields. A fully costed custom piece can legitimately have no ready price.
+- **Shirt sizes running low** opens **Shirt sizes ≤ 2**. A shirt with 30 total units may still have just one S. Open it to see the count, replenish the correct colour, or untick a discontinued size. The filtered Excel report includes colour and the low sizes.
+- **Needs setup** identifies missing category, photo or roll link, shirt counts, retail price or basic cut configuration as applicable. It is a first check. Verify counted quantities, prices, enabled rolls, photos, fit, weights and shipping separately.
 - **Product editor** creates new pieces hidden. Edit name, slug, description, main category, fabric, colour behaviour, stock, cost inputs, photographed size, gallery tags, fit notes, shipping weight, customs code, feature and visibility. Upload and review photos. Keep slugs stable once shared. Prefer hiding a design to deleting it when you may need its history.
 - **Fabric inventory** supports adding and renaming patterns, adding and editing colour records, balances, bundle costs and disabling or restoring sales. Other products sharing a roll draw from the same stock. The cost preview shows the price and number of pieces each size could yield independently. Review the actual roll again after each offline sale.
 - **Admin requests** redirects to Inventory. An unavailable choice cannot create a purchase request. Use the contact page for customer enquiries.
 
 ### Set up a new design
 
-Use [the product examples](colour-and-pattern-customization.md) for a one-off Golden Dip shirt, a variable Starfall gown or fixed Violet Sunset dress. For **Forest Adire Cargo Trousers**, select Trousers, verify the photographed green fabric, allow alternative dyes only if appropriate, choose the cut and enter costs. A 3-yard base uses 3 yd through XL, 4 yd for 2XL and 3XL, and 5 yd for 4XL and 5XL. Confirm that all offered sizes are physically possible for each colour. Use zero to disable a cut. Do not publish a guessed balance.
+Use [the product examples](colour-and-pattern-customization.md) for a one-off Golden Dip shirt, a made-to-order corset, a variable Starfall gown or fixed Violet Sunset dress. For **Forest Adire Cargo Trousers**, select Trousers, verify the photographed green fabric, allow alternative dyes only if appropriate, choose the cut and enter costs. A 3-yard base uses 3 yd through XL, 4 yd for 2XL and 3XL, and 5 yd for 4XL and 5XL. Confirm that all offered sizes are physically possible for each colour. Use zero to disable a cut. Do not publish a guessed balance.
 
 ## Orders, tracking and exceptions
 

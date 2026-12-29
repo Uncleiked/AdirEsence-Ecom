@@ -4,7 +4,12 @@ import {
   MATERIALS_SANITY_LIST,
   COLORS_SANITY_LIST,
 } from "@/lib/constants/filters";
-import { fitProfiles, colourModes } from "@/lib/commerce/garment-policy";
+import {
+  fitProfiles,
+  colourModes,
+  garmentPolicy,
+} from "@/lib/commerce/garment-policy";
+import { shirtStockIssue } from "@/lib/commerce/shirt-stock";
 import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
 
 export const productType = defineType({
@@ -12,6 +17,61 @@ export const productType = defineType({
   title: "Product",
   type: "document",
   icon: PackageIcon,
+  validation: (rule) =>
+    rule.custom(async (doc, context) => {
+      if (!doc || doc.catalogVisible === false) return true;
+      const category = (doc.category as { _ref?: string } | undefined)?._ref;
+      if (!category) return true;
+      const client = context
+        .getClient({ apiVersion: "2025-02-19" })
+        .withConfig({ useCdn: false });
+      const slug = await client.fetch<string | null>(
+        '*[_id==$id && _type=="category"][0].slug.current',
+        { id: category },
+      );
+      const policy = garmentPolicy({ slug });
+      const original = (doc.shirtOriginal as { _ref?: string } | undefined)
+        ?._ref;
+      if (!policy.shirt) {
+        if (original)
+          return "Only finished shirts and tees can link to an original shirt.";
+        return doc.originalMaterial
+          ? true
+          : "Select the fabric and colour in the main photo.";
+      }
+      const gallery = doc.images as
+        | { asset?: { _ref?: string }; photoMaterial?: unknown }[]
+        | undefined;
+      if (
+        !gallery?.[0]?.asset?._ref ||
+        gallery.some((image) => image.photoMaterial)
+      )
+        return "Add photos of this shirt colour only. Remove fabric tags from shirt images.";
+      if (doc.customizationEnabled || doc.originalMaterial || doc.customOnly)
+        return "Remove the roll and tailoring settings for a finished shirt.";
+      if (!doc.sampleSize) return "Choose the size in the main shirt photo.";
+      if (!(Number(doc.price) > 0)) return "Set a retail price for this shirt.";
+      if (original) {
+        if (!doc.color || doc.color === "multicolour")
+          return "Select a named colour for this shirt.";
+        const id = doc._id.replace(/^drafts\./, "");
+        const valid = await client.fetch<boolean>(
+          `count(*[_type=="product" && _id==$original && _id!=$id && category._ref==$category && !defined(shirtOriginal) && coalesce(color,"")!=$color && !($photo in images[].asset._ref)])==1 && count(*[_type=="product" && shirtOriginal._ref==$original && color==$color && _id!=$id && !(_id in path("drafts.**"))])==0`,
+          {
+            original,
+            id,
+            category,
+            color: doc.color,
+            photo: gallery[0].asset._ref,
+          },
+        );
+        if (!valid)
+          return "Choose a different colour and photo for the same shirt category. Check for an existing colour first.";
+      }
+      return (
+        shirtStockIssue(doc as Parameters<typeof shirtStockIssue>[0]) || true
+      );
+    }),
   groups: [
     { name: "details", title: "Details", default: true },
     { name: "media", title: "Media" },
@@ -32,6 +92,16 @@ export const productType = defineType({
         "Hide sample or retired items without deleting their order history.",
     }),
     defineField({
+      name: "shirtOriginal",
+      title: "Original shirt",
+      type: "reference",
+      to: [{ type: "product" }],
+      group: "inventory",
+      description:
+        "Leave empty on the original shirt. Each extra colour has its own photos, price and finished size counts. Use Admin → Inventory to add a colour.",
+      options: { filter: "!defined(shirtOriginal)" },
+    }),
+    defineField({
       name: "colourMode",
       title: "Colours for this design",
       type: "string",
@@ -47,7 +117,7 @@ export const productType = defineType({
         })),
       },
       description:
-        "When unset, multicolour pieces use only the photographed design. Fixed designs still need their own fabric record for stock.",
+        "For fabric pieces, mixed dyes default to the design shown. Shirts use only separately photographed, linked colours.",
     }),
     defineField({
       name: "fitProfile",
@@ -69,7 +139,7 @@ export const productType = defineType({
       name: "customizationEnabled",
       title: "Use fabric inventory",
       description:
-        "Enable for made-to-order styles and for accessories sold by measured fabric. Tops always use finished stock. Set private costs and yardage in Admin.",
+        "Enable for made-to-order styles and for accessories sold by measured fabric. Shirts always use finished stock. Corsets need tailoring. Set private costs and yardage in Admin.",
       type: "boolean",
       group: "customization",
       initialValue: false,
@@ -81,13 +151,7 @@ export const productType = defineType({
       to: [{ type: "fabricMaterial" }],
       group: "customization",
       description:
-        "Select the fabric and colour used to make the sample before listing this product.",
-      validation: (rule) =>
-        rule.custom((value, { document }) =>
-          value || document?.catalogVisible === false
-            ? true
-            : "Select the fabric and colour in the main photo.",
-        ),
+        "Required for fabric pieces including corsets. Leave empty for finished shirts, tees and round necks.",
     }),
     defineField({
       name: "previewPattern",
@@ -191,6 +255,8 @@ export const productType = defineType({
     }),
     defineField({
       name: "color",
+      description:
+        "Use Multicolour for a mixed Original shirt. Choose a specific colour for each additional ready shirt.",
       title: "Colour",
       type: "string",
       group: "details",
@@ -287,7 +353,7 @@ export const productType = defineType({
       of: [{ type: "reference", to: [{ type: "product" }] }],
       validation: (rule) => rule.unique(),
       description:
-        "Link only other colourways of this same garment. Each colourway has its own photos, price and stock.",
+        "For finished shirts use Original shirt under Inventory. For other pieces link only colourways of this garment. Each colourway has its own photos, price and stock.",
     }),
     defineField({
       name: "openOrders",
@@ -302,7 +368,7 @@ export const productType = defineType({
       name: "customOnly",
       title: "Make other styles to order",
       description:
-        "Trousers, gowns, jumpsuits and sets always require tailoring and height. Tops and accessories are always ready.",
+        "Corsets, trousers, gowns, jumpsuits and sets require tailoring and height. Shirts and accessories are ready.",
       type: "boolean",
       group: "fit",
       initialValue: false,
@@ -336,7 +402,7 @@ export const productType = defineType({
       type: "array",
       group: "fit",
       description:
-        "For tops, only list sizes actually for sale. Unset means no finished sizes unless stock per size is recorded. Custom styles use the enabled cuts in Admin. Accessories ignore sizes.",
+        "For finished shirts, only list sizes actually for sale. Unset means no finished sizes unless stock per size is recorded. Custom styles use the enabled cuts in Admin. Accessories ignore sizes.",
       of: [
         {
           type: "string",

@@ -39,6 +39,7 @@ async (page) => {
   const product = {
     previewPatternId: "p",
     previewPatternName: "Split sunburst",
+    hasPhoto: true,
     material: "cotton",
     color: "green",
     originalMaterialId: "green",
@@ -129,6 +130,7 @@ async (page) => {
       await page.setViewportSize({ width, height: 900 })
       mode = "fixed"
       product.availableSizes = ["L"]
+    product.sizeStock = { sizeL: 2 }
       await go("adire-shirt")
       await size("L").click()
       check(
@@ -150,15 +152,12 @@ async (page) => {
       )
       await page.keyboard.press("Escape")
       product.availableSizes = ["L", "XL"]
-      await go("contour-adire-corset")
-      await size("XL").click()
-      check(
-        (await section.locator(".sf-size-choice").count()) === 2 &&
-          (await buy.isEnabled()) &&
-          !(await height.count()),
-        "Corset inventory",
-      )
-      await openStyle("crosscurrent-gown")
+      await openStyle("contour-adire-corset")
+    await size("XL").click()
+    check(await buy.isDisabled() && await section.getByRole("heading",{name:"Corset size chart"}).isVisible(), "Corset needs height and chart")
+    await height.fill("168")
+    check(await buy.isEnabled(), "Tailored corset unavailable")
+    await openStyle("crosscurrent-gown")
       await size("2XL").click()
       check(await buy.isDisabled(), "Gown allowed without height")
       await height.fill("167")

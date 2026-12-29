@@ -57,7 +57,8 @@ export function ProductFabric(props: Props) {
   const policy = garmentPolicy(category);
   const { top, accessory, madeToOrder } = policy;
   const [fixed, setFixed] = useState(!!props.fixed);
-  const [perSize, track] = useState(!!props.sizeStock);
+  const [trackSizes, track] = useState(!!props.sizeStock);
+  const perSize = policy.shirt || trackSizes;
   const [useRoll, setUseRoll] = useState(
     !!props.priceEnabled && !!props.accessoryYards,
   );
@@ -81,6 +82,7 @@ export function ProductFabric(props: Props) {
           type="checkbox"
           name="catalogVisible"
           checked={publish}
+          disabled={policy.shirt && !props.images.length && !publish}
           onChange={(e) => {
             setPublish(e.target.checked);
             if (materialId === "unlink") setMaterial("");
@@ -96,7 +98,16 @@ export function ProductFabric(props: Props) {
             required={publish}
             className={field}
             value={categoryId}
-            onChange={(e) => setCategory(e.target.value)}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              if (
+                !props.images.length &&
+                garmentPolicy(
+                  props.categories.find((c) => c._id === e.target.value),
+                ).shirt
+              )
+                setPublish(false);
+            }}
           >
             <option value="">Choose category</option>
             {props.categories.map((c) => (
@@ -106,67 +117,91 @@ export function ProductFabric(props: Props) {
             ))}
           </select>
         </label>
-        <label className="grid min-w-0 gap-1.5">
-          Fabric and colour in the main photo
-          <select
-            name="originalMaterial"
-            required={publish}
-            className={field}
-            value={materialId}
-            onChange={(e) => setMaterial(e.target.value)}
-          >
-            <option value="">Choose fabric and colour</option>
-            {props.colours.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.pattern} / {c.colour}
-              </option>
-            ))}
-            {!publish && <option value="unlink">Remove fabric link</option>}
-          </select>
-        </label>
+        {!policy.shirt && (
+          <label className="grid min-w-0 gap-1.5">
+            Fabric and colour in the main photo
+            <select
+              name="originalMaterial"
+              required={publish}
+              className={field}
+              value={materialId}
+              onChange={(e) => setMaterial(e.target.value)}
+            >
+              <option value="">Choose fabric and colour</option>
+              {props.colours.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.pattern} / {c.colour}
+                </option>
+              ))}
+              {!publish && <option value="unlink">Remove fabric link</option>}
+            </select>
+          </label>
+        )}
       </div>
       <div className="rounded-lg border bg-muted/40 p-3 leading-relaxed">
         <p className="font-semibold">{fulfilmentLabel(category)}</p>
-        {!selected && (
-          <p>
-            {props.suggestion && <>Suggested fabric · {props.suggestion}. </>}
-            Select the exact fabric and colour to publish.
-          </p>
+        {policy.shirt ? (
+          <>
+            <p>
+              Each colour needs its own photo and size counts. A mixed shirt is
+              shown as Original. Save this shirt before adding its other
+              colours.
+            </p>
+            {!props.images.length && (
+              <p className="mt-2 font-medium">
+                Save with Visible in shop off, upload a shirt photo, then
+                publish.
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            {!selected && (
+              <p>
+                {props.suggestion && (
+                  <>Suggested fabric · {props.suggestion}. </>
+                )}
+                Select the exact fabric and colour to publish.
+              </p>
+            )}
+            <a className="underline" href="/admin/fabrics">
+              Manage fabric and colours
+            </a>
+          </>
         )}
-        <a className="underline" href="/admin/fabrics">
-          Manage fabric and colours
-        </a>
       </div>
-      <fieldset className="space-y-2">
-        <legend className="mb-2 font-medium">Colour choices</legend>
-        <label className="flex items-baseline gap-2">
-          <input
-            type="radio"
-            name="colourMode"
-            value="fixed"
-            checked={fixed}
-            onChange={() => setFixed(true)}
-          />
-          Only this design · hide the colour picker
-        </label>
-        <label className="flex items-baseline gap-2">
-          <input
-            type="radio"
-            name="colourMode"
-            value="options"
-            checked={!fixed}
-            onChange={() => setFixed(false)}
-          />
-          Available colours of this fabric
-        </label>
-        <p className="text-muted-foreground">
-          {fixed
-            ? "For a unique dye mix, link its own colour record. Sizes still follow the category."
-            : top
-              ? "Link other finished colour listings in Studio under Other Colourways. Fabric rolls never create shirt stock."
-              : "Buyers can choose only colours with enough stock. The pattern stays the same."}
-        </p>
-      </fieldset>
+      {!policy.shirt && (
+        <fieldset className="space-y-2">
+          <legend className="mb-2 font-medium">Colour choices</legend>
+          <label className="flex items-baseline gap-2">
+            <input
+              type="radio"
+              name="colourMode"
+              value="fixed"
+              checked={fixed}
+              onChange={() => setFixed(true)}
+            />
+            Only this design · hide the colour picker
+          </label>
+          <label className="flex items-baseline gap-2">
+            <input
+              type="radio"
+              name="colourMode"
+              value="options"
+              checked={!fixed}
+              onChange={() => setFixed(false)}
+            />
+            Available colours of this fabric
+          </label>
+          <p className="text-muted-foreground">
+            {fixed
+              ? "For a unique dye mix, link its own colour record. Sizes still follow the category."
+              : top
+                ? "Link other finished colour listings in Studio under Other Colourways. Fabric rolls never create shirt stock."
+                : "Buyers can choose only colours with enough stock. The pattern stays the same."}
+          </p>
+        </fieldset>
+      )}
       {sized && (
         <label className="grid gap-1.5">
           Size chart cut
@@ -192,7 +227,7 @@ export function ProductFabric(props: Props) {
             className={field}
             name="sampleSize"
             defaultValue={props.sampleSize || ""}
-            required={publish && !props.visible}
+            required={publish && (policy.shirt || !props.visible)}
           >
             <option value="">Size unknown</option>
             {sizes}
@@ -203,7 +238,7 @@ export function ProductFabric(props: Props) {
           </span>
         </label>
       )}
-      {props.images.length > 0 && selected && (
+      {!policy.shirt && props.images.length > 0 && selected && (
         <div className="space-y-3 border-t pt-3">
           <h3 className="font-medium">Photo colours and sizes</h3>
           <p className="text-muted-foreground">
@@ -296,15 +331,17 @@ export function ProductFabric(props: Props) {
           </legend>
           {!accessory && (
             <>
-              <label className="flex gap-2 items-baseline">
-                <input
-                  type="checkbox"
-                  name="perSize"
-                  checked={perSize}
-                  onChange={(e) => track(e.target.checked)}
-                />
-                Track quantities by size
-              </label>
+              {!policy.shirt && (
+                <label className="flex gap-2 items-baseline">
+                  <input
+                    type="checkbox"
+                    name="perSize"
+                    checked={perSize}
+                    onChange={(e) => track(e.target.checked)}
+                  />
+                  Track quantities by size
+                </label>
+              )}
               <p className="text-muted-foreground">
                 {top
                   ? "Only tick sizes you have for this exact piece. For a one-off, tick one size and set stock to 1."
@@ -341,12 +378,32 @@ export function ProductFabric(props: Props) {
                         aria-label={s + " quantity"}
                         disabled={!activeSizes.includes(s)}
                         name={sizeKey(s)}
-                        defaultValue={props.sizeStock?.[sizeKey(s)] ?? 0}
+                        defaultValue={
+                          props.sizeStock?.[sizeKey(s)] ??
+                          (policy.shirt &&
+                          !props.sizeStock &&
+                          props.availableSizes?.length === 1 &&
+                          props.availableSizes.includes(s)
+                            ? (props.stock ?? 0)
+                            : 0)
+                        }
                       />
                     )}
                   </div>
                 ))}
               </div>
+              {policy.shirt &&
+                !props.sizeStock &&
+                !!props.stock &&
+                props.availableSizes?.length !== 1 && (
+                  <p
+                    role="alert"
+                    className="text-amber-800 dark:text-amber-300"
+                  >
+                    Previous total · {props.stock}. Count each size before
+                    saving. A zero quantity hides that size.
+                  </p>
+                )}
               {publish && activeSizes.length === 0 && (
                 <p role="alert" className="text-amber-800 dark:text-amber-300">
                   Select a size to sell this piece or hide it in the shop.

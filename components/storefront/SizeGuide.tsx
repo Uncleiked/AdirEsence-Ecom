@@ -44,7 +44,7 @@ export function FitChart({
   fitProfile?: string | null;
   selected?: string;
 }) {
-  const { top, dress, jumpsuit, twoPiece, madeToOrder } =
+  const { top, corset, dress, jumpsuit, twoPiece, madeToOrder } =
     garmentPolicy(category);
   const [unit, setUnit] = useState<"cm" | "in">("cm");
   const [cut, setCut] = useState<keyof typeof cuts>(
@@ -88,9 +88,11 @@ export function FitChart({
         </div>
       </div>
       <p>
-        {top
-          ? "Measure the fullest part of your chest and your natural waist with the tape level."
-          : "Measure your natural waist, fullest hip and chest with the tape level."}{" "}
+        {corset
+          ? "Measure around your fullest bust and natural waist. Check your underbust and torso length with the tailor for a close fit."
+          : top
+            ? "Measure the fullest part of your chest and your natural waist with the tape level."
+            : "Measure your natural waist, fullest hip and chest with the tape level."}{" "}
         These are approximate body ranges. Check the cut of your piece before
         ordering.
       </p>
@@ -100,8 +102,8 @@ export function FitChart({
         </caption>
         <thead>
           <tr>
-            {(top
-              ? ["Size", "Chest", "Waist"]
+            {(top || corset
+              ? ["Size", corset ? "Bust" : "Chest", "Waist"]
               : ["Size", "Waist", "Hip", "Chest"]
             ).map((c) => (
               <th key={c} scope="col" className="pb-2">
@@ -122,16 +124,18 @@ export function FitChart({
               <th scope="row" className="py-2">
                 {s}
               </th>
-              {(top ? [cuts[cut][2], cuts[cut][0]] : cuts[cut]).map((row) => (
-                <td key={row[0]}>
-                  {value(row[i])}–{value(row[i + 1])}
-                </td>
-              ))}
+              {(top || corset ? [cuts[cut][2], cuts[cut][0]] : cuts[cut]).map(
+                (row) => (
+                  <td key={row[0]}>
+                    {value(row[i])}–{value(row[i + 1])}
+                  </td>
+                ),
+              )}
             </tr>
           ))}
         </tbody>
       </table>
-      {!top && !dress && !twoPiece && !jumpsuit && (
+      {!top && !corset && !dress && !twoPiece && !jumpsuit && (
         <>
           <p>
             <strong>Fixed waistband or belt loops</strong> · Allow room at both
@@ -145,7 +149,10 @@ export function FitChart({
           </p>
         </>
       )}
-      {!top && (
+      {corset && (
+        <p>Enter your barefoot height in centimetres for tailoring.</p>
+      )}
+      {!top && !corset && (
         <>
           <div className="border-t pt-4">
             <h3 className="font-semibold">Height and hem length</h3>
@@ -191,7 +198,7 @@ export function FitChart({
               ? "Enter your barefoot height in centimetres for tailoring."
               : category
                 ? "Height is required for tailoring and optional for ready stock."
-                : "Tops and corsets only need a letter size. For dresses and bottoms, height is required for tailoring and optional for ready stock."}
+                : "Ready shirts only need a letter size. Corsets require height for tailoring. For dresses and bottoms, height is required for tailoring and optional for ready stock."}
           </p>
         </>
       )}
@@ -262,20 +269,22 @@ export function GarmentChart({
   notes?: string | null;
 }) {
   const [unit, setUnit] = useState<"cm" | "in">("cm");
-  const { twoPiece, jumpsuit, dress } = garmentPolicy(category);
-  const label = twoPiece
-    ? "Two-piece"
-    : jumpsuit
-      ? "Jumpsuit"
-      : dress
-        ? "Gown"
-        : "Bottoms";
+  const { twoPiece, jumpsuit, dress, corset } = garmentPolicy(category);
+  const label = corset
+    ? "Corset"
+    : twoPiece
+      ? "Two-piece"
+      : jumpsuit
+        ? "Jumpsuit"
+        : dress
+          ? "Gown"
+          : "Bottoms";
   const profile = fitFor(category, fitProfile);
   const [cut, setCut] = useState<keyof typeof cuts>(
     profile === "women" || (skirt && !fitProfile) ? "curved" : "straight",
   );
   const full = twoPiece || jumpsuit || dress;
-  const columns = full ? [2, 0, 1] : [0, 1];
+  const columns = corset ? [2, 0] : full ? [2, 0, 1] : [0, 1];
   const headers = ["Waist", "Hip", cut === "curved" ? "Bust" : "Chest"];
   const range = (col: number, i: number) =>
     cuts[cut][col]
@@ -304,7 +313,7 @@ export function GarmentChart({
           ))}
         </div>
       </header>
-      {full || fitProfile ? (
+      {full || corset || fitProfile ? (
         <p className="text-xs font-medium">
           {profile === "women"
             ? "Women’s cut"
@@ -401,13 +410,15 @@ export function GarmentChart({
       </div>
       <p className="mt-3 text-xs leading-5 text-muted-foreground">
         Approximate body ranges.{" "}
-        {twoPiece
-          ? "Choose one size for both pieces. Compare your upper and lower measurements and use the larger size."
-          : jumpsuit
-            ? "Measure at the fullest chest and hips and at the natural waist. Allow room to sit. Check torso and inside leg length with us for a close fit."
-            : dress
-              ? "Measure your fullest bust, natural waist and fullest hip. Height helps place the hem. Check shoulder-to-hem length with us if needed."
-              : "Measure your natural waist and fullest hip. For elastic waists, fit the hips first. For fixed waistbands choose the larger size if between rows."}
+        {corset
+          ? "Measure the fullest bust and natural waist. For a close fit, confirm underbust and torso length with the tailor before ordering."
+          : twoPiece
+            ? "Choose one size for both pieces. Compare your upper and lower measurements and use the larger size."
+            : jumpsuit
+              ? "Measure at the fullest chest and hips and at the natural waist. Allow room to sit. Check torso and inside leg length with us for a close fit."
+              : dress
+                ? "Measure your fullest bust, natural waist and fullest hip. Height helps place the hem. Check shoulder-to-hem length with us if needed."
+                : "Measure your natural waist and fullest hip. For elastic waists, fit the hips first. For fixed waistbands choose the larger size if between rows."}
       </p>
       {notes && <p className="mt-2 whitespace-pre-wrap text-xs">{notes}</p>}
     </section>

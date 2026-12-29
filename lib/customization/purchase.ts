@@ -31,7 +31,16 @@ export type Option = {
   selection?: FabricSelection;
 };
 const title = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export function shirtLabel(
+  p: Pick<PurchaseProduct, "color" | "shirtOriginalId">,
+) {
+  const name = p.color?.trim();
+  if (!name || (!p.shirtOriginalId && fixedDesign({ color: name })))
+    return "Original";
+  return title(name);
+}
 export function photoName(p: PurchaseProduct) {
+  if (garmentPolicy(p.category).shirt) return p.material || "Cotton";
   return p.previewPatternName || suggestedPattern(p.name);
 }
 
@@ -182,7 +191,9 @@ export function purchaseOptions(
     return {
       id: original ? "" : m!._id,
       materialId: m?._id ?? p.originalMaterialId,
-      name: m?.colorName || title(p.color || "Original"),
+      name: policy.shirt
+        ? shirtLabel(p)
+        : m?.colorName || title(p.color || "Original"),
       hex: m?.colorHex || p.originalColorHex,
       original,
       options,

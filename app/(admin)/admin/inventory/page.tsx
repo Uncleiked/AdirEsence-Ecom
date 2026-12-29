@@ -1,4 +1,5 @@
 import { garmentPolicy } from "@/lib/commerce/garment-policy";
+import { lowShirtSizes } from "@/lib/commerce/shirt-stock";
 import { setupIssues, selectProducts } from "@/lib/commerce/inventory";
 import Image from "next/image";
 import Link from "next/link";
@@ -96,7 +97,7 @@ export default async function InventoryPage({
           >
             <Link href="/admin/inventory?filter=low-stock">Low stock</Link>
           </Button>
-          {["setup", "unpriced", "custom", "hidden"].map((value) => (
+          {["restock", "setup", "unpriced", "custom", "hidden"].map((value) => (
             <Button
               asChild
               key={value}
@@ -104,13 +105,15 @@ export default async function InventoryPage({
               variant={filter === value ? "default" : "outline"}
             >
               <Link href={"/admin/inventory?filter=" + value}>
-                {value === "setup"
-                  ? "Needs setup"
-                  : value === "custom"
-                    ? "Custom"
-                    : value === "hidden"
-                      ? "Hidden"
-                      : "No base price"}
+                {value === "restock"
+                  ? "Shirt sizes ≤ 2"
+                  : value === "setup"
+                    ? "Needs setup"
+                    : value === "custom"
+                      ? "Custom"
+                      : value === "hidden"
+                        ? "Hidden"
+                        : "No base price"}
               </Link>
             </Button>
           ))}
@@ -150,6 +153,7 @@ export default async function InventoryPage({
                     product.customOnly &&
                     product.openOrders);
                 const issues = setupIssues(product);
+                const restock = lowShirtSizes(product);
                 return (
                   <TableRow key={product._id}>
                     <TableCell>
@@ -177,6 +181,11 @@ export default async function InventoryPage({
                         {product.name ?? "Untitled Product"}
                       </Link>
                       <div className="mt-1 flex flex-wrap gap-1.5">
+                        {!!restock.length && (
+                          <span className="max-w-[34vw] whitespace-normal text-xs">
+                            Low sizes · {restock.join(" · ")}
+                          </span>
+                        )}
                         {!!issues.length && (
                           <span className="text-xs text-amber-800 dark:text-amber-300">
                             Check {issues.join(" · ")}

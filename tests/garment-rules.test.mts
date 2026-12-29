@@ -54,13 +54,14 @@ const item = {
 };
 const pick = { patternId: "stone", colourId: "blue" };
 test("tops show only listed stock and cannot be cut from cloth, including legacy unlimited flags", () => {
-  for (const slug of ["t-shirts", "tops", "corsets", "shirts"]) {
+  for (const slug of ["t-shirts", "tops", "round-necks", "shirts"]) {
     const p = {
       ...item,
       category: { slug },
       customOnly: true,
       openOrders: true,
       stock: 1,
+      hasPhoto: true,
       sampleSize: "XL",
     };
     assert.equal(listingOffer(p).price, null);
@@ -94,22 +95,25 @@ test("tops show only listed stock and cannot be cut from cloth, including legacy
         ),
       /unavailable/,
     );
-    assert.equal(
-      purchaseOptions(
-        { ...ready, stock: 0 },
-        colours,
-        [],
-        true,
-        true,
-        undefined,
-        "L",
-      ).current?.kind,
-      "unavailable",
+    const sold = purchaseOptions(
+      { ...ready, stock: 0 },
+      colours,
+      [],
+      true,
+      true,
+      undefined,
+      "L",
     );
+    assert.equal(sold.group.available, false);
+    if (garmentPolicy(p.category).shirt) {
+      assert.deepEqual(sold.options, []);
+      assert.equal(sold.current, undefined);
+    } else assert.equal(sold.current?.kind, "unavailable");
   }
 });
 test("trousers and every set use priced fabric including the photographed colour", () => {
   for (const slug of [
+    "corsets",
     "trousers",
     "jumpsuits",
     "gowns",
@@ -273,6 +277,7 @@ test("shop filters and prices follow purchasable cuts and explicitly offered rea
   const shirt = {
     ...item,
     _id: "shirt",
+    hasPhoto: true,
     category: { slug: "shirts" },
     availableSizes: ["L"],
     price: 30000,

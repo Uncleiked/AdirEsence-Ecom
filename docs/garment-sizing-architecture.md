@@ -6,7 +6,8 @@ The product’s category determines the purchase form. The shop offers **S, M, L
 
 | Category | Size and body guide | Height |
 | --- | --- | --- |
-| Shirts, T-shirts, corsets, other tops | Only listed sizes can be bought. The reference guide covers chest and waist. A photograph in L alone does not enable L. | Hidden |
+| Shirts, T-shirts, round necks and other ready tops | Only listed sizes can be bought. The reference guide covers chest and waist. A photograph in L alone does not enable L. | Hidden |
+| Corsets | Bust and natural waist. Confirm underbust and torso length with the tailor for a close fit. | Required |
 | Accessories, including ties, hats and caps | No letter sizes | Hidden |
 | Trousers, pants, jeans, joggers | Waist and hip | Required |
 | Gowns and dresses | Bust or chest, waist and hip | Required |
@@ -42,4 +43,4 @@ Customers enter barefoot height independently as a whole number from 90 to 250 c
 - `lib/commerce/garment-policy.ts` classifies categories and fixed designs. `purchaseSizing` in `lib/sizing/garment-sizing.ts` keeps legacy measurement formats readable for past orders. New apparel purchases use letter sizing.
 - `lib/customization/purchase.ts` checks finished sizes and priced fabric cuts against bag quantities. `lib/commerce/collection.ts` uses the same choices for shop filtering. Delivery and checkout read product, price and roll data again on the server.
 - The paid order records size, fulfilment and applicable height and fabric consumption. An accessory can consume fabric and still be a ready line. `/tailors` displays only custom work. The [inventory instructions](colour-and-pattern-customization.md) cover yardage, overrides and changing balances.
-- Test one ready size, a fixed multicolour gown, another available dye, an unavailable dye, a short roll, a tie and a two-piece. Try a missing or invalid height. Verify the selected values in the bag, the signed-in order and the workshop. Use a staging dataset and test payments for this rehearsal.
+- Test a shirt in two photographed colours with different size counts, a corset, a fixed multicolour gown, another available dye, an unavailable dye, a short roll, a tie and a two-piece. Try a missing or invalid height. Verify the selected values in the bag, the signed-in order and the workshop. Use a staging dataset and test payments for this rehearsal.

@@ -75,3 +75,32 @@ export function filterCollection<T extends PurchaseProduct>(
   }
   return results;
 }
+
+// Preserve the chosen sort order. Availability comes first, then featured
+// designs, then the original shirt ahead of its additional colour listings.
+export function categoryHighlights<
+  T extends {
+    _id: string;
+    category?: { slug?: string | null } | null;
+    slug?: string | null;
+    offer: { price: number | null };
+    hasPhoto?: boolean | null;
+    shirtOriginalId?: string | null;
+  },
+>(products: T[], featuredIds: ReadonlySet<string> = new Set()) {
+  const groups = new Map<string, T>();
+  const rank = (item: T) =>
+    Number(item.offer.price != null) * 8 +
+    Number(!!item.hasPhoto) * 4 +
+    Number(featuredIds.has(item._id)) * 2 +
+    Number(!item.shirtOriginalId);
+  for (const item of products) {
+    const slug = item.category?.slug;
+    if (!slug || !item.slug) continue;
+    const prior = groups.get(slug);
+    if (!prior || rank(item) > rank(prior)) groups.set(slug, item);
+  }
+  return products.filter(
+    (item) => groups.get(item.category?.slug ?? "") === item,
+  );
+}

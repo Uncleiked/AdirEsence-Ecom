@@ -13,7 +13,7 @@
     "test:security": "node --experimental-strip-types --test tests/payment-security.test.mts",
     "test:ai": "node --conditions=react-server --experimental-strip-types --test tests/groq.test.mts tests/chat-request.test.mts",
     "test:storefront": "node --experimental-strip-types --test tests/product-texture.test.mts",
-    "test:fabrics": "node --experimental-strip-types --test tests/fabric-customization.test.mts tests/size-fabric.test.mts tests/top-options.test.mts tests/garment-rules.test.mts",
+    "test:fabrics": "node --experimental-strip-types --test tests/fabric-customization.test.mts tests/size-fabric.test.mts tests/top-options.test.mts tests/garment-rules.test.mts tests/shirt-stock.test.mts",
     "typegen": "sanity schema extract && sanity typegen generate --enforce-required-fields"
   },
   "dependencies": {

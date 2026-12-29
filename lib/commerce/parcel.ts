@@ -8,6 +8,7 @@ import { garmentPolicy } from "./garment-policy";
 import { isTailored } from "./stock";
 import {
   metresToCentimetres,
+  originalCapacity,
   readyPrice,
   findFabricShortages,
   resolveFabricSelection,
@@ -43,6 +44,12 @@ export async function unitPricing(
     const base = metresToCentimetres(product.fabricRequiredMeters) || 0;
     const policy = garmentPolicy(product.category);
     if (item.customization && policy.top) return { price: null };
+    if (
+      policy.shirt &&
+      (!item.alphaSize ||
+        originalCapacity(product, item.alphaSize) < item.quantity)
+    )
+      return { price: null };
     if (policy.accessory) return { price: readyPrice(product), usageCm: base };
     if (!item.customization) {
       const bundle = product.originalMaterialId

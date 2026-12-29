@@ -1,3 +1,4 @@
+import { shirtStockIssue } from "../commerce/shirt-stock.ts";
 import { cutUnits, inYards, stockUnits, cutCm } from "../commerce/yardage.ts";
 import {
   fixedDesign,
@@ -47,6 +48,8 @@ export interface FabricSelection {
 }
 
 export interface FabricProduct {
+  hasPhoto?: boolean | null;
+  shirtOriginalId?: string | null;
   slug?: string | null;
   price?: number | null;
   colourMode?: string | null;
@@ -125,7 +128,13 @@ export function readyPrice(
   standard?: number | null,
   cut?: number | null,
 ) {
-  if (!p.price || p.price <= 0 || requiresFabric(p)) return null;
+  if (
+    !p.price ||
+    p.price <= 0 ||
+    requiresFabric(p) ||
+    (garmentPolicy(p.category).shirt && !p.hasPhoto)
+  )
+    return null;
   const extra =
     !garmentPolicy(p.category).readyOnly &&
     p.customizationEnabled &&
@@ -149,7 +158,11 @@ export function listedSizes(product: PurchaseProduct) {
           (size) => (product.sizeStock?.["size" + size] ?? 0) > 0,
         )
       : []);
-  return getAvailableAlphaSizes(explicit);
+  const sizes = getAvailableAlphaSizes(explicit);
+  if (!garmentPolicy(product.category).shirt) return sizes;
+  // A legacy total can stand for one known size, never several different sizes.
+  if (shirtStockIssue(product)) return [];
+  return sizes.filter((size) => available(product, size) > 0);
 }
 export function originalCapacity(product: PurchaseProduct, size?: string) {
   if (
@@ -160,6 +173,7 @@ export function originalCapacity(product: PurchaseProduct, size?: string) {
   )
     return 0;
   const policy = garmentPolicy(product.category);
+  if (policy.shirt && !product.hasPhoto) return 0;
   if (policy.accessory) return size ? 0 : available(product);
   const offered = listedSizes(product);
   if (!size && (policy.top || product.sizeStock))

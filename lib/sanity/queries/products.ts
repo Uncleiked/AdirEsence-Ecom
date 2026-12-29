@@ -10,7 +10,7 @@ const PRODUCT_FILTER_CONDITIONS = `
   _type == "product" && catalogVisible != false
   && ($categorySlug == "" || category->slug.current == $categorySlug
     || ($categorySlug == "bottoms" && category->slug.current in ["trousers","skirts","shorts","jorts","jeans","leggings","joggers","pants","denim-shorts","culottes"])
-    || ($categorySlug == "tops" && category->slug.current in ["shirts","t-shirts","corsets","blouses","tank-tops","singlets","jackets","hoodies"])
+    || ($categorySlug == "tops" && category->slug.current in ["shirts","t-shirts","round-necks","round-neck","roundnecks","roundneck","tees","tshirts","corsets","blouses","tank-tops","singlets","jackets","hoodies"])
     || ($categorySlug == "accessories" && category->slug.current in ["ties","hats","caps","bags","scarves","belts"]))
   && ($material == "" || material == $material)
   && ($searchQuery == "" || name match $searchQuery + "*" || description match $searchQuery + "*")
@@ -40,6 +40,7 @@ const FILTERED_PRODUCT_PROJECTION = `{
   },
   material,
   color,
+  "hasPhoto":defined(images[0].asset->url), "shirtOriginalId":shirtOriginal._ref,
   stock, colourMode, fitProfile, sizeStock, availableSizes, originalColorHex, customOnly, openOrders, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
   "previewPatternName":coalesce(originalMaterial->pattern->name, previewPattern->name),
   "previewPatternId":coalesce(originalMaterial->pattern._ref, previewPattern._ref)
@@ -120,6 +121,7 @@ export const FEATURED_PRODUCTS_QUERY = defineQuery(`*[
     "slug": slug.current,
     sizingMode
   },
+  "hasPhoto":defined(images[0].asset->url), "shirtOriginalId":shirtOriginal._ref,
   stock, colourMode, fitProfile, sizeStock, availableSizes, originalColorHex, customOnly, openOrders, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
   "previewPatternName":coalesce(originalMaterial->pattern->name, previewPattern->name),
   "previewPatternId":coalesce(originalMaterial->pattern._ref, previewPattern._ref)
@@ -169,6 +171,7 @@ export const PRODUCT_BY_SLUG_QUERY = defineQuery(`*[
   "slug": slug.current,
   description,
   details[]{_key, label, value},
+  "hasPhoto":defined(images[0].asset->url), "shirtOriginalId":shirtOriginal._ref,
   colourMode, fitProfile, availableSizes, customOnly, openOrders, sizeStock,
   sizeAndFit,
   careInstructions,
@@ -184,6 +187,14 @@ export const PRODUCT_BY_SLUG_QUERY = defineQuery(`*[
   originalColorHex,
   seo{title, description},
   sampleSize,
+  "shirtColours": *[_type == "product" && catalogVisible != false && defined(slug.current)
+    && category._ref == ^.category._ref && _id != ^._id
+    && (_id == ^.shirtOriginal._ref || shirtOriginal._ref == coalesce(^.shirtOriginal._ref, ^._id)
+      || _id in ^.colourVariants[]._ref || ^._id in colourVariants[]._ref)
+  ] | order(color asc) {
+    _id, name, "slug":slug.current, color, "shirtOriginalId":shirtOriginal._ref, price, stock, sizeStock, availableSizes,
+    "hasPhoto":defined(images[0].asset->url), "imageUrl":images[0].asset->url
+  },
   "colourVariants": *[_type == "product" && _id in ^.colourVariants[]._ref && catalogVisible != false && defined(slug.current)]{
     _id, name, "slug": slug.current, color, colourMode, sampleSize, stock, sizeStock, availableSizes, price, catalogVisible,
     "categorySlug": category->slug.current,
@@ -298,6 +309,7 @@ export const PRODUCTS_BY_IDS_QUERY = defineQuery(`*[
     hotspot
   },
   stock,
+  "hasPhoto":defined(images[0].asset->url), "shirtOriginalId":shirtOriginal._ref,
   colourMode, fitProfile, availableSizes, customOnly, openOrders, sizeStock, color, shippingGrams, hsCode,
   catalogVisible,
   customizationEnabled,
@@ -383,7 +395,7 @@ export const AI_SEARCH_PRODUCTS_QUERY = defineQuery(`*[
   )
   && ($categorySlug == "" || category->slug.current == $categorySlug
     || ($categorySlug == "bottoms" && category->slug.current in ["trousers","skirts","shorts","jorts","jeans","leggings","joggers","pants","denim-shorts","culottes"])
-    || ($categorySlug == "tops" && category->slug.current in ["shirts","t-shirts","corsets","blouses","tank-tops","singlets","jackets","hoodies"])
+    || ($categorySlug == "tops" && category->slug.current in ["shirts","t-shirts","round-necks","round-neck","roundnecks","roundneck","tees","tshirts","corsets","blouses","tank-tops","singlets","jackets","hoodies"])
     || ($categorySlug == "accessories" && category->slug.current in ["ties","hats","caps","bags","scarves","belts"]))
   && ($material == "" || material == $material)
 ] | order(name asc) {
@@ -409,6 +421,7 @@ export const AI_SEARCH_PRODUCTS_QUERY = defineQuery(`*[
   material,
   color,
   dimensions,
+  "hasPhoto":defined(images[0].asset->url), "shirtOriginalId":shirtOriginal._ref,
   stock, colourMode, fitProfile, sizeStock, availableSizes, originalColorHex, customOnly, openOrders, customizationEnabled, fabricRequiredMeters, "originalMaterialId":originalMaterial._ref,
   "previewPatternName":coalesce(originalMaterial->pattern->name, previewPattern->name),
   "previewPatternId":coalesce(originalMaterial->pattern._ref, previewPattern._ref),

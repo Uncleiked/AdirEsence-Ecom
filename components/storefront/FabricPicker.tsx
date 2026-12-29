@@ -1,4 +1,5 @@
 "use client";
+import { ShirtPalette } from "./ShirtPalette";
 import { fixedDesign, garmentPolicy } from "@/lib/commerce/garment-policy";
 import { formatPrice } from "@/lib/utils";
 import { useProductCustomization } from "./ProductCustomization";
@@ -40,6 +41,7 @@ export function FabricPicker() {
   } = state;
   const fixed = fixedDesign(product);
   const policy = garmentPolicy(product.category);
+  if (policy.shirt) return <ShirtPalette product={product} />;
   const fibre = product.material?.trim().toLowerCase();
   const showFibre =
     fibre &&

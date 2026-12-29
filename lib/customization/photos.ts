@@ -4,7 +4,10 @@ import type { PurchaseProduct } from "./fabrics.ts";
 
 export type PhotoProduct = PurchaseProduct &
   Partial<
-    Pick<NonNullable<PRODUCT_BY_SLUG_QUERYResult>, "images" | "colourVariants">
+    Pick<
+      NonNullable<PRODUCT_BY_SLUG_QUERYResult>,
+      "images" | "colourVariants" | "shirtColours"
+    >
   >;
 type SelectedColour = {
   original: boolean;

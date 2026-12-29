@@ -16,9 +16,9 @@ export function CategoryTiles({
 }) {
   const current = useSearchParams();
   const href = (slug?: string | null) => {
+    if (!slug) return "/shop";
     const params = new URLSearchParams(current.toString());
-    if (slug) params.set("category", slug);
-    else params.delete("category");
+    params.set("category", slug);
     return `/shop${params.size ? "?" + params.toString() : ""}`;
   };
   const menu = collections(categories);

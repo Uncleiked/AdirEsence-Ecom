@@ -28,7 +28,10 @@ export function ProductInfo({
   const mode = purchaseSizing(product.category);
   const policy = garmentPolicy(product.category);
   const related =
-    !fixedDesign(product) && policy.readyOnly && product.previewPatternId
+    !policy.shirt &&
+    !fixedDesign(product) &&
+    policy.readyOnly &&
+    product.previewPatternId
       ? product.colourVariants?.filter(
           (v) =>
             v?.slug &&
@@ -56,7 +59,7 @@ export function ProductInfo({
     /adire/i.test(product.name || "") &&
     ["metal", "wood", "glass"].includes(product.material || "");
   const verifiedMaterial =
-    product.previewPatternName ||
+    (!policy.shirt && product.previewPatternName) ||
     (!inheritedCopy &&
     !["metal", "wood", "glass", "fabric"].includes(product.material || "")
       ? product.material

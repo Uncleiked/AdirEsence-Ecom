@@ -14,7 +14,7 @@ For courier quotes and pickups, follow the [Terminal Africa setup guide](termina
 
 Follow the [product setup and pricing guide](colour-and-pattern-customization.md) and [size rules](garment-sizing-architecture.md). The [store handbook](store-handbook.md) covers each route and the daily workflow.
 
-Start with **Listings to check** in `/admin`. Every design has one fabric. A mixed dye can be fixed to its photographed design. Tops use explicit finished sizes. Accessories skip the size step. Trousers, gowns, dresses, jumpsuits and sets require a priced cut, fabric and height. Check both the physical roll balance and the size preview before publishing. The [V&A introduction to àdìrẹ](https://www.vam.ac.uk/articles/adire-tied-and-dyed-indigo-textiles) gives background on the resist techniques.
+Start with **Listings to check** in `/admin`. Ready shirts use photographed colours with separate finished size counts. Fabric designs use one pattern. A mixed dye can be fixed to its photographed design. Accessories skip the size step. Corsets, trousers, gowns, dresses, jumpsuits and sets require a priced cut, fabric and height. Check both the physical roll balance and the size preview before publishing. The [V&A introduction to àdìrẹ](https://www.vam.ac.uk/articles/adire-tied-and-dyed-indigo-textiles) gives background on the resist techniques.
 
 ## Tracking and rider updates
 
@@ -24,7 +24,7 @@ In the order editor, save a tracking number, an HTTPS courier link, an arrival d
 
 ## Sales analysis
 
-Product tracking counts link clicks, detail views and bag additions separately from paid sales. Historical clicks cannot be reconstructed. Each Excel download contains aggregate data. The Insights workbook includes the period comparison, daily results and piece rankings. The local seven-day forecast weights the last completed seven days twice as much as the preceding seven. It requires three orders per week and sales on at least five days. AI analysis sends product and aggregate figures to the configured Groq model, without buyer details. Treat it as an estimate.
+Product tracking counts link clicks, detail views and bag additions separately from paid sales. Historical clicks cannot be reconstructed. The Insights workbook contains aggregate data. The separate Inventory workbook includes shirt colour and low sizes for each listing. The Insights workbook includes the period comparison, daily results and piece rankings. The local seven-day forecast weights the last completed seven days twice as much as the preceding seven. It requires three orders per week and sales on at least five days. AI analysis sends product and aggregate figures to the configured Groq model, without buyer details. Treat it as an estimate.
 
 ## Delivery and fulfilment
 
@@ -36,7 +36,7 @@ The editable Lagos starting fare uses the higher of ₦2,000 or ₦1,600 plus �
 
 Use the preview in `/admin/delivery` and check the estimates against your actual dispatch bills before opening sales. Saved dispatch settings take precedence over the starter amounts. The suggested amounts button only changes the draft. Review the area list if the pickup point moves. When a server key is present, [Google Routes](https://developers.google.com/maps/documentation/routes/reference/rest/v2/TopLevel/computeRoutes) can supply road distance. Set a precise pickup address first. A failed route lookup falls back to an exact neighbourhood match. An invalid or out-of-range route requires manual confirmation. The checkout total is merchandise plus the agreed delivery charge. The store absorbs payment processing costs. A fee change at payment time requires a new quote.
 
-Outside Lagos the original defaults are ₦1,000 elsewhere in Nigeria and ₦2,000 elsewhere in Africa. State and country overrides take precedence. Extra transit days apply to the whole order. Once saved in `/admin/delivery`, these settings supersede legacy flat rates in Studio. Removing a default disables payment to unmatched destinations. Checkout rechecks delivery, prices, sizes, height and availability before redirecting.
+Confirm actual carrier costs before accepting an order. Outside Lagos the original defaults are ₦1,000 elsewhere in Nigeria and ₦2,000 elsewhere in Africa. State and country overrides take precedence. Extra transit days apply to the whole order. Once saved in `/admin/delivery`, these settings supersede legacy flat rates in Studio. Removing a default disables payment to unmatched destinations. Checkout rechecks delivery, prices, sizes, height and availability before redirecting.
 
 | Route | Operator action |
 | --- | --- |

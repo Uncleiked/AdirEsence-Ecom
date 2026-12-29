@@ -110,33 +110,44 @@ export function AlphaSizePurchaseForm({
               </button>
             ))}
           </div>
-          {selected && !unavailable && (!fixed || alphaSize) && (
-            <div className="mt-3 flex items-center gap-3 rounded-md bg-muted/60 px-3 py-2.5 text-sm leading-relaxed">
-              {preview && (
-                <a
-                  className="shrink-0 md:hidden"
-                  href="#piece-gallery"
-                  aria-label={`View ${selected.name} photo`}
-                >
-                  <Image
-                    alt=""
-                    src={preview}
-                    width={54}
-                    height={72}
-                    className="h-[72px] w-[54px] rounded bg-white object-contain"
-                  />
-                </a>
-              )}
-              <p aria-live="polite" aria-atomic="true">
-                {patternNotice(
-                  selected,
-                  state.patterns[0].colours[0].name,
-                  state.photos,
-                  alphaSize,
-                )}
-              </p>
-            </div>
+          {policy.shirt && current?.remaining === 1 && (
+            <p role="status" className="mt-2 text-sm text-brand-green">
+              Last one in {selected?.name}, size {alphaSize}.
+            </p>
           )}
+          {selected &&
+            !unavailable &&
+            (!policy.shirt ||
+              (alphaSize &&
+                state.photos.sampleSize &&
+                alphaSize !== state.photos.sampleSize)) &&
+            (!fixed || alphaSize) && (
+              <div className="mt-3 flex items-center gap-3 rounded-md bg-muted/60 px-3 py-2.5 text-sm leading-relaxed">
+                {preview && (
+                  <a
+                    className="shrink-0 md:hidden"
+                    href="#piece-gallery"
+                    aria-label={`View ${selected.name} photo`}
+                  >
+                    <Image
+                      alt=""
+                      src={preview}
+                      width={54}
+                      height={72}
+                      className="h-[72px] w-[54px] rounded bg-white object-contain"
+                    />
+                  </a>
+                )}
+                <p aria-live="polite" aria-atomic="true">
+                  {patternNotice(
+                    selected,
+                    state.patterns[0].colours[0].name,
+                    state.photos,
+                    alphaSize,
+                  )}
+                </p>
+              </div>
+            )}
           {selected && !policy.readyOnly && !policy.madeToOrder && (
             <dl className="mt-3 space-y-1 text-sm" aria-live="polite">
               {(

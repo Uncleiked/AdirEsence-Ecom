@@ -11,6 +11,7 @@ import {
 import { lagosDay, windowDays } from "@/lib/commerce/insights";
 import { storeReport } from "@/lib/commerce/report";
 import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
+import { lowShirtSizes } from "@/lib/commerce/shirt-stock";
 import { sizeKey } from "@/lib/commerce/stock";
 import { takeRateLimit } from "@/lib/security/rate-limit";
 export const dynamic = "force-dynamic";
@@ -49,6 +50,8 @@ export async function GET(req: Request) {
           "Sales mode",
           "Fabric",
           "Colour mode",
+          "Colour",
+          "Shirt sizes at two units or less",
           "Check setup",
           "Stock or slots",
           "Available sizes",
@@ -66,6 +69,8 @@ export async function GET(req: Request) {
             : fulfilmentLabel({ slug: p.categorySlug }),
           p.previewPatternName ?? null,
           p.colourMode ?? "Automatic",
+          p.color ?? null,
+          lowShirtSizes(p).join(", "),
           setupIssues(p).join(", "),
           p.stock,
           p.availableSizes?.join(", "),

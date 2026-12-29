@@ -1,6 +1,7 @@
 import { ProductFabric } from "@/components/admin/ProductFabric";
 import { yardsLeft } from "@/lib/commerce/yardage";
-import { fixedDesign } from "@/lib/commerce/garment-policy";
+import { ShirtColours } from "@/components/admin/ShirtColours";
+import { fixedDesign, garmentPolicy } from "@/lib/commerce/garment-policy";
 import { suggestedPattern } from "@/lib/commerce/garment-defaults";
 import { costSheet } from "@/lib/commerce/costs";
 import { fabricInventory } from "@/lib/commerce/inventory";
@@ -46,6 +47,7 @@ export default async function ProductDetailPage({
     costSheet([product._id]),
     fabricInventory(),
   ]);
+  const shirt = garmentPolicy({ slug: product.categorySlug }).shirt;
   const style = costs.get(product._id);
   const photo = materials.find(
     (m) => m.enabled && m.pattern?.enabled && matchesOriginal(product, m),
@@ -183,7 +185,7 @@ export default async function ProductDetailPage({
                 <select
                   id="material"
                   name="material"
-                  defaultValue={product.material ?? ""}
+                  defaultValue={product.material ?? (shirt ? "cotton" : "")}
                   className="h-9 w-full rounded-md border border-zinc-200 bg-transparent px-3 text-sm dark:border-zinc-700"
                 >
                   <option value="">Not specified</option>
@@ -201,11 +203,13 @@ export default async function ProductDetailPage({
                 </select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="color">Colour when unlinked</Label>
+                <Label htmlFor="color">
+                  {shirt ? "Shirt colour" : "Colour when unlinked"}
+                </Label>
                 <select
                   id="color"
                   name="color"
-                  defaultValue={product.color ?? ""}
+                  defaultValue={product.color ?? (shirt ? "multicolour" : "")}
                   className="h-9 w-full rounded-md border border-zinc-200 bg-transparent px-3 text-sm dark:border-zinc-700"
                 >
                   <option value="">Not specified</option>
@@ -213,9 +217,13 @@ export default async function ProductDetailPage({
                     !COLORS.some((c) => c === product.color) && (
                       <option value={product.color}>{product.color}</option>
                     )}
-                  {COLORS.map((color) => (
+                  {COLORS.filter(
+                    (c) => !product.shirtOriginalId || c === product.color,
+                  ).map((color) => (
                     <option key={color} value={color}>
-                      {color[0].toUpperCase() + color.slice(1)}
+                      {shirt && color === "multicolour"
+                        ? "Original · mixed colours"
+                        : color[0].toUpperCase() + color.slice(1)}
                     </option>
                   ))}
                 </select>
@@ -352,7 +360,8 @@ export default async function ProductDetailPage({
           </Button>
         </form>
 
-        <aside className="space-y-6">
+        <aside className="min-w-0 space-y-6">
+          {shirt && <ShirtColours product={product} />}
           <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
             <h2 className="font-semibold text-zinc-900 dark:text-zinc-100">
               Product Images
@@ -379,6 +388,11 @@ export default async function ProductDetailPage({
                     )}
                   >
                     <Button
+                      disabled={
+                        shirt &&
+                        product.catalogVisible !== false &&
+                        product.images.length === 1
+                      }
                       type="submit"
                       size="sm"
                       variant="outline"
@@ -390,6 +404,13 @@ export default async function ProductDetailPage({
                 </div>
               ))}
             </div>
+            {shirt &&
+              product.catalogVisible !== false &&
+              product.images?.length === 1 && (
+                <p className="mt-3 text-sm">
+                  Add the replacement before removing the last photo.
+                </p>
+              )}
             <form action={uploadAction} className="mt-4 space-y-3">
               <Input name="image" type="file" accept="image/*" required />
               <Button type="submit" variant="outline" className="w-full">

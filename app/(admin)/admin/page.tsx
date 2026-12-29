@@ -60,6 +60,7 @@ export default async function AdminDashboard() {
           ["Sales & trends", "/insights"],
           ["Dispatch rates", "/admin/delivery"],
           ["Fabric balances", "/admin/fabrics"],
+          ["Shirt sizes running low", "/admin/inventory?filter=restock"],
           ["Listings to check", "/admin/inventory?filter=setup"],
           ["Tailoring queue", "/tailors"],
           ["Tailor access", "/admin/team"],

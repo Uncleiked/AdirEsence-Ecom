@@ -1,8 +1,16 @@
-# One fabric per design
+# Product photos, stock and pricing
 
-Each style uses one fabric pattern. A fabric inventory record represents one colour of that pattern. For a one-off mix, create a colour record dedicated to that mix. The record links the photo, stock and any fabric cost. Customers cannot switch to an unrelated pattern.
+Finished shirts use their own photographs and size counts. For styles made from cloth, each design uses one fabric pattern. A fabric inventory record represents one colour of that pattern. For a one-off mix, create a colour record dedicated to that mix. The record links the photo, stock and any fabric cost. Customers cannot switch to an unrelated pattern.
+
+## Sell photographed shirts
+
+Follow the [shirt setup steps](launch-checklist.md#publish-a-mixed-shirt-and-a-second-colour). Every additional colour is a separate finished product linked to the original. Use **Shirt colours** after saving the original. Give each colour a real garment photo, a retail price, its own sizes and quantities, shipping weight and a unique shop link. Each entry can have a different tie-dye pattern. Do not assign a roll or tag its photos with fabric stock.
+
+For a Golden Dip that exists only in L, choose **Original · mixed colours**, tick L and enter the count. Another dye may exist only in S. Both can be saved separately to the wishlist and ordered together. The order records the selected colour and size. Update prices and photos on each listing separately. Unpublish each colour individually if retiring the entire shirt.
 
 ## Set up a style
+
+For a corset, gown, jumpsuit, two-piece or other fabric design, use these steps.
 
 1. Open **Admin → Fabric inventory** at `/admin/fabrics`. Add or reuse the pattern and technique, then add each real dye colour. For a mixed piece use a descriptive name such as “Violet sunset mix”. A swatch is an identifier. Photograph the cloth to show a complex mix accurately.
 2. Enter the measured balance **remaining**, in yards or metres. Enter the price paid for a bundle and the bundle’s original length in yards separately. If you paid ₦24,000 for 6 yd and only 2 yd remain, enter 2 yd on hand and keep ₦24,000 per 6 yd. Use Admin to update costs. They stay outside the public product document.
@@ -13,18 +21,22 @@ Each style uses one fabric pattern. A fabric inventory record represents one col
 
 ### Sanity Studio
 
-In `/studio` open a product and select a category. In **Colour & Pattern**, set **Fabric and colour in the photograph**, **Colours for this design** and, for measured stock, **Use fabric inventory**. In **Size & Fit**, choose **Size chart cut**, the sample size and any fit notes. In **Media**, tag gallery images. In **Details**, link finished colourways. Enter the size breakdown and total together in Admin. Publish the document. Complete private costs, per-size cuts and the stock review in Admin. A Studio change to consumption in metres must agree with the base yardage in Admin. Save the costing again if they differ.
+In `/studio` open a product and select a category. For a shirt, use **Inventory → Original shirt** only on the extra colour. Reference the original product directly. Keep both in the same category. Enter a named colour and upload photos under Media. On a mixed original choose Multicolour. Leave rolls and tailoring off. Use Admin to keep the size counts and total together. Avoid publishing an old Studio draft on top of newer Admin changes.
+
+For other pieces, in **Colour & Pattern**, set **Fabric and colour in the photograph**, **Colours for this design** and, for measured stock, **Use fabric inventory**. In **Size & Fit**, choose **Size chart cut**, the sample size and any fit notes. In **Media**, tag gallery images. In **Details**, link finished colourways. Enter the size breakdown and total together in Admin. Publish the document. Complete private costs, per-size cuts and the stock review in Admin. A Studio change to consumption in metres must agree with the base yardage in Admin. Save the costing again if they differ.
 
 ## Which choices customers see
 
 | Style | Inventory and controls |
 | --- | --- |
-| Shirts, tees, corsets and all other tops | Finished pieces only. Enter a positive retail price and offer only sizes physically present. With per-size tracking off, those sizes share the total. With it on, enter each count and Admin sums them. A top with no offered sizes and no positive size counts cannot sell. No height or tailor queue. |
+| Shirts, T-shirts and round necks | Finished stock per photographed colour. Only positive counts appear as selectable sizes. No tailoring or height. |
+| Other ready tops | Only listed sizes appear. With tracking off the sizes share the finished total. Enter counts by size for separate balances. |
+| Corsets | Tailoring only. Use actual measured cuts, a priced roll and the bust and waist chart. Height is required. |
 | Ties and other accessories | One size, no height. Set retail price and finished quantity. To use material availability for other colours enable **Use fabric balances for available colours** and enter **Yards per accessory**. Finished units in the main colour sell first. Measured units consume that colour’s balance at the retail price and go to packing. |
 | Trousers, gowns and dresses, jumpsuits, two-piece sets | Always made to order. Set the cost sheet and measured inventory. The original colour also requires enough fabric. The customer selects a size and enters height. A stale finished quantity, retail price or unlimited-order switch cannot open a sale. |
 | Skirts, shorts and jorts | Ready sizes can sell from stock. Enable tailoring to offer missing sizes or available alternative dyes with a complete cut and price. Custom lines require height. |
 
-**One-off top.** For a Golden Dip shirt that exists only in L, link the matching mixed colour, choose **Only this design**, tick L alone and enter the actual quantity. One shirt means stock 1. Use a separate finished listing for other colour stock. To offer related finished colours, enable colour options on both listings, give them the same pattern and category and link them in Studio under **Other Colourways**. Add reciprocal links for navigation in both directions. A raw roll cannot create additional shirt sizes.
+For a **one-off shirt**, check that a second unit cannot be added once the first is in the bag. An old total with multiple sizes requires a physical size breakdown. The **Shirt sizes ≤ 2** report flags listed sizes with 0, 1 or 2 units.
 
 **Variable dye.** Link the Starfall kaftan to its red roll. Offer other colours of that same pattern. Give each its own stock and cost. A colour with no saleable cut stays unavailable. Tag the blue photo if you have one. Otherwise the shop retains the reference image and warns about the difference. Dye placement can vary even in the selected colour.
 

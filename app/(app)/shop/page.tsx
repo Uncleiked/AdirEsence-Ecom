@@ -1,5 +1,8 @@
 import { collectionFabrics } from "@/lib/commerce/costs";
-import { filterCollection } from "@/lib/commerce/collection";
+import {
+  categoryHighlights,
+  filterCollection,
+} from "@/lib/commerce/collection";
 import { collections } from "@/lib/commerce/categories";
 import type { Metadata } from "next";
 import { sanityFetch } from "@/sanity/lib/live";
@@ -17,6 +20,7 @@ import { pageMetadata } from "@/lib/seo";
 interface Props {
   searchParams: Promise<{
     q?: string;
+    view?: string;
     category?: string;
     color?: string;
     material?: string;
@@ -70,12 +74,22 @@ export default async function ShopPage({ searchParams }: Props) {
     readyOnly: params.inStock === "true",
     sort: params.sort,
   });
+  const overview =
+    !categorySlug &&
+    !searchQuery.trim() &&
+    !params.color &&
+    !params.material &&
+    !params.minPrice &&
+    !params.maxPrice &&
+    params.inStock !== "true" &&
+    params.view !== "all";
   const active = collections(categories)
     .flatMap((g) => [{ slug: g.slug, title: g.title }, ...g.children])
     .find((c) => c.slug === categorySlug);
   return (
     <>
-      {!categorySlug &&
+      {params.view === "all" &&
+        !categorySlug &&
         !searchQuery &&
         !params.color &&
         !params.material &&
@@ -86,13 +100,25 @@ export default async function ShopPage({ searchParams }: Props) {
         )}
       <div className="sf-width sf-shop-heading">
         <h1 className="sf-display">{active?.title || "The collection."}</h1>
-        <p>Heritage patterns. Everyday pieces. All you.</p>
+        <p>
+          {overview
+            ? "One piece from each category. Explore a style to see the full range."
+            : "Heritage patterns. Everyday pieces. All you."}
+        </p>
       </div>
       <CategoryTiles categories={categories} activeCategory={categorySlug} />
       <div className="sf-width pb-20 pt-3">
         <ProductSection
           categories={categories}
-          products={filtered}
+          overview={overview}
+          products={
+            overview
+              ? categoryHighlights(
+                  filtered,
+                  new Set(featured.map((item) => item._id)),
+                )
+              : filtered
+          }
           searchQuery={searchQuery}
         />
       </div>

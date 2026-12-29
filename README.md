@@ -21,7 +21,7 @@ npm.cmd ci --prefer-offline --maxsockets=5 --fetch-retries=5
 
 ## Operating the store
 
-Start with the [store handbook](docs/store-handbook.md). Use `/admin` for products, colour balances, costing, orders, dispatch and team access. Use `/studio` for the homepage, catalogue, photographs, category slugs, product facts, care, policies, search previews and site settings.
+Review the [launch checklist](docs/launch-checklist.md) for shirt photos, counts, corsets and deployment. Start with the [store handbook](docs/store-handbook.md). Use `/admin` for products, colour balances, costing, orders, dispatch and team access. Use `/studio` for the homepage, catalogue, photographs, category slugs, product facts, care, policies, search previews and site settings.
 
 - [Set up a style and price each cut](docs/colour-and-pattern-customization.md)
 - [Sizes, fit and height by category](docs/garment-sizing-architecture.md)

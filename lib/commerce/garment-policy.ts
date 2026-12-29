@@ -23,12 +23,17 @@ export function garmentPolicy(category?: GarmentCategory | null) {
     !jumpsuit &&
     !dress &&
     /(^|-)(trousers?|pants?|jeans|joggers?)(-|$)/.test(slug);
-  const madeToOrder = twoPiece || jumpsuit || dress || trousers;
-  const corset = !madeToOrder && /(^|-)corsets?$/.test(slug);
+  const corset = /(^|-)corsets?(-|$)/.test(slug);
+  const madeToOrder = twoPiece || jumpsuit || dress || trousers || corset;
+  const shirt =
+    !madeToOrder &&
+    /(^|-)(t-?shirts?|shirts?|tees?|round-?necks?|crew-?necks?)(-|$)/.test(
+      slug,
+    );
   const top =
     !madeToOrder &&
     (groupFor(slug)?.slug === "tops" ||
-      corset ||
+      shirt ||
       /(^|-)(tops?|t?shirts?|tees?|blouses?|singlets?|hoodies?|jackets?)$/.test(
         slug,
       ));
@@ -41,6 +46,7 @@ export function garmentPolicy(category?: GarmentCategory | null) {
       ));
   return {
     top,
+    shirt,
     dress,
     corset,
     accessory,

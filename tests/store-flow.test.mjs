@@ -69,7 +69,19 @@ const db = {
   async createIfNotExists(doc) {
     if (!docs.has(doc._id)) docs.set(doc._id, doc);
   },
+  assets: {
+    async upload() {
+      return { _id: "image-red" };
+    },
+  },
   async fetch(query, params) {
+    if (
+      query.includes(
+        '"colours":*[_type=="product" && shirtOriginal._ref==^._id]',
+      )
+    )
+      return docs.get(params.id);
+    if (query.includes("$photo in")) return false;
     if (query.includes("_id==$categoryId")) return { slug: params.categoryId };
     if (query.includes("pattern._ref==$patternId"))
       return params.ids.filter(
@@ -1150,6 +1162,7 @@ test("checkout refuses forged shirts, requires gown height and queues only real 
     _type: "product",
     _rev: "s1",
     name: "Cotton shirt",
+    hasPhoto: true,
     color: "green",
     material: "cotton",
     previewPatternId: "star",
@@ -1337,4 +1350,121 @@ test("a paid tie in another dye debits the correct roll once and stays out of ta
   assert.equal(order.items[0].colour, "Blue");
   assert.equal(docs.get("tie").stock, 1);
   assert.equal(docs.get("twill").stockYards, 5.5);
+});
+
+test("admin creates a hidden photographed colour and the paid order only consumes its exact size", async () => {
+  const { createShirtColour, saveProductFromForm } =
+    await import("../sanity/lib/admin-actions.ts");
+  const id = "shirt-source";
+  const source = {
+    _id: id,
+    _type: "product",
+    _rev: "v1",
+    name: "Sunburst",
+    slug: "sunburst",
+    categoryId: "shirts",
+    categorySlug: "shirts",
+    color: "multicolour",
+    price: 21000,
+    photos: ["image-main"],
+    stock: 3,
+    sizeStock: { sizeL: 3 },
+  };
+  docs.set(id, source);
+  const add = new FormData();
+  for (const [key, value] of Object.entries({
+    colour: "red",
+    quantity: "1",
+    size: "S",
+    revision: "v1",
+  }))
+    add.set(key, value);
+  fx.user = user(OWNER);
+  await assert.rejects(() => createShirtColour(id, add), /photo/);
+  add.set("image", new File(["fixture"], "red.jpg", { type: "image/jpeg" }));
+  await createShirtColour(id, add);
+  const child = [...docs.values()].find((p) => p.shirtOriginal?._ref === id);
+  assert.equal(child.images[0].asset._ref, "image-red");
+  assert.equal(child.catalogVisible, false);
+  assert.equal(child.sizeStock.sizeS, 1);
+  docs.set(child._id, { ...child, _rev: "rev1" });
+  const edit = new FormData();
+  for (const [key, value] of Object.entries({
+    revision: "rev1",
+    categoryId: "shirts",
+    catalogVisible: "on",
+    name: child.name,
+    slug: child.slug.current,
+    color: "red",
+    sampleSize: "S",
+    price: 21000,
+    offerS: "on",
+    sizeS: "1",
+    customOnly: "on",
+    customizationEnabled: "on",
+  }))
+    edit.set(key, value);
+  await saveProductFromForm(child._id, edit);
+  const published = docs.get(child._id);
+  assert.equal(published.catalogVisible, true);
+  assert.equal(published.originalMaterial, null);
+  assert.equal(published.customizationEnabled, false);
+  assert.equal(published.customOnly, false);
+  const ready = {
+    ...published,
+    shirtOriginalId: id,
+    category: { slug: "shirts" },
+    hasPhoto: true,
+  };
+  docs.set(child._id, ready);
+  fx.user = { ...user(email), id: "shirt_purchase" };
+  const item = {
+    productId: child._id,
+    quantity: 1,
+    price: 21000,
+    name: child.name,
+    alphaSize: "S",
+    lineId: createCartLineId(child._id, undefined, "S"),
+  };
+  const wrong = {
+    ...item,
+    alphaSize: "L",
+    lineId: createCartLineId(child._id, undefined, "L"),
+  };
+  assert.equal(
+    (await createCheckoutSession([wrong], address, 2200)).success,
+    false,
+  );
+  docs.set(child._id, { ...ready, hasPhoto: false });
+  assert.equal(
+    (await createCheckoutSession([item], address, 2200)).success,
+    false,
+  );
+  docs.set(child._id, ready);
+  const sale = await createCheckoutSession([item], address, 2200);
+  assert.ok(sale.success, sale.error);
+  const body = JSON.stringify({
+    event: "charge.success",
+    data: { ...initialized, status: "success", customer: { email } },
+  });
+  const signature = createHmac("sha512", process.env.PAYSTACK_SECRET_KEY)
+    .update(body)
+    .digest("hex");
+  const response = await POST(
+    new Request("https://store.example.com/webhook/paystack", {
+      method: "POST",
+      body,
+      headers: { "x-paystack-signature": signature },
+    }),
+  );
+  assert.equal(response.status, 200);
+  const order = [...docs.values()].find(
+    (d) => d._type === "order" && d.clerkUserId === "shirt_purchase",
+  );
+  assert.equal(order.items[0].colour, "Red");
+  assert.equal(order.items[0].fulfilment, "ready");
+  assert.equal(order.items[0].heightCm, undefined);
+  assert.equal(order.tailoringStage, undefined);
+  assert.equal(docs.get(child._id).sizeStock.sizeS, 0);
+  assert.equal(docs.get(id).stock, 3);
 });

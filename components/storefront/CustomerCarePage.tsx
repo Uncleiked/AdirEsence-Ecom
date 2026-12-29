@@ -206,9 +206,9 @@ export async function CustomerCarePage({ page }: { page: CarePage }) {
             </p>
             <p>
               Each design uses one fabric. Available dyes vary, and some pieces
-              come only in the mix shown. Trousers, gowns, jumpsuits and sets
-              are made to order and need your height. Tops and corsets come in
-              listed sizes only. Accessories are one size.
+              come only in the mix shown. Corsets, trousers, gowns, jumpsuits
+              and sets are made to order and need your height. Shirts come in
+              the colours and sizes shown in stock. Accessories are one size.
             </p>
           </div>
         )}

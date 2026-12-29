@@ -1,10 +1,14 @@
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { ProductCard } from "./ProductCard";
 import { MotionLink } from "@/components/storefront/MotionLink";
 import type { FILTER_PRODUCTS_BY_NAME_QUERYResult } from "@/sanity.types";
 export function ProductGrid({
   products,
+  overview,
 }: {
   products: FILTER_PRODUCTS_BY_NAME_QUERYResult;
+  overview?: boolean;
 }) {
   if (!products.length)
     return (
@@ -21,9 +25,24 @@ export function ProductGrid({
     );
   return (
     <div className="sf-shop-grid">
-      {products.map((product) => (
-        <ProductCard key={product._id} product={product} />
-      ))}
+      {products.map((product) =>
+        overview && product.category?.slug ? (
+          <div className="min-w-0" key={product._id}>
+            <Link
+              className="mb-2 flex min-h-11 items-center justify-between gap-1 border-b text-sm font-medium hover:text-brand-green focus-visible:underline"
+              href={
+                "/shop?category=" + encodeURIComponent(product.category.slug)
+              }
+            >
+              <span>All {product.category.title || product.category.slug}</span>
+              <ArrowUpRight size={17} className="shrink-0" aria-hidden="true" />
+            </Link>
+            <ProductCard product={product} />
+          </div>
+        ) : (
+          <ProductCard key={product._id} product={product} />
+        ),
+      )}
     </div>
   );
 }

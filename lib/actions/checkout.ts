@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { headers } from "next/headers";
 import { client, writeClient } from "@/sanity/lib/client";
+import { shirtLabel } from "@/lib/customization/purchase";
 import { PRODUCTS_BY_IDS_QUERY } from "@/lib/sanity/queries/products";
 import {
   shippingFields,
@@ -272,7 +273,9 @@ export async function createCheckoutSession(
           ? undefined
           : item.heightCm,
         fulfilment: custom ? "custom" : "ready",
-        colour: customization?.colorName || product.color || undefined,
+        colour: garmentPolicy(product.category).shirt
+          ? shirtLabel(product)
+          : customization?.colorName || product.color || undefined,
         ...(item.sizing ? { sizing: item.sizing } : {}),
         ...(item.alphaSize ? { alphaSize: item.alphaSize } : {}),
         ...(customization ? { customization } : {}),

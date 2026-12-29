@@ -21,6 +21,12 @@ export const families = [
     children: [
       "shirts",
       "t-shirts",
+      "round-necks",
+      "round-neck",
+      "roundnecks",
+      "roundneck",
+      "tees",
+      "tshirts",
       "corsets",
       "blouses",
       "tank-tops",
