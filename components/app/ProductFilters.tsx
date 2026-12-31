@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { COLORS, MATERIALS, SORT_OPTIONS } from "@/lib/constants/filters";
-import type { ALL_CATEGORIES_QUERYResult } from "@/sanity.types";
+import type { ALL_CATEGORIES_QUERY_RESULT } from "@/sanity.types";
 
 const MAX_PRICE = 1_000_000;
 function PriceRange({
@@ -47,7 +47,7 @@ function PriceRange({
 export function ProductFilters({
   categories,
 }: {
-  categories: ALL_CATEGORIES_QUERYResult;
+  categories: ALL_CATEGORIES_QUERY_RESULT;
 }) {
   const router = useRouter();
   const params = useSearchParams();

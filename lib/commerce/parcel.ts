@@ -2,7 +2,7 @@ import "server-only";
 import { client } from "@/sanity/lib/client";
 import { PRODUCTS_BY_IDS_QUERY } from "@/lib/sanity/queries/products";
 import { FABRIC_MATERIALS_QUERY } from "@/lib/sanity/queries/fabrics";
-import { customCut } from "./pricing";
+import { customCut, pricedCut } from "./pricing";
 import { costSheet } from "./costs";
 import { garmentPolicy } from "./garment-policy";
 import { isTailored } from "./stock";
@@ -26,21 +26,34 @@ export type Shippable = FabricProduct & {
 export async function unitPricing(
   items: CheckoutItem[],
   products: Shippable[],
+  signal?: AbortSignal,
 ) {
   const sources = items.flatMap((i) => {
     const p = products.find((p) => p._id === i.productId);
-    if (garmentPolicy(p?.category).readyOnly) return [];
+    if (garmentPolicy(p?.category).readyOnly) return [i.productId];
     const fabric =
       i.customization?.materialId ??
       (i.alphaSize && p?.customizationEnabled ? p.originalMaterialId : null);
-    return fabric ? [i.productId, fabric] : [];
+    return fabric ? [i.productId, fabric] : [i.productId];
   });
-  const costs = sources.length ? await costSheet(sources) : null;
+  const costs = sources.length ? await costSheet(sources, signal) : null;
   return (
     product: Shippable,
     item: CheckoutItem,
-  ): { price?: number | null; usageCm?: number; usageYards?: number } => {
+  ): {
+    price?: number | null;
+    usageCm?: number;
+    usageYards?: number;
+    unitCost?: number;
+  } => {
     const style = costs?.get(item.productId);
+    const finishedCost =
+      style?.readyUnitCost != null &&
+      Number.isSafeInteger(style.readyUnitCost) &&
+      style.readyUnitCost >= 0 &&
+      style.readyUnitCost <= 100000000
+        ? { unitCost: style.readyUnitCost }
+        : {};
     const base = metresToCentimetres(product.fabricRequiredMeters) || 0;
     const policy = garmentPolicy(product.category);
     if (item.customization && policy.top) return { price: null };
@@ -50,14 +63,16 @@ export async function unitPricing(
         originalCapacity(product, item.alphaSize) < item.quantity)
     )
       return { price: null };
-    if (policy.accessory) return { price: readyPrice(product), usageCm: base };
+    if (policy.accessory)
+      return { ...finishedCost, price: readyPrice(product), usageCm: base };
     if (!item.customization) {
       const bundle = product.originalMaterialId
         ? costs?.get(product.originalMaterialId)
         : null;
       if (!bundle || !style || !item.alphaSize)
-        return { price: readyPrice(product) };
+        return { ...finishedCost, price: readyPrice(product) };
       return {
+        ...finishedCost,
         price: readyPrice(
           product,
           customCut(style, bundle, base)?.price,
@@ -66,7 +81,7 @@ export async function unitPricing(
       };
     }
     return (
-      customCut(
+      pricedCut(
         style,
         costs?.get(item.customization.materialId),
         base,

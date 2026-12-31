@@ -1,3 +1,4 @@
+import { FeedbackForm } from "@/components/admin/FeedbackForm";
 import Link from "next/link";
 import { OWNER, requireAdminAccess } from "@/sanity/lib/auth";
 import { team } from "@/lib/commerce/workshop";
@@ -16,7 +17,12 @@ export default async function Team() {
         title="Tailor access"
         copy="Only approved, verified email addresses can open the tailoring queue. Removing access takes effect on the next request."
       >
-        <form action={changeTeam} className={panel}>
+        <FeedbackForm
+          success="Tailor access updated."
+          resetOnSuccess
+          action={changeTeam}
+          className={panel}
+        >
           <label className="block">
             Tailor email
             <input
@@ -29,11 +35,12 @@ export default async function Team() {
             />
           </label>
           <button className={primary}>Grant access</button>
-        </form>
+        </FeedbackForm>
         <div className={panel}>
           <p className="break-all font-semibold">{OWNER} · Owner</p>
           {emails.map((email) => (
-            <form
+            <FeedbackForm
+              success="Tailor access updated."
               key={email}
               action={changeTeam}
               className="flex flex-wrap items-center justify-between gap-3 border-t pt-3"
@@ -47,7 +54,7 @@ export default async function Team() {
               >
                 Remove access
               </button>
-            </form>
+            </FeedbackForm>
           ))}
         </div>
       </Ops>

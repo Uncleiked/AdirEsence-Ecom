@@ -66,17 +66,17 @@ NEXT_PUBLIC_BASE_URL=https://staging.example.com
 
 ## Custom pricing
 
-In `/admin/fabrics`, enter the cost of a whole bundle and its actual length for each colour. The form starts at 6 yards and accepts other lengths. Choose yards or metres for the remaining balance. A yard balance retains its own precision so two 3-yard cuts can fully use a 6-yard roll. In `/admin/inventory`, open the style, choose the fabric and colour shown in the photo, enable **Offer tailoring from fabric inventory**, and enter the base cut in yards including allowance, sewing, packaging and fixed profit per piece in naira. Use 0 for a waived cost. Choose a bundle for the preview, check the size rows and save.
+In `/admin/fabrics`, enter the cost of a whole bundle and its actual length for each colour. The form starts at 6 yards and accepts other lengths. Choose yards or metres for the remaining balance. A yard balance retains its own precision so two 3-yard cuts can fully use a 6-yard roll. In `/admin/inventory`, open the style, choose the fabric and colour shown in the photo, enable **Offer tailoring from fabric inventory**, and enter the base cut in yards including allowance, sewing, packaging and target gross margin as a percentage. Use 0 for a waived cost. Choose a bundle for the preview, check the size rows and save.
 
-For example, a 6-yard bundle costing ₦24,000 works out to ₦4,000 per yard. With ₦5,000 sewing, ₦1,000 packaging and ₦7,000 profit, the following prices apply before delivery.
+For example, a 6-yard bundle costing ₦24,000 works out to ₦4,000 per yard. With ₦5,000 sewing, ₦1,000 packaging and a 20% gross margin, the following prices apply before delivery.
 
 | Size | Cut | Approximate metres | Fabric cost | Selling price |
 | --- | ---: | ---: | ---: | ---: |
-| S–XL | 3 yd | 2.74 m | ₦12,000 | ₦25,000 |
-| 2XL–3XL | 4 yd | 3.66 m | ₦16,000 | ₦29,000 |
-| 4XL–5XL | 5 yd | 4.57 m | ₦20,000 | ₦33,000 |
+| S–XL | 3 yd | 2.74 m | ₦12,000 | ₦22,500 |
+| 2XL–3XL | 4 yd | 3.66 m | ₦16,000 | ₦27,500 |
+| 4XL–5XL | 5 yd | 4.57 m | ₦20,000 | ₦32,500 |
 
-Changing the bundle cost to ₦36,000 makes the 3-yard piece ₦31,000. Customers see only the final price. The same verified amount is used for the courier parcel and Paystack. If a price or availability changes, the shopper must review the selection before paying.
+Changing the bundle cost to ₦36,000 makes the 3-yard piece ₦30,000. Customers see only the final price. The same verified amount is used for the courier parcel and Paystack. If a price or availability changes, the shopper must review the selection before paying.
 
 ## If something goes wrong
 

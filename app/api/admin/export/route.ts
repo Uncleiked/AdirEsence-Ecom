@@ -8,7 +8,7 @@ import {
   fabricInventory,
   selectProducts,
 } from "@/lib/commerce/inventory";
-import { lagosDay, windowDays } from "@/lib/commerce/insights";
+import { lagosDay, periodKey } from "@/lib/commerce/report-period";
 import { storeReport } from "@/lib/commerce/report";
 import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
 import { lowShirtSizes } from "@/lib/commerce/shirt-stock";
@@ -32,7 +32,7 @@ export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const report = params.get("report");
   const sheets: Sheet[] = [];
-  const days = windowDays(params.get("days"));
+  const period = periodKey(params.get("days"));
   if (report === "inventory") {
     const list = selectProducts(
       await getAllProducts(),
@@ -133,19 +133,61 @@ export async function GET(req: Request) {
       },
     );
   } else if (report === "insights") {
-    const { daily, pieces, totals, previous, stages, forecast } =
-      await storeReport(days);
+    const {
+      range,
+      audience,
+      pieces,
+      totals,
+      previous,
+      stages,
+      forecast,
+      profitability: profit,
+      previousProfit,
+      plans,
+    } = await storeReport(period);
     sheets.push(
       {
         name: "Overview",
         rows: [
           [
             "Metric (NGN for money)",
-            "Last " + days + " days",
-            "Previous " + days + " days",
+            range.label,
+            "Previous " + range.days + " days",
           ],
+          ["Period start (Lagos)", range.start, range.previousStart],
+          [
+            "Period end (Lagos)",
+            range.end,
+            lagosDay(Date.parse(range.start) - 86400000),
+          ],
+          [
+            "Distinct browsers",
+            audience.current.unique,
+            audience.previous.unique,
+          ],
+          [
+            "Signed in on first day",
+            audience.current.signedIn,
+            audience.previous.signedIn,
+          ],
+          [
+            "Guests on first day",
+            audience.current.guests,
+            audience.previous.guests,
+          ],
+          [
+            "Unknown sign-in",
+            audience.current.unknown,
+            audience.previous.unknown,
+          ],
+          [
+            "Earlier daily visits without prior dates",
+            audience.current.legacy,
+            audience.previous.legacy,
+          ],
+          ["First measured visit in range", audience.firstMeasured],
           ...(Object.keys(totals) as (keyof typeof totals)[]).map((k) => [
-            k,
+            k === "visitors" ? "Sum of daily visits" : k,
             totals[k],
             previous[k],
           ]),
@@ -160,6 +202,10 @@ export async function GET(req: Request) {
           [
             "Lagos date",
             "Daily visitors",
+            "Signed in",
+            "Guests",
+            "Sign-in unknown",
+            "Earlier daily only",
             "Views",
             "Clicks",
             "Product views",
@@ -170,9 +216,13 @@ export async function GET(req: Request) {
             "Product sales (NGN)",
             "Paid (NGN)",
           ],
-          ...daily.map((d) => [
+          ...audience.daily.map((d) => [
             d.day,
             d.visitors,
+            d.signedIn,
+            d.guests,
+            d.unknown,
+            d.legacy,
             d.views,
             d.clicks,
             d.productViews,
@@ -217,6 +267,130 @@ export async function GET(req: Request) {
         ],
       },
     );
+    sheets.push(
+      {
+        name: "Gross profit",
+        rows: [
+          ["Metric", "Selected period", "Previous period"],
+          ...(
+            [
+              "sales",
+              "units",
+              "costed",
+              "missing",
+              "revenue",
+              "coveredRevenue",
+              "cost",
+              "profit",
+              "margin",
+              "markup",
+              "shipping",
+              "perOrder",
+              "repeatBuyers",
+              "review",
+            ] as const
+          ).map((k) => [k, profit[k], previousProfit[k]]),
+          [
+            "Amounts in NGN. Margin and markup are percentages of covered sales and costs respectively.",
+          ],
+          [
+            "Excludes orders under review. Missing costs are excluded from profit and percentages.",
+          ],
+        ],
+      },
+      {
+        name: "Current pricing",
+        rows: [
+          [
+            "Piece",
+            "Mode",
+            "Base cost NGN",
+            "Base price NGN",
+            "Profit NGN",
+            "Target margin %",
+            "Base margin %",
+            "Markup %",
+          ],
+          ...plans.map((p) => [
+            p.name,
+            p.mode,
+            p.cost,
+            p.price,
+            p.profit,
+            p.target,
+            p.margin,
+            p.markup,
+          ]),
+        ],
+      },
+      ...[profit.products, profit.sizes].map((rows, i) => ({
+        name: i ? "Profit by size" : "Profit by product",
+        rows: [
+          [
+            i ? "Size" : "Product",
+            "Units",
+            "Sales NGN",
+            "Units with costs",
+            "Uncosted units",
+            "Covered sales NGN",
+            "Cost NGN",
+            "Gross profit NGN",
+            "Margin %",
+            "Markup %",
+          ],
+          ...rows.map((r) => [
+            r.name,
+            r.units,
+            r.revenue,
+            r.costed,
+            r.missing,
+            r.coveredRevenue,
+            r.costed ? r.cost : null,
+            r.profit,
+            r.margin,
+            r.markup,
+          ]),
+        ],
+      })),
+      {
+        name: "Visitor sources",
+        rows: [
+          ["Source on first visit", "Distinct browsers"],
+          ...audience.channels.map((row) => [row.name, row.visitors]),
+        ],
+      },
+      {
+        name: "Traffic by " + range.unit,
+        rows: [
+          [
+            "From",
+            "Through",
+            "Distinct browsers",
+            "Signed in",
+            "Guests",
+            "Sign-in unknown",
+            "Daily visits summed",
+            "Page views",
+            "Clicks",
+            "Orders",
+            "Paid (NGN)",
+          ],
+          ...audience.trend.map((row) => [
+            row.day,
+            row.end,
+            row.unique,
+            row.signedIn,
+            row.guests,
+            row.unknown,
+            row.visitors,
+            row.views,
+            row.clicks,
+            row.sales,
+            row.total,
+          ]),
+        ],
+      },
+    );
   } else return new Response("Unknown report", { status: 400 });
   return new Response(new Uint8Array(workbook(sheets)), {
     headers: {
@@ -225,7 +399,9 @@ export async function GET(req: Request) {
       "Content-Disposition":
         'attachment; filename="adire-' +
         report +
-        (report === "insights" ? "-" + days + "d" : "") +
+        (report === "insights"
+          ? "-" + period + (period.endsWith("m") ? "" : "d")
+          : "") +
         "-" +
         lagosDay(Date.now()) +
         '.xlsx"',

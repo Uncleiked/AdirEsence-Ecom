@@ -4,11 +4,11 @@ import { useWishlistStore } from "@/lib/store/wishlist-store";
 import { getSavedProducts } from "@/lib/actions/wishlist";
 import { ProductCard } from "@/components/app/ProductCard";
 import { MotionLink } from "@/components/storefront/MotionLink";
-import type { WISHLIST_PRODUCTS_QUERYResult } from "@/sanity.types";
+import type { WISHLIST_PRODUCTS_QUERY_RESULT } from "@/sanity.types";
 export function SavedPieces() {
   const ids = useWishlistStore((state) => state.ids);
   const hydrated = useWishlistStore((state) => state.hydrated);
-  const [products, setProducts] = useState<WISHLIST_PRODUCTS_QUERYResult>([]);
+  const [products, setProducts] = useState<WISHLIST_PRODUCTS_QUERY_RESULT>([]);
   const [error, setError] = useState(false);
   const [pending, startTransition] = useTransition();
   useEffect(() => {

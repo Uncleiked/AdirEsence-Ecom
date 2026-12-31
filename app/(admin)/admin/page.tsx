@@ -1,3 +1,4 @@
+import { FeedbackForm } from "@/components/admin/FeedbackForm";
 import { labels, currentStep } from "@/lib/commerce/tracking";
 import { OrderRefresh } from "@/components/app/OrderRefresh";
 import Link from "next/link";
@@ -46,12 +47,15 @@ export default async function AdminDashboard() {
             Overview of your store
           </p>
         </div>
-        <form action={createProductAndRedirect}>
+        <FeedbackForm
+          success="New draft created."
+          action={createProductAndRedirect}
+        >
           <Button type="submit" className="w-full sm:w-auto">
             <Plus className="h-4 w-4" />
             New Product
           </Button>
-        </form>
+        </FeedbackForm>
       </div>
 
       <OrderRefresh seconds={45} />

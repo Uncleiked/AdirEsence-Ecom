@@ -1,3 +1,4 @@
+import { Toaster } from "@/components/ui/sonner";
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import { ShieldAlert } from "lucide-react";
@@ -46,5 +47,10 @@ export default async function AdminAuthorizationLayout({
     );
   }
 
-  return children;
+  return (
+    <>
+      <Toaster position="bottom-center" richColors />
+      {children}
+    </>
+  );
 }

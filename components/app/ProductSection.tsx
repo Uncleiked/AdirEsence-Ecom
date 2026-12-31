@@ -11,8 +11,8 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import type {
-  ALL_CATEGORIES_QUERYResult,
-  FILTER_PRODUCTS_BY_NAME_QUERYResult,
+  ALL_CATEGORIES_QUERY_RESULT,
+  FILTER_PRODUCTS_BY_NAME_QUERY_RESULT,
 } from "@/sanity.types";
 
 export function ProductSection({
@@ -21,8 +21,8 @@ export function ProductSection({
   searchQuery,
   overview,
 }: {
-  categories: ALL_CATEGORIES_QUERYResult;
-  products: FILTER_PRODUCTS_BY_NAME_QUERYResult;
+  categories: ALL_CATEGORIES_QUERY_RESULT;
+  products: FILTER_PRODUCTS_BY_NAME_QUERY_RESULT;
   searchQuery: string;
   overview?: boolean;
 }) {

@@ -5,19 +5,20 @@ import Image from "@/components/storefront/SanityImage";
 import { useSearchParams } from "next/navigation";
 import { DyeMark } from "@/components/storefront/DyeMark";
 import { productImage } from "@/lib/storefront";
-import type { ALL_CATEGORIES_QUERYResult } from "@/sanity.types";
+import type { ALL_CATEGORIES_QUERY_RESULT } from "@/sanity.types";
 
 export function CategoryTiles({
   categories,
   activeCategory,
 }: {
-  categories: ALL_CATEGORIES_QUERYResult;
+  categories: ALL_CATEGORIES_QUERY_RESULT;
   activeCategory?: string;
 }) {
   const current = useSearchParams();
   const href = (slug?: string | null) => {
     if (!slug) return "/shop";
     const params = new URLSearchParams(current.toString());
+    params.delete("view");
     params.set("category", slug);
     return `/shop${params.size ? "?" + params.toString() : ""}`;
   };

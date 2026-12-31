@@ -13,10 +13,10 @@ import { purchaseSizing } from "@/lib/sizing/garment-sizing";
 import { WishlistButton } from "@/components/storefront/WishlistButton";
 import { MotionLink } from "@/components/storefront/MotionLink";
 import { useStorefrontMotion } from "@/components/storefront/MotionProvider";
-import type { FILTER_PRODUCTS_BY_NAME_QUERYResult } from "@/sanity.types";
+import type { FILTER_PRODUCTS_BY_NAME_QUERY_RESULT } from "@/sanity.types";
 
 gsap.registerPlugin(useGSAP);
-type Product = FILTER_PRODUCTS_BY_NAME_QUERYResult[number];
+type Product = FILTER_PRODUCTS_BY_NAME_QUERY_RESULT[number];
 
 export function ProductCard({ product }: { product: Product }) {
   const { enabled } = useStorefrontMotion();

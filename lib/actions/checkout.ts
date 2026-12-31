@@ -268,6 +268,7 @@ export async function createCheckoutSession(
         name: product.name ?? item.name,
         quantity: item.quantity,
         unitPrice,
+        ...(priced?.unitCost != null ? { unitCost: priced.unitCost } : {}),
         ...shippingFields(product),
         heightCm: garmentPolicy(product.category).readyOnly
           ? undefined

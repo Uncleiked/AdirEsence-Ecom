@@ -1,3 +1,5 @@
+import { FeedbackForm } from "@/components/admin/FeedbackForm";
+import { Toaster } from "@/components/ui/sonner";
 import { garmentPolicy } from "@/lib/commerce/garment-policy";
 import { OrderRefresh } from "@/components/app/OrderRefresh";
 import { getAdminAccess } from "@/sanity/lib/auth";
@@ -52,6 +54,7 @@ export default async function Tailors() {
   );
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-8">
+      <Toaster position="bottom-center" richColors />
       <div className="mb-6 flex flex-wrap justify-between gap-3">
         <div className="flex flex-wrap items-center gap-4">
           <Link
@@ -133,7 +136,8 @@ export default async function Tailors() {
                   </p>
                 </div>
               ))}
-              <form
+              <FeedbackForm
+                success="Tailoring stage updated."
                 action={tailoring}
                 className="flex flex-wrap items-end gap-3"
               >
@@ -153,7 +157,7 @@ export default async function Tailors() {
                   </select>
                 </label>
                 <button className={primary}>Update stage</button>
-              </form>
+              </FeedbackForm>
             </article>
           ))}
         </div>

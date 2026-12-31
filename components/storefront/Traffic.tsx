@@ -1,22 +1,37 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
-import { lagosDay } from "@/lib/commerce/insights";
+import { useEffect, useEffectEvent } from "react";
+import { useAuth } from "@clerk/nextjs";
+import { lagosDay } from "@/lib/commerce/report-period";
+import { dailyIdentity, visitSource } from "@/lib/commerce/visitor";
+let resumeAt = 0;
 function piece(path: string) {
   return /^\/shop\/products\/([a-z0-9_-]{1,150})\/?$/i.exec(path)?.[1];
 }
 export function Traffic() {
   const path = usePathname();
+  const { isLoaded, isSignedIn } = useAuth();
+  const audience = useEffectEvent(() =>
+    !isLoaded ? "unknown" : isSignedIn ? "signedIn" : "guest",
+  );
   useEffect(() => {
-    if (navigator.doNotTrack === "1" || navigator.webdriver) return;
+    if (
+      navigator.doNotTrack === "1" ||
+      navigator.webdriver ||
+      ("globalPrivacyControl" in navigator &&
+        navigator.globalPrivacyControl === true)
+    )
+      return;
+    const channel = visitSource(window.location.href, document.referrer);
     function visitorId() {
-      const day = lagosDay(Date.now());
       try {
+        if (localStorage.getItem("ae:no-analytics") === "1") return;
         const cached = localStorage.getItem("ae:daily");
-        if (cached?.startsWith(day + ".")) return cached.slice(11);
-        const visitor = crypto.randomUUID();
-        localStorage.setItem("ae:daily", day + "." + visitor);
-        return visitor;
+        const id = dailyIdentity(cached, lagosDay(Date.now()), () =>
+          crypto.randomUUID(),
+        );
+        if (cached !== id.value) localStorage.setItem("ae:daily", id.value);
+        return id;
       } catch {
         return;
       }
@@ -41,11 +56,19 @@ export function Traffic() {
     }
     mark(piece(path), "views");
     function send() {
-      if (!views && !clicks && !items.size) return;
-      const visitor = visitorId();
-      if (!visitor) return;
+      if (
+        (!views && !clicks && !items.size) ||
+        Date.now() < resumeAt ||
+        !navigator.onLine
+      )
+        return;
+      const id = visitorId();
+      if (!id) return;
       const body = JSON.stringify({
-        visitor,
+        visitor: id.visitor,
+        previousDay: id.previousDay,
+        audience: audience(),
+        channel,
         views,
         clicks,
         pieces: [...items.values()],
@@ -58,7 +81,13 @@ export function Traffic() {
         headers: { "Content-Type": "application/json" },
         keepalive: true,
         credentials: "omit",
-      }).catch(() => {});
+      })
+        .then((response) => {
+          if (!response.ok) resumeAt = Date.now() + 60_000;
+        })
+        .catch(() => {
+          resumeAt = Date.now() + 60_000;
+        });
     }
     function click(e: MouseEvent) {
       if (!e.isTrusted || !(e.target instanceof Element)) return;
@@ -80,7 +109,12 @@ export function Traffic() {
     const initial = setTimeout(() => {
       mounted = true;
     }, 0);
-    const start = setTimeout(send, 650);
+    // Allow a moment for Clerk to report session state, but count visitors
+    // even if its script is unavailable.
+    const start = setTimeout(() => {
+      if (audience() !== "unknown") send();
+    }, 650);
+    const delayed = setTimeout(send, 3000);
     const timer = setInterval(send, 12000);
     document.addEventListener("click", click, true);
     window.addEventListener("ae:bag-add", bag);
@@ -90,6 +124,7 @@ export function Traffic() {
       clearInterval(timer);
       clearTimeout(initial);
       clearTimeout(start);
+      clearTimeout(delayed);
       document.removeEventListener("click", click, true);
       window.removeEventListener("ae:bag-add", bag);
       window.removeEventListener("pagehide", send);

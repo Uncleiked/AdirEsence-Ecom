@@ -153,6 +153,7 @@ export async function fulfillPaidOrder(
         productName: item.name,
         quantity: item.quantity,
         priceAtPurchase: item.unitPrice,
+        ...(item.unitCost != null ? { unitCostAtPurchase: item.unitCost } : {}),
         shippingGrams: item.shippingGrams,
         hsCode: item.hsCode,
         ...(item.sizing ? { sizing: item.sizing } : {}),

@@ -72,6 +72,10 @@ export function ProductCustomization({
     let busy = false;
     const refresh = async () => {
       if (busy || document.hidden) return;
+      if (!navigator.onLine) {
+        setConfirmed(false);
+        return;
+      }
       busy = true;
       try {
         const response = await fetch(
@@ -100,11 +104,13 @@ export function ProductCustomization({
     void refresh();
     const interval = setInterval(refresh, 20_000);
     window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       controller.abort();
       clearInterval(interval);
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
   }, [initialProduct]);

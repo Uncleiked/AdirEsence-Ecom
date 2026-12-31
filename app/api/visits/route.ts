@@ -1,11 +1,15 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { writeClient } from "@/sanity/lib/client";
-import { lagosDay } from "@/lib/commerce/insights";
+import { lagosDay } from "@/lib/commerce/report-period";
+import { channels } from "@/lib/commerce/visitor";
 import { takeRateLimit } from "@/lib/security/rate-limit";
 const event = z
   .object({
     visitor: z.uuid(),
+    previousDay: z.iso.date().nullable().optional(),
+    channel: z.enum(channels).optional(),
+    audience: z.enum(["guest", "signedIn", "unknown"]).optional(),
     pieces: z
       .array(
         z
@@ -45,6 +49,9 @@ export async function POST(req: Request) {
   if (!input.success) return new Response(null, { status: 400 });
   const { visitor, views, clicks, pieces } = input.data;
   const day = lagosDay(Date.now());
+  const { previousDay, channel, audience } = input.data;
+  if (previousDay && previousDay >= day)
+    return new Response(null, { status: 400 });
   const _id =
     "visits." +
     day +
@@ -59,37 +66,70 @@ export async function POST(req: Request) {
     !takeRateLimit({ key: _id, limit: 60, windowMs: 60000 }).allowed
   )
     return new Response(null, { status: 429 });
-  const tx = writeClient
-    .transaction()
-    .createIfNotExists({ _type: "storeVisit", _id, day, views: 0, clicks: 0 })
-    .patch(_id, (p) => p.inc({ views, clicks }));
-  if (pieces.length) {
-    const products = await writeClient.fetch<{ id: string; slug: string }[]>(
-      '*[_type=="product"&&catalogVisible!=false&&slug.current in $slugs]{"id":_id,"slug":slug.current}',
-      { slugs: pieces.map((p) => p.slug) },
-      { perspective: "published", cache: "no-store" },
-    );
-    for (const p of pieces) {
-      const productId = products.find((product) => product.slug === p.slug)?.id;
-      if (!productId) continue;
-      const row =
-        "pieceTraffic." +
-        day +
-        "." +
-        createHash("sha256").update(productId).digest("hex");
-      tx.createIfNotExists({
-        _id: row,
-        _type: "pieceTraffic",
+  // Visit counters are best effort. Never replay an increment after a timeout
+  // since the write may already have been applied.
+  const signal = AbortSignal.timeout(3000);
+  try {
+    const tx = writeClient
+      .transaction()
+      .createIfNotExists({
+        _type: "storeVisit",
+        _id,
         day,
-        productId,
         views: 0,
         clicks: 0,
-        adds: 0,
-      }).patch(row, (v) =>
-        v.inc({ views: p.views, clicks: p.clicks, adds: p.adds }),
+        ...(previousDay !== undefined
+          ? {
+              measured: true,
+              previousDay,
+              channel: channel ?? "Direct or unknown",
+            }
+          : {}),
+      })
+      .patch(_id, (p) => p.inc({ views, clicks }));
+    // Status is a browser observation only, never a source of authorization.
+    // Keep both flags monotonic so a subsequent logout cannot erase a sign-in.
+    if (audience === "signedIn" || audience === "guest")
+      tx.patch(_id, (p) => p.set({ [audience]: true }));
+    if (pieces.length) {
+      const products = await writeClient.fetch<{ id: string; slug: string }[]>(
+        '*[_type=="product"&&catalogVisible!=false&&slug.current in $slugs]{"id":_id,"slug":slug.current}',
+        { slugs: pieces.map((p) => p.slug) },
+        { perspective: "published", cache: "no-store", signal },
       );
+      for (const p of pieces) {
+        const productId = products.find(
+          (product) => product.slug === p.slug,
+        )?.id;
+        if (!productId) continue;
+        const row =
+          "pieceTraffic." +
+          day +
+          "." +
+          createHash("sha256").update(productId).digest("hex");
+        tx.createIfNotExists({
+          _id: row,
+          _type: "pieceTraffic",
+          day,
+          productId,
+          views: 0,
+          clicks: 0,
+          adds: 0,
+        }).patch(row, (v) =>
+          v.inc({ views: p.views, clicks: p.clicks, adds: p.adds }),
+        );
+      }
     }
+    await tx.commit({ visibility: "async", signal });
+  } catch (error) {
+    console.warn(
+      "Visit counts unavailable.",
+      error instanceof Error ? error.name : "Unknown error",
+    );
+    return new Response(null, {
+      status: 503,
+      headers: { "Retry-After": "60", "Cache-Control": "no-store" },
+    });
   }
-  await tx.commit({ visibility: "async" });
   return new Response(null, { status: 204 });
 }

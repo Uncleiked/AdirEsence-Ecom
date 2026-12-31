@@ -1,5 +1,4 @@
 // Local Playwright CLI test. Only the browser sees these colour and size fixtures.
-// eslint-disable-next-line @typescript-eslint/no-unused-expressions -- The CLI evaluates the expression.
 async (page) => {
   const origin = new URL(page.url()).origin
   if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) throw Error("Local test only")

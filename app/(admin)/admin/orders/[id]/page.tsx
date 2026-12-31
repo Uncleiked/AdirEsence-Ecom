@@ -1,4 +1,5 @@
-﻿import { BookShipment } from "@/components/admin/BookShipment";
+import { FeedbackForm } from "@/components/admin/FeedbackForm";
+import { BookShipment } from "@/components/admin/BookShipment";
 import { DispatchControls } from "@/components/admin/DispatchControls";
 import { riderFor } from "@/lib/commerce/dispatch";
 import { isTailored } from "@/lib/commerce/tracking";
@@ -261,7 +262,11 @@ export default async function OrderDetailPage({
                 Shipping Address
               </h2>
             </div>
-            <form action={addressAction} className="mt-4 space-y-3">
+            <FeedbackForm
+              success="Delivery address saved."
+              action={addressAction}
+              className="mt-4 space-y-3"
+            >
               <fieldset
                 disabled={!!order.terminalShipmentId}
                 className="space-y-3"
@@ -290,7 +295,7 @@ export default async function OrderDetailPage({
                   Save address
                 </Button>
               </fieldset>
-            </form>
+            </FeedbackForm>
           </section>
 
           <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">

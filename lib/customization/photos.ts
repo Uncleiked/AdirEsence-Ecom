@@ -1,11 +1,11 @@
-import type { PRODUCT_BY_SLUG_QUERYResult } from "../../sanity.types.ts";
+import type { PRODUCT_BY_SLUG_QUERY_RESULT } from "../../sanity.types.ts";
 import type { AlphaSize } from "../sizing/garment-sizing.ts";
 import type { PurchaseProduct } from "./fabrics.ts";
 
 export type PhotoProduct = PurchaseProduct &
   Partial<
     Pick<
-      NonNullable<PRODUCT_BY_SLUG_QUERYResult>,
+      NonNullable<PRODUCT_BY_SLUG_QUERY_RESULT>,
       "images" | "colourVariants" | "shirtColours"
     >
   >;

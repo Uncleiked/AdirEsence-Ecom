@@ -41,8 +41,8 @@ import {
 import { ThemeToggle } from "@/components/storefront/ThemeToggle";
 import { brandName } from "@/lib/storefront";
 import type {
-  ALL_CATEGORIES_QUERYResult,
-  SITE_SETTINGS_QUERYResult,
+  ALL_CATEGORIES_QUERY_RESULT,
+  SITE_SETTINGS_QUERY_RESULT,
 } from "@/sanity.types";
 gsap.registerPlugin(useGSAP);
 
@@ -51,7 +51,7 @@ function MenuLinks({
   categories,
 }: {
   close: () => void;
-  categories: ALL_CATEGORIES_QUERYResult;
+  categories: ALL_CATEGORIES_QUERY_RESULT;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const { openChat } = useChatActions();
@@ -128,8 +128,8 @@ export function Header({
   settings = null,
   categories = [],
 }: {
-  settings?: SITE_SETTINGS_QUERYResult;
-  categories?: ALL_CATEGORIES_QUERYResult;
+  settings?: SITE_SETTINGS_QUERY_RESULT;
+  categories?: ALL_CATEGORIES_QUERY_RESULT;
 }) {
   const mounted = useHydrated();
   const [menuOpen, setMenuOpen] = useState(false);

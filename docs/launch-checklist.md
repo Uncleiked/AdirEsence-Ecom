@@ -28,14 +28,14 @@ A shirt with an unknown size breakdown stays unavailable. An old finished-stock 
 
 1. Confirm the actual pattern, dye, usable yardage and bundle cost in `/admin/fabrics`. Enable the pattern and each sellable colour. Count the stock after any offline sales.
 2. Under **Inventory** select **Corsets** and the exact photographed roll. Choose **Only this design** for a fixed mix or **Available colours of this fabric** to sell other dyes of the same pattern. Tag any extra photos to the matching roll.
-3. Set the chart cut, sample size and fit notes. Turn on **Offer tailoring from fabric inventory**. Enter the measured base cut in yards including waste, sewing, packaging and profit. Adjust each size where needed. Enter 0 to disable a size.
+3. Set the chart cut, sample size and fit notes. Turn on **Offer tailoring from fabric inventory**. Enter the measured base cut in yards including waste, sewing, packaging and target gross margin as a percentage. Adjust each size where needed. Enter 0 to disable a size.
 4. Check price and capacity in the preview, then publish. Confirm the bust and waist guide, size, fabric usage, height and final price on a phone. A paid test order should appear in `/tailors`. Ask the tailor to confirm underbust or torso length separately when the design requires them.
 5. For a garment with no confirmed cloth, keep tailoring disabled or hide it. The product needs both a priced cut and enough fabric before it can be ordered.
 
 ## Connect or update the store
 
 1. Use a test deployment and separate Sanity dataset first. For an existing installation retain its working credentials and back up its data. Never put real customer addresses into sample orders.
-2. For a fresh checkout install Node 22.18+ or 24 and run `npm.cmd ci` in the project. Copy the names in `.env.example` into your local `.env.local` or your host's environment settings. Keep staging and live values separate. Never send private keys in a message.
+2. For a fresh checkout install Node 24 or at least 22.21 and run `npm.cmd ci` in the project. Copy the names in `.env.example` into your local `.env.local` or your host's environment settings. Keep staging and live values separate. Never send private keys in a message.
 3. Set `NEXT_PUBLIC_SANITY_PROJECT_ID`, `NEXT_PUBLIC_SANITY_DATASET` and the project's `NEXT_PUBLIC_SANITY_API_VERSION`. The catalogue uses published, publicly readable product data. Set the server-only `SANITY_API_WRITE_TOKEN`. Allow your exact store and Studio origins in Sanity. Review the older-data checks in the operations handbook before opening checkout.
 4. Set `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and the server-only `CLERK_SECRET_KEY` for the same Clerk application. Set `NEXT_PUBLIC_BASE_URL` to the correct HTTPS origin. Verify the owner email in Clerk. Studio membership is separate. Give each tailor access under `/admin/team` using their verified sign-in email.
 5. For local review, run `npm.cmd run dev`. Before publishing run the checks in the handbook and build the app with `npm.cmd run build`. Deploy the reviewed version through your normal hosting workflow. Reopen `/studio` and `/admin`. A Studio draft needs publishing before storefront changes appear.

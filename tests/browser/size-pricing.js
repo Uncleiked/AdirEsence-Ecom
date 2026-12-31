@@ -1,6 +1,5 @@
 // Run via Playwright CLI on the local storefront in a clean browser context.
 // Only the browser's fabric response is replaced. The database and gateway are untouched.
-// eslint-disable-next-line @typescript-eslint/no-unused-expressions -- The Playwright CLI evaluates this function directly.
 async (page) => {
   const origin = new URL(page.url()).origin
   page.setDefaultTimeout(10000)

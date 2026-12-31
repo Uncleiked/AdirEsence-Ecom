@@ -1,4 +1,6 @@
-import { sanityFetch } from "@/sanity/lib/live";
+import { pageMetadata } from "@/lib/seo";
+import { CatalogueUnavailable } from "@/components/storefront/CatalogueUnavailable";
+import { optionalContent } from "@/sanity/lib/live";
 import { STOREFRONT_QUERY } from "@/lib/sanity/queries/storefront";
 import { StorefrontHome } from "@/components/blocks/StorefrontHome";
 import {
@@ -8,8 +10,14 @@ import {
   structuredData,
 } from "@/lib/seo";
 
+export const metadata = pageMetadata(
+  "Nigerian Adire clothing and cultural wear",
+  SITE_DESCRIPTION,
+  "/",
+);
 export default async function LandingPage() {
-  const { data } = await sanityFetch({ query: STOREFRONT_QUERY });
+  const { data } = await optionalContent({ query: STOREFRONT_QUERY });
+  if (!data) return <CatalogueUnavailable />;
   return (
     <>
       <script
@@ -23,6 +31,8 @@ export default async function LandingPage() {
                 "@id": siteUrl("/#organization"),
                 name: SITE_NAME,
                 url: siteUrl(),
+                alternateName: "Adire Essence",
+                logo: siteUrl("/brand/adiressence-logo-cutout.png"),
                 description: SITE_DESCRIPTION,
               },
               {
@@ -30,6 +40,8 @@ export default async function LandingPage() {
                 "@id": siteUrl("/#website"),
                 name: SITE_NAME,
                 url: siteUrl(),
+                alternateName: "Adire Essence",
+                publisher: { "@id": siteUrl("/#organization") },
                 inLanguage: "en-NG",
               },
             ],

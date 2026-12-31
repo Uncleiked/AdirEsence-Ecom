@@ -44,19 +44,25 @@ For a **one-off shirt**, check that a second unit cannot be added once the first
 
 ## Prices and stock
 
-For custom styles enable **Offer tailoring from fabric inventory**. Set the base cut including waste, sewing, packaging and profit per piece. Enter an explicit zero for a waived fixed cost. A blank size override uses the suggested cut. A zero override disables the size.
+For custom pieces enable **Offer tailoring from fabric inventory**. Enter your base cut including waste, sewing cost, packaging cost and **Target gross margin (%)**. An explicit 0 waives a cost or selects break-even. Blank size overrides use the suggested yards. A zero cut disables that size. Old fixed profits stay in effect until you enter a percentage and save. Check the preview for every roll before switching. An old fixed profit can represent several different margins across sizes.
 
-| Sizes | Suggested cut for a 3 yd base | Fabric at ₦24,000 per 6 yd | Example sale with ₦48,000 combined sewing, packaging and profit |
-| --- | ---: | ---: | ---: |
-| S, M, L, XL | 3 yd | ₦12,000 | ₦60,000 |
-| 2XL, 3XL | 4 yd | ₦16,000 | ₦64,000 |
-| 4XL, 5XL | 5 yd | ₦20,000 | ₦68,000 |
+The fabric cost is the bundle price multiplied by the cut length and divided by the original bundle length. Round to whole naira. Add sewing and packaging to get the cost of a piece. With a 20% margin and ₦36,000 in combined sewing and packaging, the example works out as follows.
 
-The shop multiplies the bundle price by the chosen cut, divides by the original bundle length, rounds the fabric cost to whole naira, then adds the three fixed amounts. Delivery is separate. The table illustrates how to keep a ₦60,000 starting price. It does not set your business costs. A base other than 3 yd applies to every size until overridden. For a set, measure both parts together.
+| Sizes | Yards | Fabric at ₦24,000 per 6 yd | Total cost | Selling price | Gross profit |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| S, M, L, XL | 3 | ₦12,000 | ₦48,000 | ₦60,000 | ₦12,000 |
+| 2XL, 3XL | 4 | ₦16,000 | ₦52,000 | ₦65,000 | ₦13,000 |
+| 4XL, 5XL | 5 | ₦20,000 | ₦56,000 | ₦70,000 | ₦14,000 |
+
+These figures are illustrative. A base other than 3 yd applies to every size until overridden. Measure both parts of a set together. The shop divides cost by (1 − margin ÷ 100) and rounds to the nearest naira. The resulting gross margin can differ slightly from the target. A cut with a price above ₦100 million is unavailable.
+
+Gross margin is profit ÷ selling price × 100. Markup is profit ÷ cost × 100. For example, ₦10,000 ÷ 0.80 = ₦12,500. The ₦2,500 difference is 20% of the price and 25% of the cost. A 20% markup on the same cost would give a price of ₦12,000 and a 16.67% margin.
+
+Enter **Ready stock cost per piece** for finished pieces and accessories, including purchase and packing. Leave it empty when unknown. An explicit 0 means the item cost nothing. The ready cost is used for reporting and does not set the retail price.
 
 **Check capacity with the roll preview.** A 6 yd green roll can supply two L pieces, one 2XL or one 5XL. Those are alternative uses of the same cloth. Buying one 2XL leaves 2 yd, too little for another standard cut. Other styles using that roll share the balance. An order in blue leaves green untouched. Costs can change with colour.
 
-Adding to a bag checks combined demand without reserving stock. The server checks prices and stock again at payment. Verified payment consumes finished units or the selected roll once. If simultaneous orders cause a shortage, review the flagged order before promising a dispatch date. A finished item already includes its cloth and does not consume uncut stock a second time. On a costed ready-and-tailored style, a larger ready size can add the positive difference in fabric cost to its base retail price.
+Adding to a bag checks combined demand without reserving stock. The server checks prices and stock again at payment. Verified payment consumes finished units or the selected roll once. If simultaneous orders cause a shortage, review the flagged order before promising a dispatch date. A finished item already includes its cloth and does not consume uncut stock a second time. On a costed ready-and-tailored style, a larger ready size can add the positive difference between the size and base tailored prices to its base retail price.
 
 See the [measurement guide](garment-sizing-architecture.md), [store handbook](store-handbook.md) and [delivery setup](terminal-africa-setup.md).
 

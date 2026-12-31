@@ -11,9 +11,15 @@ import {
 
 interface CartSummaryProps {
   hasStockIssues?: boolean;
+  checking?: boolean;
+  unavailable?: boolean;
 }
 
-export function CartSummary({ hasStockIssues = false }: CartSummaryProps) {
+export function CartSummary({
+  hasStockIssues = false,
+  checking,
+  unavailable,
+}: CartSummaryProps) {
   const totalPrice = useTotalPrice();
   const totalItems = useTotalItems();
   const { closeCart } = useCartActions();
@@ -30,9 +36,13 @@ export function CartSummary({ hasStockIssues = false }: CartSummaryProps) {
         Delivery is calculated at checkout
       </p>
       <div className="mt-4">
-        {hasStockIssues ? (
+        {checking || hasStockIssues ? (
           <Button disabled className="w-full">
-            Resolve stock issues to checkout
+            {checking
+              ? "Checking availability…"
+              : unavailable
+                ? "Waiting for stock check"
+                : "Review bag before checkout"}
           </Button>
         ) : (
           <Button asChild className="w-full">

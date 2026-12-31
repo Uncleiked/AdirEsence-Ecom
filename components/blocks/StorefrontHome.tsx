@@ -7,12 +7,12 @@ import { ProductCard } from "@/components/app/ProductCard";
 import { MotionLink } from "@/components/storefront/MotionLink";
 import { HomeMotion, PatternRibbon } from "@/components/storefront/HomeMotion";
 import { productImage } from "@/lib/storefront";
-import type { STOREFRONT_QUERYResult } from "@/sanity.types";
+import type { STOREFRONT_QUERY_RESULT } from "@/sanity.types";
 
 export async function StorefrontHome({
   data,
 }: {
-  data: STOREFRONT_QUERYResult;
+  data: STOREFRONT_QUERY_RESULT;
 }) {
   const content = data.content;
   const curated = (content?.featuredProducts ?? []).filter(
@@ -39,7 +39,7 @@ export async function StorefrontHome({
           _id: jorts._id,
           name: jorts.name,
           slug: jorts.slug,
-          categorySlug: jorts.category?.slug || null,
+          categorySlug: jorts.category?.slug ?? "",
           image: jorts.images?.[0] || null,
           backImage: jorts.images?.[1] || null,
         }

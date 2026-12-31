@@ -15,16 +15,27 @@ import { predictTrends } from "@/lib/actions/forecast";
 import { panel, primary, field } from "@/components/admin/Operations";
 import { formatPrice } from "@/lib/utils";
 import type { dashboard } from "@/lib/commerce/insights";
+import type { AudienceReport } from "@/lib/commerce/visit-summary";
+import type { ReportPeriod } from "@/lib/commerce/report-period";
 type Report = ReturnType<typeof dashboard>;
 const trendFields = {
+  unique: "Distinct visitors",
+  signedIn: "Signed in",
+  guests: "Guests",
   total: "Sales incl. delivery",
   sales: "Orders",
-  visitors: "Visitors",
+  visitors: "Daily visits summed",
   productClicks: "Product clicks",
   adds: "Bag adds",
 };
-export function Trends({ data }: { data: Report["daily"] }) {
-  const [key, select] = useState<keyof typeof trendFields>("total");
+export function Trends({
+  data,
+  unit,
+}: {
+  data: AudienceReport["trend"];
+  unit: ReportPeriod["unit"];
+}) {
+  const [key, select] = useState<keyof typeof trendFields>("unique");
   return (
     <div className="mt-6">
       <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-white/20 pt-4">
@@ -41,7 +52,7 @@ export function Trends({ data }: { data: Report["daily"] }) {
       </div>
       <div
         className="h-56 mt-5 min-w-0"
-        aria-label={trendFields[key] + " by day"}
+        aria-label={trendFields[key] + " by " + unit}
       >
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
           <AreaChart
@@ -58,7 +69,13 @@ export function Trends({ data }: { data: Report["daily"] }) {
             <XAxis
               dataKey="day"
               minTickGap={24}
-              tickFormatter={(v) => String(v).slice(5)}
+              tickFormatter={(v) =>
+                unit === "year"
+                  ? String(v).slice(0, 4)
+                  : unit === "month"
+                    ? String(v).slice(0, 7)
+                    : String(v).slice(5)
+              }
               axisLine={false}
               tickLine={false}
               tick={{ fill: "#d1fae5", fontSize: 11 }}
@@ -75,6 +92,12 @@ export function Trends({ data }: { data: Report["daily"] }) {
               tick={{ fill: "#d1fae5", fontSize: 11 }}
             />
             <Tooltip
+              labelFormatter={(label) => {
+                const point = data.find((row) => row.day === String(label));
+                return point && point.day !== point.end
+                  ? point.day + " – " + point.end
+                  : String(label);
+              }}
               contentStyle={{
                 borderRadius: 12,
                 color: "#022c22",
@@ -92,6 +115,7 @@ export function Trends({ data }: { data: Report["daily"] }) {
               name={trendFields[key]}
               dataKey={key}
               stroke="#a7f3d0"
+              dot={data.length === 1 ? { r: 5, fill: "#a7f3d0" } : false}
               strokeWidth={2.5}
               fill="url(#ae-trend)"
               isAnimationActive={false}
@@ -106,7 +130,7 @@ export function Outlook({
   days,
   forecast,
 }: {
-  days: number;
+  days: string;
   forecast: Report["forecast"];
 }) {
   const [busy, start] = useTransition();

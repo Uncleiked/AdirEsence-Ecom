@@ -2,12 +2,12 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { ProductCard } from "./ProductCard";
 import { MotionLink } from "@/components/storefront/MotionLink";
-import type { FILTER_PRODUCTS_BY_NAME_QUERYResult } from "@/sanity.types";
+import type { FILTER_PRODUCTS_BY_NAME_QUERY_RESULT } from "@/sanity.types";
 export function ProductGrid({
   products,
   overview,
 }: {
-  products: FILTER_PRODUCTS_BY_NAME_QUERYResult;
+  products: FILTER_PRODUCTS_BY_NAME_QUERY_RESULT;
   overview?: boolean;
 }) {
   if (!products.length)

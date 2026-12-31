@@ -1,4 +1,5 @@
 import "server-only";
+import { unstable_rethrow } from "next/navigation";
 import { garmentPolicy } from "./garment-policy";
 import { createHash } from "node:crypto";
 import { FABRIC_MATERIALS_QUERY } from "@/lib/sanity/queries/fabrics";
@@ -12,7 +13,10 @@ import {
   type FabricProduct,
 } from "@/lib/customization/fabrics";
 // Keep margins and supplier prices off public catalogue documents. Writes share the parent revision guard.
-export function costDocument(source: string, fields: Partial<Style & Bundle>) {
+export function costDocument(
+  source: string,
+  fields: Partial<Style & Bundle & { readyUnitCost: number | null }>,
+) {
   return {
     _type: "pieceCost",
     _id: "cost." + createHash("sha256").update(source).digest("hex"),
@@ -20,26 +24,29 @@ export function costDocument(source: string, fields: Partial<Style & Bundle>) {
     ...fields,
   };
 }
-export async function costSheet(ids: string[]) {
+export async function costSheet(ids: string[], signal?: AbortSignal) {
   const rows = await writeClient.fetch<
-    ({ source: string } & Partial<Style & Bundle>)[]
+    ({ source: string } & Partial<
+      Style & Bundle & { readyUnitCost: number | null }
+    >)[]
   >(
-    '*[_type=="pieceCost" && source in $ids]{source,yards,cuts,tailoring,packaging,profit,bundleYards,bundlePrice}',
+    '*[_type=="pieceCost" && source in $ids]{source,yards,cuts,tailoring,packaging,profit,marginPercent,readyUnitCost,bundleYards,bundlePrice}',
     { ids: [...new Set(ids)] },
-    { cache: "no-store" },
+    { cache: "no-store", signal },
   );
   return new Map(rows.map((r) => [r.source, r]));
 }
 export async function pricedOptions(
   product: FabricProduct,
   materials: FabricMaterial[],
+  signal?: AbortSignal,
 ) {
   if (!product.customizationEnabled) return [];
   const matching = materials.filter((m) => materialAllowed(product, m));
   const costs =
     !matching.length || garmentPolicy(product.category).accessory
       ? new Map()
-      : await costSheet([product._id, ...matching.map((m) => m._id)]);
+      : await costSheet([product._id, ...matching.map((m) => m._id)], signal);
   return priceMaterials(product, matching, costs);
 }
 
@@ -81,14 +88,18 @@ export async function collectionFabrics(products: FabricProduct[]) {
   );
   if (!styles.length) return () => [];
   try {
+    const signal = AbortSignal.timeout(4000);
     const materials = await client.fetch<FabricMaterial[]>(
       FABRIC_MATERIALS_QUERY,
       {},
-      { cache: "no-store", stega: false },
+      { cache: "no-store", stega: false, signal },
     );
     const priced = styles.filter((p) => !garmentPolicy(p.category).accessory);
     const costs = priced.length
-      ? await costSheet([...priced, ...materials].map((m) => m._id))
+      ? await costSheet(
+          [...priced, ...materials].map((m) => m._id),
+          signal,
+        )
       : new Map();
     return (p: FabricProduct) =>
       p.customizationEnabled
@@ -98,10 +109,12 @@ export async function collectionFabrics(products: FabricProduct[]) {
             costs,
           )
         : [];
-  } catch {
+  } catch (error) {
+    // Next uses a control-flow exception when a request needs fresh prices.
+    unstable_rethrow(error);
     // The catalogue can still offer finished units. The detail page retries
     // measured stock through /api/fabrics, and checkout verifies every price.
-    console.error("Unable to load fabric balances for collection prices.");
+    console.warn("Unable to load fabric balances for collection prices.");
     return () => [];
   }
 }

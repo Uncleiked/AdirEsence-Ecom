@@ -27,12 +27,12 @@ export function terminalReady() {
   );
 }
 export const profileId = () => "operations.terminal." + terminalMode();
-export async function shippingSettings() {
+export async function shippingSettings(signal?: AbortSignal) {
   const doc = await writeClient.getDocument<{
     config: unknown;
     hook?: string;
     enabled?: boolean;
-  }>(profileId());
+  }>(profileId(), { signal });
   if (!doc) return null;
   return {
     rev: doc._rev,
@@ -42,11 +42,11 @@ export async function shippingSettings() {
   };
 }
 // Connecting the account leaves existing store rates active until staff explicitly switch checkout.
-export async function courierCheckout() {
+export async function courierCheckout(signal?: AbortSignal) {
   const mode = terminalMode();
   if (mode === "off") return false;
   if (mode === "invalid") return true;
-  return (await shippingSettings())?.enabled === true;
+  return (await shippingSettings(signal))?.enabled === true;
 }
 export async function terminal(path: string, body?: unknown): Promise<unknown> {
   const mode = terminalMode();

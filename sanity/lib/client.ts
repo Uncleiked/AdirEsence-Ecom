@@ -1,3 +1,4 @@
+import "server-only";
 import { createClient } from "next-sanity";
 import dns from "node:dns";
 

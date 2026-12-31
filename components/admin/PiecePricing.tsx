@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import {
-  customCut,
+  pricedCut,
   suggestedYards,
   type Style,
   type Bundle,
@@ -25,14 +25,14 @@ export function PiecePricing({
   const [active, toggle] = useState(enabled);
   const [idx, pick] = useState(0);
   const [s, edit] = useState(initial);
-  const fields = ["yards", "tailoring", "packaging", "profit"] as const;
+  const fields = ["yards", "tailoring", "packaging", "marginPercent"] as const;
   const started =
     fields.some((k) => s[k] != null) ||
     !!Object.keys(s.cuts ?? {}).length ||
     initial.tailoring != null;
   const choice = options[idx] ? idx : 0;
-  const base = customCut(s, options[choice]);
-  const fixed = (s.profit ?? 0) + (s.tailoring ?? 0) + (s.packaging ?? 0);
+  const base = pricedCut(s, options[choice]);
+  const legacy = initial.profit != null && initial.marginPercent == null;
   return (
     <fieldset className="min-w-0 space-y-3 border-y py-5">
       <legend className="font-semibold">Fabric pricing</legend>
@@ -60,18 +60,21 @@ export function PiecePricing({
                 "Base cut (yd)",
                 "Sewing (₦)",
                 "Packaging (₦)",
-                "Profit per piece (₦)",
+                "Target gross margin (%)",
               ][i]
             }
             <Input
               name={k}
               disabled={!active}
-              required={active && started}
+              required={active && started && !(legacy && i === 3)}
               type="number"
               min={i ? 0 : 0.01}
-              max={i ? 100000000 : 21.87}
-              step={i ? 1 : 0.01}
-              defaultValue={initial[k]}
+              max={i === 3 ? 99.99 : i ? 100000000 : 21.87}
+              step={i === 3 || !i ? 0.01 : 1}
+              placeholder={
+                i === 3 && legacy ? "Keep existing pricing" : undefined
+              }
+              defaultValue={initial[k] ?? ""}
               onChange={(e) =>
                 edit({
                   ...s,
@@ -84,6 +87,43 @@ export function PiecePricing({
       </div>
       {active && (
         <div className="space-y-4">
+          <div className="rounded-lg bg-emerald-50 p-4 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-50 text-sm space-y-2">
+            {legacy && s.marginPercent == null && (
+              <p>
+                Current pricing adds {formatPrice(initial.profit!)} per piece.
+                Enter a margin to replace this amount across sizes and colours.
+              </p>
+            )}
+            <p className="font-medium" aria-live="polite">
+              {base ? (
+                <>
+                  Base cut · {formatPrice(base.unitCost)} cost →{" "}
+                  {formatPrice(base.price)} selling price
+                  <br />
+                  {formatPrice(base.profitNaira)} gross profit ·{" "}
+                  {base.margin.toFixed(2)}% margin · {base.markup.toFixed(2)}%
+                  markup
+                </>
+              ) : (
+                "Choose a priced fabric and enter costs to see profit."
+              )}
+            </p>
+            <details>
+              <summary className="cursor-pointer underline underline-offset-4">
+                How margin and markup work
+              </summary>
+              <p className="mt-2">
+                Cost includes fabric, sewing and packaging. Gross profit is
+                selling price minus cost. Margin divides profit by selling
+                price. Markup divides it by cost. Multiply either ratio by 100
+                for a percentage.
+              </p>
+              <p>
+                At 20% margin, ₦10,000 ÷ 0.80 gives ₦12,500. The ₦2,500 profit
+                is a 25% markup. Each cut rounds to the nearest naira.
+              </p>
+            </details>
+          </div>
           <h3 className="font-semibold">Cuts by size</h3>
           <p className="text-sm text-muted-foreground">
             Leave a cut blank to use its suggested yards. For a 3 yd base, 2XL
@@ -124,7 +164,7 @@ export function PiecePricing({
                 {ALPHA_SIZES.map((size) => {
                   const key = sizeKey(size);
                   const value = s.cuts?.[key];
-                  const cut = customCut(s, options[choice], undefined, size);
+                  const cut = pricedCut(s, options[choice], undefined, size);
                   const roll = options[choice];
                   const possible =
                     cut && roll
@@ -162,7 +202,7 @@ export function PiecePricing({
                         />
                       </td>
                       <td className="px-1">
-                        {cut ? formatPrice(cut.price - fixed) : "—"}
+                        {cut ? formatPrice(cut.fabricCost) : "—"}
                         {possible != null && (
                           <span className="block text-xs text-muted-foreground">
                             {possible} {possible === 1 ? "cut" : "cuts"} left
@@ -170,11 +210,19 @@ export function PiecePricing({
                         )}
                       </td>
                       <td className="px-2 font-medium">
-                        {cut
-                          ? formatPrice(cut.price)
-                          : value === 0
-                            ? "Off"
-                            : "—"}
+                        {cut ? (
+                          <>
+                            {formatPrice(cut.price)}
+                            <span className="block text-xs text-muted-foreground">
+                              {formatPrice(cut.profitNaira)} profit ·{" "}
+                              {cut.margin.toFixed(1)}%
+                            </span>
+                          </>
+                        ) : value === 0 ? (
+                          "Off"
+                        ) : (
+                          "—"
+                        )}
                       </td>
                     </tr>
                   );

@@ -1,6 +1,5 @@
 // Playwright CLI smoke test on a local shop. The two existing shirt images stand
 // in for tagged colour photos only in this browser. No catalogue writes or payments.
-// eslint-disable-next-line @typescript-eslint/no-unused-expressions -- The CLI evaluates the expression.
 async (page) => {
   const origin = new URL(page.url()).origin
   if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin))

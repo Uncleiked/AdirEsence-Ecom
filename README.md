@@ -4,7 +4,7 @@ A Next.js storefront for Adire clothing, with Sanity content, GSAP motion, Clerk
 
 ## Run locally
 
-Use Node.js 22.18+ or 24+, then run:
+Use Node.js 24 or at least 22.21. Install from the lockfile and run the development server.
 
 ```powershell
 npm.cmd ci
@@ -23,6 +23,8 @@ npm.cmd ci --prefer-offline --maxsockets=5 --fetch-retries=5
 
 Review the [launch checklist](docs/launch-checklist.md) for shirt photos, counts, corsets and deployment. Start with the [store handbook](docs/store-handbook.md). Use `/admin` for products, colour balances, costing, orders, dispatch and team access. Use `/studio` for the homepage, catalogue, photographs, category slugs, product facts, care, policies, search previews and site settings.
 
+- [Google and AI search setup, 30,000 planning questions and visitor reporting](docs/search-visibility.md)
+- [Security review and deployment checks](security_best_practices_report.md)
 - [Set up a style and price each cut](docs/colour-and-pattern-customization.md)
 - [Sizes, fit and height by category](docs/garment-sizing-architecture.md)
 - [Payment, privacy and operational checks](docs/commerce-operations.md)
@@ -30,20 +32,18 @@ Review the [launch checklist](docs/launch-checklist.md) for shirt photos, counts
 
 ## Public pages
 
-Home, `/shop`, product pages, `/about`, `/contact`, `/size-guide`, `/faq`, `/shipping-returns`, `/privacy`, `/terms`, and device-local `/wishlist`. Account and payment routes retain their existing authentication and checkout behavior.
+Home, `/adire`, `/shop`, product pages, `/about`, `/contact`, `/size-guide`, `/faq`, `/shipping-returns`, `/privacy`, `/terms`, and device-local `/wishlist`. Account and payment routes retain their existing authentication and checkout behavior.
 
 Sanity provides responsive product images. WebGL textures use a cached image endpoint on the storefront's own origin. Body and display fonts are self-hosted, with their licenses in `public/fonts/`.
 
 ## Validation
 
 ```powershell
-npm.cmd run typecheck
-npm.cmd run test:operations
-npm.cmd run test:security
-npm.cmd run test:ai
-npm.cmd run test:storefront
-npm.cmd run test:fabrics
 npm.cmd run typegen
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd test
+npm.cmd audit --omit=dev
 npm.cmd run build
 ```
 

@@ -1,6 +1,8 @@
 "use server";
 
-import { costDocument } from "@/lib/commerce/costs";
+import { FormInputError } from "@/lib/commerce/action-feedback";
+import { checkoutAddressSchema } from "@/lib/validation/checkout";
+import { costDocument, costSheet } from "@/lib/commerce/costs";
 import { styleFromForm, cutCm } from "@/lib/commerce/pricing";
 import { ALPHA_SIZES } from "@/lib/sizing/garment-sizing";
 import {
@@ -22,7 +24,7 @@ const SANITY_ARRAY_KEY_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
 
 function assertDocumentId(id: string) {
   if (!SANITY_DOCUMENT_ID_PATTERN.test(id)) {
-    throw new Error("Invalid Sanity document ID");
+    throw new FormInputError("Invalid Sanity document ID");
   }
 }
 
@@ -32,163 +34,27 @@ function formText(formData: FormData, name: string): string {
 }
 
 function formNumber(formData: FormData, name: string): number {
-  const value = Number(formText(formData, name));
-  return Number.isFinite(value) ? value : 0;
+  return Number(formText(formData, name));
 }
 
-export async function updateProductStock(id: string, newStock: number) {
-  await requireAdminAccess();
-
-  try {
-    await writeClient.patch(id).set({ stock: newStock }).commit();
-    revalidatePath("/admin/inventory");
-    revalidatePath(`/admin/inventory/${id}`);
-    revalidatePath("/admin");
-    return { success: true };
-  } catch (error) {
-    console.error("Failed to update stock:", error);
-    return { success: false, error: "Failed to update stock" };
-  }
+async function productPhoto(form: FormData) {
+  const file = form.get("image");
+  if (!(file instanceof File) || file.size === 0 || file.size > 8 * 1024 * 1024)
+    throw new FormInputError("Choose a JPG, PNG or WebP photo up to 8 MB.");
+  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const starts = (pattern: number[], offset = 0) =>
+    pattern.every((b, i) => bytes[offset + i] === b);
+  if (!(
+    (file.type === "image/jpeg" && starts([255, 216, 255])) ||
+    (file.type === "image/png" && starts([137, 80, 78, 71, 13, 10, 26, 10])) ||
+    (file.type === "image/webp" &&
+      starts([82, 73, 70, 70]) &&
+      starts([87, 69, 66, 80], 8))
+  ))
+    throw new FormInputError("Choose a valid JPG, PNG or WebP photo.");
+  return file;
 }
 
-export async function updateProductPrice(id: string, newPrice: number) {
-  await requireAdminAccess();
-
-  try {
-    await writeClient.patch(id).set({ price: newPrice }).commit();
-    revalidatePath("/admin/inventory");
-    revalidatePath(`/admin/inventory/${id}`);
-    return { success: true };
-  } catch (error) {
-    console.error("Failed to update price:", error);
-    return { success: false, error: "Failed to update price" };
-  }
-}
-
-export async function toggleProductFeatured(id: string, isFeatured: boolean) {
-  await requireAdminAccess();
-
-  try {
-    await writeClient.patch(id).set({ featured: isFeatured }).commit();
-    revalidatePath("/admin/inventory");
-    revalidatePath(`/admin/inventory/${id}`);
-    return { success: true };
-  } catch (error) {
-    console.error("Failed to toggle featured status:", error);
-    return { success: false, error: "Failed to toggle featured status" };
-  }
-}
-
-export async function updateProductBase(
-  id: string,
-  data: Record<string, unknown>,
-) {
-  await requireAdminAccess();
-
-  try {
-    if (id === "new") {
-      // New products start hidden until their category and fabric are verified.
-      const newDoc = {
-        ...data,
-        _type: "product",
-        catalogVisible: false,
-      };
-      const result = await writeClient.create(newDoc);
-      revalidatePath("/admin/inventory");
-      return { success: true, id: result._id };
-    }
-
-    // Update existing product
-    await writeClient.patch(id).set(data).commit();
-    revalidatePath("/admin/inventory");
-    revalidatePath(`/admin/inventory/${id}`);
-    return { success: true };
-  } catch (error) {
-    console.error("Failed to update product:", error);
-    return { success: false, error: "Failed to update product" };
-  }
-}
-
-export async function updateProductImages(id: string, images: unknown[]) {
-  await requireAdminAccess();
-
-  try {
-    if (id === "new") return { success: true }; // Handled by create
-    await writeClient.patch(id).set({ images }).commit();
-    revalidatePath(`/admin/inventory/${id}`);
-    return { success: true };
-  } catch (error) {
-    console.error("Failed to update product images:", error);
-    return { success: false, error: "Failed to update product images" };
-  }
-}
-
-export async function deleteProduct(id: string) {
-  await requireAdminAccess();
-
-  try {
-    await writeClient.delete(id);
-    revalidatePath("/admin/inventory");
-    revalidatePath("/admin");
-    return { success: true };
-  } catch (error) {
-    console.error("Failed to delete product:", error);
-    return { success: false, error: "Failed to delete product" };
-  }
-}
-
-export async function updateCustomerAddress(
-  customerId: string,
-  newAddress: {
-    line1?: string;
-    line2?: string;
-    city?: string;
-    postcode?: string;
-    country?: string;
-  },
-) {
-  await requireAdminAccess();
-
-  try {
-    await writeClient
-      .patch(customerId)
-      .set({
-        "address.line1": newAddress.line1,
-        "address.line2": newAddress.line2,
-        "address.city": newAddress.city,
-        "address.postcode": newAddress.postcode,
-        "address.country": newAddress.country,
-      })
-      .commit();
-    revalidatePath("/admin/orders"); // Will revalidate any order viewing this customer
-    return { success: true };
-  } catch (error) {
-    console.error("Failed to update customer address:", error);
-    return { success: false, error: "Failed to update customer address" };
-  }
-}
-
-export async function uploadImage(formData: FormData) {
-  await requireAdminAccess();
-
-  try {
-    const file = formData.get("file") as File;
-    if (!file) throw new Error("No file provided");
-
-    const asset = await writeClient.assets.upload("image", file, {
-      filename: file.name,
-    });
-    return { success: true, asset };
-  } catch (error) {
-    console.error("Upload failed:", error);
-    return { success: false, error: "Upload failed" };
-  }
-}
-
-/**
- * Form-oriented admin actions. These keep the Sanity write token on the
- * server and are the mutation boundary for the Clerk-authenticated dashboard.
- */
 export async function createProductAndRedirect() {
   await requireAdminAccess();
 
@@ -212,7 +78,7 @@ export async function createProductAndRedirect() {
 function sizeInPhoto(form: FormData, field: string) {
   const size = formText(form, field);
   if (size && !ALPHA_SIZES.some((s) => s === size))
-    throw Error("Choose a photo size from S to 5XL.");
+    throw new FormInputError("Choose a photo size from S to 5XL.");
   return size || null;
 }
 type ProductImage = {
@@ -235,11 +101,14 @@ async function taggedImages(
     const colourKey = "photoMaterial." + image._key;
     const sizeKey = "photoSize." + image._key;
     if (!form.has(colourKey))
-      throw Error("Check the colour for each photo and save again.");
+      throw new FormInputError(
+        "Check the colour for each photo and save again.",
+      );
     const tag = formText(form, colourKey);
     const id = tag === originalId ? "" : tag;
     if (id) {
-      if (!i) throw Error("Use the main colour for the first photo.");
+      if (!i)
+        throw new FormInputError("Use the main colour for the first photo.");
       assertDocumentId(id);
       ids.add(id);
     }
@@ -256,7 +125,7 @@ async function taggedImages(
       { cache: "no-store" },
     );
     if (count !== ids.size)
-      throw Error("Choose photo colours of the listed fabric.");
+      throw new FormInputError("Choose photo colours of the listed fabric.");
   }
   return updated;
 }
@@ -294,7 +163,7 @@ export async function saveProductFromForm(id: string, formData: FormData) {
     !colourModes.some((m) => m === colourMode) ||
     (fitProfile && !fitProfiles.some((f) => f === fitProfile))
   )
-    throw Error("Check the design and fit options.");
+    throw new FormInputError("Check the design and fit options.");
   const sizes = ALPHA_SIZES.filter((s) => formData.has("offer" + s));
   const sizeStock = Object.fromEntries(
     ALPHA_SIZES.map((s) => [
@@ -311,11 +180,30 @@ export async function saveProductFromForm(id: string, formData: FormData) {
     "tailoring",
     "packaging",
     "profit",
+    "marginPercent",
     ...ALPHA_SIZES.map((s) => "cut" + s),
   ].some((k) => formText(formData, k) !== "");
+  const readyCost = formText(formData, "readyUnitCost")
+    ? formNumber(formData, "readyUnitCost")
+    : null;
+  if (
+    readyCost != null &&
+    (!Number.isSafeInteger(readyCost) ||
+      readyCost < 0 ||
+      readyCost > 100_000_000)
+  )
+    throw new FormInputError("Enter a valid whole-naira cost for ready stock.");
+  const previous =
+    formData.has("readyUnitCost") ||
+    (formData.has("marginPercent") && !formText(formData, "marginPercent"))
+      ? (await costSheet([id])).get(id)
+      : undefined;
   const style =
     !policy.accessory && enabled && hasCosts
-      ? styleFromForm(formData)
+      ? styleFromForm(
+          formData,
+          previous?.marginPercent == null ? previous?.profit : undefined,
+        )
       : undefined;
   const source = policy.shirt
     ? "unlink"
@@ -323,7 +211,7 @@ export async function saveProductFromForm(id: string, formData: FormData) {
   const publish = formData.has("catalogVisible");
   const sampleSize = sizeInPhoto(formData, "sampleSize");
   if (publish && !policy.shirt && (!source || source === "unlink"))
-    throw Error(
+    throw new FormInputError(
       "Select the fabric and colour in the main photo before publishing.",
     );
   let photo = {};
@@ -350,7 +238,7 @@ export async function saveProductFromForm(id: string, formData: FormData) {
       !material.colorName ||
       !/^#[a-f0-9]{6}$/i.test(material.colorHex)
     )
-      throw Error("Choose an active fabric and colour.");
+      throw new FormInputError("Choose an active fabric and colour.");
     patternId = material.patternId;
     photo = {
       originalMaterial: { _type: "reference", _ref: source },
@@ -363,9 +251,11 @@ export async function saveProductFromForm(id: string, formData: FormData) {
   if (
     policy.accessory &&
     enabled &&
-    (accessoryYards < 0.11 || accessoryYards > 21.87)
+    (!Number.isFinite(accessoryYards) ||
+      accessoryYards < 0.11 ||
+      accessoryYards > 21.87)
   )
-    throw Error(
+    throw new FormInputError(
       "Enter the yardage for one accessory or turn off fabric inventory.",
     );
   const meters =
@@ -382,22 +272,24 @@ export async function saveProductFromForm(id: string, formData: FormData) {
     mass > 50000 ||
     (hs && !/^\d{4}(\d{2})?$/.test(hs))
   )
-    throw Error("Check the shipping weight and customs code");
+    throw new FormInputError("Check the shipping weight and customs code");
 
+  if (publish && !policy.accessory && !policy.madeToOrder && !sizes.length)
+    throw new FormInputError("Select at least one size before publishing.");
   const rev = formText(formData, "revision");
   if (
     !rev ||
-    (publish && !policy.accessory && !policy.madeToOrder && !sizes.length) ||
     ![stock, ...Object.values(sizeStock)].every(
       (n) => Number.isInteger(n) && n >= 0 && n <= 100000,
     ) ||
     meters < 0 ||
     meters > 20 ||
-    !Number.isInteger(price)
+    !Number.isInteger(price) ||
+    price > 100_000_000
   )
-    throw Error("Invalid stock, consumption or price");
+    throw new FormInputError("Invalid stock, consumption or price");
   if ((publish || categoryId) && !category?.slug)
-    throw Error("Choose a category.");
+    throw new FormInputError("Choose a category.");
   const current = await writeClient.getDocument<{
     _type: string;
     catalogVisible?: boolean;
@@ -408,14 +300,21 @@ export async function saveProductFromForm(id: string, formData: FormData) {
     category?: { _ref: string };
     color?: string;
   }>(id);
-  if (current?._type !== "product") throw Error("Product unavailable.");
+  if (current?._type !== "product")
+    throw new FormInputError("Product unavailable.");
+  if (current._rev !== rev)
+    throw new FormInputError(
+      "This product changed. Copy your edits, then reload to check its latest prices and stock.",
+    );
   if (
     publish &&
     (current.catalogVisible === false || policy.shirt) &&
     !policy.accessory &&
     !sampleSize
   ) {
-    throw Error("Select the size in the main photo before publishing.");
+    throw new FormInputError(
+      "Select the size in the main photo before publishing.",
+    );
   }
   // Hiding an uncounted legacy shirt must preserve its old total for the stocktake.
   const pendingCount =
@@ -427,7 +326,7 @@ export async function saveProductFromForm(id: string, formData: FormData) {
       categoryId !== current.category?._ref ||
       color !== current.color)
   )
-    throw Error(
+    throw new FormInputError(
       "Each shirt colour keeps its original category and colour. Add a new colour instead.",
     );
   if (
@@ -439,7 +338,9 @@ export async function saveProductFromForm(id: string, formData: FormData) {
       { cache: "no-store" },
     ))
   )
-    throw Error("Keep the original shirt in the same category as its colours.");
+    throw new FormInputError(
+      "Keep the original shirt in the same category as its colours.",
+    );
   if (
     policy.shirt &&
     !current.shirtOriginal &&
@@ -451,20 +352,21 @@ export async function saveProductFromForm(id: string, formData: FormData) {
       { cache: "no-store" },
     ))
   )
-    throw Error(
+    throw new FormInputError(
       "This colour already has a shirt listing. Edit that listing instead.",
     );
   if (policy.shirt && publish) {
     const issue = shirtStockIssue({ stock, sizeStock, availableSizes: sizes });
-    if (issue) throw Error(issue);
+    if (issue) throw new FormInputError(issue);
     if (
       !current.images?.[0]?.asset?._ref ||
       current.images.some((image) => image.photoMaterial?._ref)
     )
-      throw Error(
+      throw new FormInputError(
         "Upload photos of this colour only and remove any photos tagged to another fabric.",
       );
-    if (!price) throw Error("Enter a retail price for this shirt.");
+    if (!price)
+      throw new FormInputError("Enter a retail price for this shirt.");
     if (
       current.shirtOriginal &&
       (await writeClient.fetch<boolean>(
@@ -473,7 +375,7 @@ export async function saveProductFromForm(id: string, formData: FormData) {
         { cache: "no-store" },
       ))
     )
-      throw Error(
+      throw new FormInputError(
         "Use the photo of this colour, separate from the original shirt.",
       );
   }
@@ -482,8 +384,10 @@ export async function saveProductFromForm(id: string, formData: FormData) {
       ? await taggedImages(current.images, formData, patternId, source)
       : undefined;
 
-  if (!name || !slug || price < 0) {
-    throw new Error("Name, slug and a non-negative price are required");
+  if (!name || name.length > 200 || !slug || slug.length > 200 || price < 0) {
+    throw new FormInputError(
+      "Use a name and slug up to 200 characters and a non-negative price.",
+    );
   }
 
   const tx = writeClient.transaction();
@@ -511,7 +415,7 @@ export async function saveProductFromForm(id: string, formData: FormData) {
         formData.has("openOrders") &&
         !perSize,
       customizationEnabled: enabled,
-      ...(enabled ? { fabricRequiredMeters: meters || null } : {}),
+      ...(enabled && meters ? { fabricRequiredMeters: meters } : {}),
       slug: { _type: "slug", current: slug },
       description: formText(formData, "description"),
       price: price || null,
@@ -520,18 +424,35 @@ export async function saveProductFromForm(id: string, formData: FormData) {
         formText(formData, "material") || (policy.shirt ? "cotton" : null),
       color: color || (policy.shirt ? "multicolour" : null),
       ...photo,
-      dimensions: formText(formData, "dimensions"),
+      ...(formData.has("dimensions")
+        ? { dimensions: formText(formData, "dimensions") }
+        : {}),
       featured: formData.get("featured") === "on",
       sizeAndFit: formText(formData, "sizeAndFit"),
     }),
   );
-  if (style) tx.createOrReplace(costDocument(id, style));
+  if (
+    style ||
+    (formData.has("readyUnitCost") &&
+      (readyCost != null || previous?.readyUnitCost != null))
+  ) {
+    tx.createOrReplace(
+      costDocument(id, {
+        ...(style ?? previous),
+        readyUnitCost: formData.has("readyUnitCost")
+          ? readyCost
+          : (previous?.readyUnitCost ?? null),
+      }),
+    );
+  }
   await tx.commit({ visibility: "sync" });
 
   revalidatePath("/admin");
   revalidatePath("/admin/inventory");
   revalidatePath(`/admin/inventory/${id}`);
   revalidatePath(`/shop/products/${slug}`);
+  revalidatePath("/insights");
+  revalidatePath("/sitemap.xml");
   revalidatePath("/shop");
 }
 
@@ -545,7 +466,9 @@ export async function deleteProductAndRedirect(id: string, form: FormData) {
     doc?._type !== "product" ||
     doc._rev !== formText(form, "revision")
   )
-    throw Error("Check the product revision and confirm deletion.");
+    throw new FormInputError(
+      "Check the product revision and confirm deletion.",
+    );
   await writeClient.delete(id);
   revalidatePath("/admin");
   revalidatePath("/admin/inventory");
@@ -597,7 +520,7 @@ export async function createShirtColour(id: string, form: FormData) {
     !garmentPolicy({ slug: source.categorySlug }).shirt ||
     source.shirtOriginalId
   )
-    throw Error(
+    throw new FormInputError(
       "Open the latest version of the original shirt to add a colour.",
     );
   if (
@@ -609,20 +532,15 @@ export async function createShirtColour(id: string, form: FormData) {
     count < 0 ||
     count > 100000
   )
-    throw Error("Choose an unused shirt colour, a size and the quantity.");
-  const file = form.get("image");
-  if (
-    !(file instanceof File) ||
-    !file.size ||
-    !/^image\/(png|webp|jpeg)$/.test(file.type) ||
-    file.size > 8 * 1024 * 1024
-  )
-    throw Error("Upload a JPG, PNG or WebP photo of this colour up to 8 MB.");
+    throw new FormInputError(
+      "Choose an unused shirt colour, a size and the quantity.",
+    );
+  const file = await productPhoto(form);
   const asset = await writeClient.assets.upload("image", file, {
     filename: file.name,
   });
   if (source.photos?.includes(asset._id))
-    throw Error("Use a new photo of this colour.");
+    throw new FormInputError("Use a new photo of this colour.");
   const key = crypto.randomUUID();
   const name = source.name + " · " + colour.label;
   const slug = source.slug + "-" + colour.value + "-" + key.slice(0, 8);
@@ -674,20 +592,16 @@ export async function uploadProductImage(id: string, formData: FormData) {
   await requireAdminAccess();
   assertDocumentId(id);
 
-  const file = formData.get("image");
-  if (!(file instanceof File) || file.size === 0) return;
-  if (!file.type.startsWith("image/")) {
-    throw new Error("Only image files can be uploaded");
-  }
-  if (file.size > 8 * 1024 * 1024) {
-    throw new Error("Images must be 8 MB or smaller");
-  }
-
+  const file = await productPhoto(formData);
+  const target = await writeClient.getDocument(id);
+  if (target?._type !== "product" || !target._rev)
+    throw new FormInputError("Product unavailable.");
   const asset = await writeClient.assets.upload("image", file, {
     filename: file.name,
   });
   await writeClient
     .patch(id)
+    .ifRevisionId(target._rev)
     .setIfMissing({ images: [] })
     .append("images", [
       {
@@ -706,7 +620,7 @@ export async function removeProductImage(id: string, imageKey: string) {
   await requireAdminAccess();
   assertDocumentId(id);
   if (!SANITY_ARRAY_KEY_PATTERN.test(imageKey)) {
-    throw new Error("Invalid image key");
+    throw new FormInputError("Invalid image key");
   }
 
   const product = await writeClient.fetch<{
@@ -720,13 +634,13 @@ export async function removeProductImage(id: string, imageKey: string) {
     { cache: "no-store" },
   );
   if (!product?.keys?.includes(imageKey))
-    throw Error("Reload to check the photos.");
+    throw new FormInputError("Reload to check the photos.");
   if (
     product.visible &&
     garmentPolicy({ slug: product.slug }).shirt &&
     product.keys.length === 1
   )
-    throw Error("Hide this colour or upload its new photo first.");
+    throw new FormInputError("Hide this colour or upload its new photo first.");
   await writeClient
     .patch(id)
     .ifRevisionId(product._rev)
@@ -747,20 +661,40 @@ export async function updateOrderAddressFromForm(
     terminalShipmentId?: string;
   }>(id);
   if (current?._type !== "order" || current.terminalShipmentId)
-    throw Error("Address cannot be changed after booking.");
+    throw new FormInputError("Address cannot be changed after booking.");
+  if (!current._rev || current._rev !== formText(formData, "rev"))
+    throw new FormInputError(
+      "Order changed. Reload before editing the address.",
+    );
+  const address = checkoutAddressSchema
+    .omit({ email: true, dropoff: true })
+    .parse(
+      Object.fromEntries(
+        [
+          "name",
+          "line1",
+          "line2",
+          "city",
+          "state",
+          "postcode",
+          "country",
+          "phone",
+        ].map((k) => [k, formText(formData, k)]),
+      ),
+    );
   await writeClient
     .patch(id)
     .ifRevisionId(formText(formData, "rev"))
     .unset(["address.dropoff"])
     .set({
-      "address.name": formText(formData, "name"),
-      "address.line1": formText(formData, "line1"),
-      "address.line2": formText(formData, "line2"),
-      "address.city": formText(formData, "city"),
-      "address.state": formText(formData, "state"),
-      "address.postcode": formText(formData, "postcode"),
-      "address.country": formText(formData, "country"),
-      "address.phone": formText(formData, "phone"),
+      "address.name": address.name,
+      "address.line1": address.line1,
+      "address.line2": address.line2,
+      "address.city": address.city,
+      "address.state": address.state,
+      "address.postcode": address.postcode,
+      "address.country": address.country,
+      "address.phone": address.phone,
     })
     .commit();
 

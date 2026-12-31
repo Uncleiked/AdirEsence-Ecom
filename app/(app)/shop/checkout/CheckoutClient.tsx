@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ShoppingBag,
-  AlertTriangle,
   Loader2,
   CreditCard,
   CheckCircle,
@@ -19,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { formatPrice } from "@/lib/utils";
 import { useCartItems, useTotalPrice } from "@/lib/store/cart-store-provider";
+import { StockNotice } from "@/components/app/StockNotice";
 import { useCartStock } from "@/lib/hooks/useCartStock";
 import { createCheckoutSession } from "@/lib/actions/checkout";
 import { ProductSizingDetails } from "@/components/app/ProductSizingDetails";
@@ -38,7 +38,8 @@ export function CheckoutClient({
   const router = useRouter();
   const items = useCartItems();
   const subtotal = useTotalPrice();
-  const { isLoading: isStockLoading, hasStockIssues } = useCartStock(items);
+  const stock = useCartStock(items);
+  const { isLoading: isStockLoading, hasStockIssues } = stock;
   const [isPending, startTransition] = useTransition();
 
   // Form State
@@ -172,22 +173,29 @@ export function CheckoutClient({
 
     if (!quote || isPending || isStockLoading || hasStockIssues) return;
     startTransition(async () => {
-      const result = await createCheckoutSession(
-        items,
-        { ...formData, dropoff: pin },
-        quote.fee,
-        quote.service,
-      );
-      if (result.success && result.url) {
-        // Redirect to gateway checkout url
-        router.push(result.url);
-      } else {
-        const errMsg = result.error ?? "Checkout failed";
-        setPaymentError(errMsg);
-        refresh((n) => n + 1);
-        toast.error("Checkout Error", {
-          description: errMsg,
-        });
+      try {
+        const result = await createCheckoutSession(
+          items,
+          { ...formData, dropoff: pin },
+          quote.fee,
+          quote.service,
+        );
+        if (result.success && result.url) {
+          // Redirect to gateway checkout url
+          router.push(result.url);
+        } else {
+          const errMsg = result.error ?? "Checkout failed";
+          setPaymentError(errMsg);
+          refresh((n) => n + 1);
+          toast.error("Checkout Error", {
+            description: errMsg,
+          });
+        }
+      } catch {
+        const message =
+          "We couldn’t open payment. Check your connection and order history before trying again.";
+        setPaymentError(message);
+        toast.error(message);
       }
     });
   };
@@ -781,7 +789,10 @@ export function CheckoutClient({
             </div>
 
             {paymentError && (
-              <p className="text-xs text-red-600 dark:text-red-400 mt-2 font-medium text-center bg-red-50/50 p-2 rounded-lg border border-red-100 dark:bg-red-950/15 dark:border-red-950/30">
+              <p
+                role="alert"
+                className="text-xs text-red-600 dark:text-red-400 mt-2 font-medium text-center bg-red-50/50 p-2 rounded-lg border border-red-100 dark:bg-red-950/15 dark:border-red-950/30"
+              >
                 {paymentError}
               </p>
             )}
@@ -792,17 +803,7 @@ export function CheckoutClient({
             </p>
           </div>
 
-          {/* Stock Issues warning inside summary */}
-          {hasStockIssues && !isStockLoading && (
-            <div className="flex items-start gap-2.5 rounded-2xl border border-orange-100 bg-orange-50/50 p-4 text-xs text-orange-800 dark:border-orange-950/30 dark:bg-orange-950/20 dark:text-orange-300">
-              <AlertTriangle className="h-4.5 w-4.5 shrink-0 text-orange-600 mt-0.5" />
-              <div>
-                <span className="font-bold">Stock verification warning: </span>
-                Some items have stock conflicts. Please update cart quantities
-                before checking out.
-              </div>
-            </div>
-          )}
+          <StockNotice stock={stock} />
         </div>
       </div>
     </div>

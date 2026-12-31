@@ -11,8 +11,10 @@ import {
   type Quote,
 } from "./delivery";
 export const rateId = "operations.delivery";
-export async function getRates() {
-  const doc = await writeClient.getDocument<{ config: unknown }>(rateId);
+export async function getRates(signal?: AbortSignal) {
+  const doc = await writeClient.getDocument<{ config: unknown }>(rateId, {
+    signal,
+  });
   if (doc) return { rev: doc._rev, config: rateSchema.parse(doc.config) };
   const saved = await writeClient.fetch<{
     shippingRestOfNigeria?: number;
@@ -20,7 +22,7 @@ export async function getRates() {
   } | null>(
     '*[_type=="siteSettings"]|order(_updatedAt desc)[0]{shippingRestOfNigeria,shippingAfrica}',
     {},
-    { cache: "no-store" },
+    { cache: "no-store", signal },
   );
   return {
     rev: "",

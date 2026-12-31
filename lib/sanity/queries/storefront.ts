@@ -36,5 +36,5 @@ export const CUSTOMER_CARE_PAGE_QUERY =
 
 export const SITEMAP_PRODUCTS_QUERY =
   defineQuery(`*[_type == "product" && catalogVisible != false && defined(slug.current)] {
-  "slug": slug.current, _updatedAt
+  "slug": slug.current, "category": category->slug.current, _updatedAt
 }`);

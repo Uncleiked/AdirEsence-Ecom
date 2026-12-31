@@ -1,3 +1,4 @@
+import { FeedbackForm } from "@/components/admin/FeedbackForm";
 import { garmentPolicy } from "@/lib/commerce/garment-policy";
 import { lowShirtSizes } from "@/lib/commerce/shirt-stock";
 import { setupIssues, selectProducts } from "@/lib/commerce/inventory";
@@ -61,12 +62,15 @@ export default async function InventoryPage({
               Download Excel
             </a>
           </Button>
-          <form action={createProductAndRedirect}>
+          <FeedbackForm
+            success="New draft created."
+            action={createProductAndRedirect}
+          >
             <Button type="submit" className="w-full sm:w-auto">
               <Plus className="h-4 w-4" />
               New Product
             </Button>
-          </form>
+          </FeedbackForm>
         </div>
       </div>
 

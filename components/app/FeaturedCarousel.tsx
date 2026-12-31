@@ -14,14 +14,14 @@ import { useElementActivity } from "@/hooks/use-element-activity";
 import { productImage } from "@/lib/storefront";
 import { listingOffer } from "@/lib/customization/purchase";
 import { formatPrice } from "@/lib/utils";
-import type { FEATURED_PRODUCTS_QUERYResult } from "@/sanity.types";
+import type { FEATURED_PRODUCTS_QUERY_RESULT } from "@/sanity.types";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 export function FeaturedCarousel({
   products,
 }: {
-  products: FEATURED_PRODUCTS_QUERYResult;
+  products: FEATURED_PRODUCTS_QUERY_RESULT;
 }) {
   const root = useRef<HTMLElement>(null);
   const { enabled, toggle } = useStorefrontMotion();

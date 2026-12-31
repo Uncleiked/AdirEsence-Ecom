@@ -2,11 +2,11 @@ import Link from "next/link";
 import { MotionLink } from "@/components/storefront/MotionLink";
 import { BrandMark } from "@/components/storefront/BrandMark";
 import { brandName } from "@/lib/storefront";
-import type { SITE_SETTINGS_QUERYResult } from "@/sanity.types";
+import type { SITE_SETTINGS_QUERY_RESULT } from "@/sanity.types";
 export function LandingFooter({
   settings,
 }: {
-  settings: SITE_SETTINGS_QUERYResult;
+  settings: SITE_SETTINGS_QUERY_RESULT;
 }) {
   const name = brandName(settings?.siteName);
   const social = settings?.socialLinks;
@@ -33,6 +33,7 @@ export function LandingFooter({
             <h2 className="sf-footer-heading">Explore</h2>
             <div className="sf-footer-links">
               <MotionLink href="/shop">The collection</MotionLink>
+              <MotionLink href="/adire">Adire buying guide</MotionLink>
               <MotionLink href="/about">Our story</MotionLink>
               <MotionLink href="/wishlist">Saved pieces</MotionLink>
               <MotionLink href="/shop/orders">My orders</MotionLink>

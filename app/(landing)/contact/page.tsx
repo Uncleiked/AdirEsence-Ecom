@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { sanityFetch } from "@/sanity/lib/live";
+import { optionalContent } from "@/sanity/lib/live";
 import { SITE_SETTINGS_QUERY } from "@/lib/sanity/queries/landing";
 import { MotionLink } from "@/components/storefront/MotionLink";
 import { pageMetadata } from "@/lib/seo";
@@ -9,7 +9,7 @@ export const metadata = pageMetadata(
   "/contact",
 );
 export default async function ContactPage() {
-  const { data: settings } = await sanityFetch({ query: SITE_SETTINGS_QUERY });
+  const { data: settings } = await optionalContent({ query: SITE_SETTINGS_QUERY });
   const instagram = settings?.socialLinks?.instagram;
   return (
     <div className="sf-width">

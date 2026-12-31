@@ -15,14 +15,14 @@ import {
 
 import { productImage } from "@/lib/storefront";
 import { purchaseSizing } from "@/lib/sizing/garment-sizing";
-import type { PRODUCT_BY_SLUG_QUERYResult } from "@/sanity.types";
+import type { PRODUCT_BY_SLUG_QUERY_RESULT } from "@/sanity.types";
 
 export function ProductInfo({
   product,
   schedule,
 }: {
   schedule?: { readyDays: number; customMin: number; customMax: number };
-  product: NonNullable<PRODUCT_BY_SLUG_QUERYResult>;
+  product: NonNullable<PRODUCT_BY_SLUG_QUERY_RESULT>;
 }) {
   const image = productImage(product.images?.[0], 600);
   const mode = purchaseSizing(product.category);

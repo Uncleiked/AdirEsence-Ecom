@@ -1,12 +1,24 @@
 import { garmentPolicy } from "./garment-policy.ts";
-export function lagosDay(when: number) {
-  return new Date(when + 3600000).toISOString().slice(0, 10);
-}
-export type Visit = { day: string; views: number; clicks: number };
+import { lagosDay } from "./report-period.ts";
+export { lagosDay, windowDays } from "./report-period.ts";
+export type Visit = {
+  day: string;
+  views: number;
+  clicks: number;
+  count?: number;
+};
 export type Sale = {
   createdAt: string;
   total: number;
-  items: { productId: string; name: string; quantity: number; price: number }[];
+  shippingFee?: number | null;
+  items: {
+    unitCost?: number | null;
+    size?: string | null;
+    productId: string;
+    name: string;
+    quantity: number;
+    price: number;
+  }[];
   buyer: string;
   status: string;
 };
@@ -28,10 +40,11 @@ export function insights(
     string,
     { name: string; units: number; gross: number; buyers: Set<string> }
   >();
+  const dates = new Map(daily.map((d) => [d.day, d]));
   for (const v of visits) {
-    const d = daily.find((d) => d.day === v.day);
+    const d = dates.get(v.day);
     if (!d) continue;
-    d.visitors++;
+    d.visitors += v.count ?? 1;
     d.views += v.views || 0;
     d.clicks += v.clicks || 0;
   }
@@ -41,7 +54,7 @@ export function insights(
       !Number.isFinite(Date.parse(o.createdAt))
     )
       continue;
-    const d = daily.find((d) => d.day === lagosDay(Date.parse(o.createdAt)));
+    const d = dates.get(lagosDay(Date.parse(o.createdAt)));
     if (!d) continue;
     d.sales++;
     d.total += o.total || 0;
@@ -74,6 +87,10 @@ export type Interest = {
   adds: number;
 };
 export type Catalogue = {
+  originalMaterialId?: string | null;
+  customizationEnabled?: boolean | null;
+  fabricRequiredMeters?: number | null;
+  catalogVisible?: boolean | null;
   categorySlug?: string | null;
   availableSizes?: string[] | null;
   sizeStock?: Record<string, number> | null;
@@ -90,11 +107,79 @@ export type TrafficData = {
   interest: Interest[];
   catalogue: Catalogue[];
 };
-export function windowDays(input: unknown) {
-  const n = Number(input);
-  return [7, 14, 30, 90].includes(n) ? n : 14;
-}
 const DAY = 86400000;
+function amounts(name: string) {
+  return { name, units: 0, costed: 0, revenue: 0, coveredRevenue: 0, cost: 0 };
+}
+type Amounts = ReturnType<typeof amounts>;
+function results(row: Amounts) {
+  const profit = row.coveredRevenue - row.cost;
+  return {
+    ...row,
+    missing: row.units - row.costed,
+    profit: row.costed ? profit : null,
+    margin: row.coveredRevenue ? (100 * profit) / row.coveredRevenue : null,
+    markup: row.cost ? (100 * profit) / row.cost : null,
+  };
+}
+
+// Use checkout-time snapshots only. Old orders must never inherit today's costs.
+export function profitability(orders: Sale[], days: Set<string>) {
+  const total = amounts("All products");
+  const products = new Map<string, Amounts>(),
+    sizes = new Map<string, Amounts>();
+  const buyers = new Map<string, number>();
+  let shipping = 0,
+    sales = 0,
+    review = 0;
+  for (const order of orders) {
+    const date = Date.parse(order.createdAt);
+    if (!Number.isFinite(date) || !days.has(lagosDay(date))) continue;
+    if (order.status === "inventory_issue") {
+      review++;
+      continue;
+    }
+    if (!["paid", "shipped", "delivered"].includes(order.status)) continue;
+    sales++;
+    shipping += order.shippingFee || 0;
+    if (order.buyer)
+      buyers.set(order.buyer, (buyers.get(order.buyer) || 0) + 1);
+    for (const line of order.items || []) {
+      const { quantity, price, unitCost } = line;
+      if (!Number.isSafeInteger(quantity) || quantity <= 0) continue;
+      const key = line.productId || line.name || "archived",
+        size = line.size || "Unspecified";
+      const piece = products.get(key) ?? amounts(line.name || "Archived piece");
+      const fit = sizes.get(size) ?? amounts(size);
+      products.set(key, piece);
+      sizes.set(size, fit);
+      const valid = Number.isFinite(price) && price >= 0;
+      for (const row of [total, piece, fit]) {
+        row.units += quantity;
+        if (!valid) continue;
+        row.revenue += quantity * price;
+        if (unitCost == null || !Number.isFinite(unitCost) || unitCost < 0)
+          continue;
+        row.costed += quantity;
+        row.coveredRevenue += quantity * price;
+        row.cost += quantity * unitCost;
+      }
+    }
+  }
+  return {
+    ...results(total),
+    shipping,
+    sales,
+    review,
+    perOrder: sales ? total.units / sales : 0,
+    repeatBuyers: [...buyers.values()].filter((n) => n > 1).length,
+    products: [...products]
+      .map(([id, row]) => ({ ...results(row), id }))
+      .sort((a, b) => b.revenue - a.revenue),
+    sizes: [...sizes.values()].map(results).sort((a, b) => b.units - a.units),
+  };
+}
+export type Profitability = ReturnType<typeof profitability>;
 function period(
   { visits, orders, interest, catalogue }: TrafficData,
   end: number,
@@ -197,6 +282,7 @@ function period(
   const revenue = total("total"),
     count = total("sales");
   return {
+    profitability: profitability(orders, new Set(byDate.keys())),
     daily: series,
     pieces,
     stages,
@@ -239,5 +325,11 @@ export function dashboard(data: TrafficData, now: number, days: number) {
     completed.filter((d) => d.sales).length >= 5
       ? { orders: predict("sales"), paid: predict("total") }
       : null;
-  return { ...current, pieces, previous: previous.totals, forecast };
+  return {
+    ...current,
+    pieces,
+    previous: previous.totals,
+    previousProfit: previous.profitability,
+    forecast,
+  };
 }

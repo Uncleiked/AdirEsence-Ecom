@@ -18,7 +18,7 @@ Start with the [launch checklist](launch-checklist.md). Use this handbook to lis
 1. Sign in as the verified store owner. Open **Listings to check** on `/admin`. Export the current inventory and fabric workbooks for reconciliation. Keep a separate protected Sanity backup before bulk changes.
 2. Count finished pieces by exact design, colour and size. Measure each remaining roll. Keep finished stock and uncut fabric separate. A photograph shows a design. It cannot establish a count, composition, cost or size.
 3. Verify the fabric suggestions for existing pieces. Link fabric pieces to the correct roll. For ready shirts, check the actual photos and size counts of each colour. Create a separate record for a one-off mix. Check each piece’s category, colour mode and sample size. Confirm chart ranges and actual cuts with the tailor, including 5XL.
-4. Confirm ready prices and per-size counts. For custom pieces enter actual bundle cost, length, remaining cloth, sewing, packaging, profit and cuts. Compare each sale price with your intended price. Test small and large sizes and a colour you know has run out.
+4. Confirm ready prices and per-size counts. For custom pieces enter actual bundle cost, length, remaining cloth, sewing, packaging, target gross margin and cuts. Compare each sale price with your intended price. Test small and large sizes and a colour you know has run out.
 5. Review weights, packing, advertised delivery times, routes, payment keys, webhooks, customer policies, permissions and [older order privacy](commerce-operations.md#protecting-older-data). Keep keys in the appropriate server environment.
 6. Rehearse a ready, a custom and a mixed purchase in a separate test environment. Test on a phone and a computer. Compare the bag, signed-in confirmation, stock movement, tailor queue, tracking and Insights. Only enable live payments and pickups after checking real provider accounts.
 
@@ -54,10 +54,12 @@ A changed price, insufficient balance or invalid selection must be corrected bef
 
 Clerk provides sign-in. The verified owner and verified users with eligible Sanity project roles can access `/admin` and `/insights`. The eligible roles in the app are administrator, editor and developer. Keep those permissions limited. Tailors have a separate allowlist. Studio has its own Sanity sign-in.
 
+- **Saving changes** shows progress, then a confirmation or a message explaining what to check. If the browser cannot confirm a save, copy your inputs and reload to verify the latest record before retrying. A revision conflict means that another update reached the store first.
 - **Dashboard** shows product and order counts, recent order stages and low ready-stock items. Use its shortcuts to reach inventory, incomplete listings, fabric, delivery, tailor access, tailoring and insights.
 - **Inventory** supports name, slug, colour and category search. **All** shows visible pieces. **Hidden** contains drafts or paused listings. **Low stock** focuses on finished quantities of five or fewer. **Custom** finds made-to-order styles. **No base price** checks retail price fields. A fully costed custom piece can legitimately have no ready price.
 - **Shirt sizes running low** opens **Shirt sizes ≤ 2**. A shirt with 30 total units may still have just one S. Open it to see the count, replenish the correct colour, or untick a discontinued size. The filtered Excel report includes colour and the low sizes.
 - **Needs setup** identifies missing category, photo or roll link, shirt counts, retail price or basic cut configuration as applicable. It is a first check. Verify counted quantities, prices, enabled rolls, photos, fit, weights and shipping separately.
+- **Saving changes** shows a pending message and then confirmation or a correction. Correct an invalid field and retry. If another person changed the record, copy your edits, reload and reconcile the current quantities. After a connection failure, reload to check whether the save completed before retrying.
 - **Product editor** creates new pieces hidden. Edit name, slug, description, main category, fabric, colour behaviour, stock, cost inputs, photographed size, gallery tags, fit notes, shipping weight, customs code, feature and visibility. Upload and review photos. Keep slugs stable once shared. Prefer hiding a design to deleting it when you may need its history.
 - **Fabric inventory** supports adding and renaming patterns, adding and editing colour records, balances, bundle costs and disabling or restoring sales. Other products sharing a roll draw from the same stock. The cost preview shows the price and number of pieces each size could yield independently. Review the actual roll again after each offline sale.
 - **Admin requests** redirects to Inventory. An unavailable choice cannot create a purchase request. Use the contact page for customer enquiries.
@@ -85,18 +87,24 @@ The optional `/rider` link is private and specific to one delivery. At the carri
 
 ## Insights and exports
 
-Open `/insights` and select 7, 14, 30 or 90 days. Day boundaries use Lagos time. Compare with the preceding period and expand daily sales and traffic.
+Open `/insights`. Choose today, the previous 7, 14, 30 or 90 days including today, one calendar month or any three-month increment through 20 years. The store compares with the preceding equal number of days in Lagos time. The chart and table group longer periods by week, month or year. The workbook always includes daily totals.
 
 | Readout | Interpretation and use |
 | --- | --- |
 | Paid total and average order | Paid totals include delivery. Use item revenue when comparing garments. Neither is net profit. |
+| Gross profit | The selling price less recorded cost, multiplied by quantity for each item. This excludes shipping and service fees. Allow separately for payment fees, overhead and other expenses. |
+| Gross margin and markup | Both use gross profit on items with recorded costs. Margin divides by their sales value. Markup divides by their cost. Each ratio is multiplied by 100. A dash means no valid denominator or insufficient data. |
+| Cost coverage | The store snapshots costs when starting checkout and keeps them on verified orders. Unknown costs and orders under inventory review are excluded from profit. Historical costs are never estimated from today's prices. |
+| Current inventory margins | Compare current base price, cost, profit and percentages for each visible listing. The target applies to tailoring. Open the product to check the other colours and sizes or enter a missing cost. |
+| Repeat buyers and basket size | Repeat buyers placed at least two qualifying orders within the period. Pieces per order counts units across qualifying orders. Both omit orders under inventory review. |
 | Orders, units and buyers | One paid order can contain several units. Check the product ranking before replenishing stock. |
+| Store visitors and referrals | A browser counts once per period based on its previous active day. The first day in the range determines its sign-in group and source. Earlier records remain in daily totals only. See [search activation and measurement](search-visibility.md). |
 | Daily visitors, views and clicks | Daily visitors summed can include the same browser on different days. Browser preferences affect tracking. Page views and all clicks are separate counts. |
 | Demand signals | Compare product link clicks, detail views, bag additions and sales. Check price, pictures, size availability and fabric first for a frequently clicked item with few sales. Use its link to open Inventory. |
 | Fulfilment | Inspect preparation, stock review, courier and delivered counts. Open the matching orders to clear delays. |
 | Outlook | A seven-day estimate uses the last two complete weeks, giving the newer week twice the weight. Sparse sales suppress the estimate. Optional Groq analysis uses aggregate metrics and product data. Review the evidence before buying fabric. |
 
-Download Excel workbooks from Inventory, Fabric inventory and Insights. Inventory respects active search and filters. The fabric workbook includes inactive records. Insights exports period comparisons, daily metrics and product demand. Keep these files private. They support review and reconciliation. Editing a downloaded file does not update the store.
+Download Excel workbooks from Inventory, Fabric inventory and Insights. Inventory respects active search and filters. The fabric workbook includes inactive records. Insights exports period comparisons, daily metrics, product demand, profit by product and size, current pricing, visitor sources and traffic by the selected chart interval. Keep these files private. They support review and reconciliation. Editing a downloaded file does not update the store.
 
 ## Sanity Studio and ongoing care
 

@@ -11,6 +11,21 @@ const eslintConfig = defineConfig([
     languageOptions: { sourceType: "commonjs" },
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },
+  // Sanity TypeGen augments the client module with a generated interface.
+  {
+    files: ["sanity.types.ts"],
+    rules: {
+      "@typescript-eslint/no-empty-object-type": [
+        "error",
+        { allowInterfaces: "with-single-extends" },
+      ],
+    },
+  },
+  // Playwright's run-code accepts a bare function expression as the file.
+  {
+    files: ["tests/browser/*.js"],
+    rules: { "@typescript-eslint/no-unused-expressions": "off" },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

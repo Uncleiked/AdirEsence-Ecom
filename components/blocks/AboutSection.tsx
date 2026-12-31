@@ -5,9 +5,9 @@ import { motion, useScroll, useTransform } from 'framer-motion';
 import { useRef } from 'react';
 import { urlFor } from '@/sanity/lib/image';
 
-import type { ABOUT_QUERYResult } from '@/sanity.types';
+import type { ABOUT_QUERY_RESULT } from '@/sanity.types';
 
-type AboutData = Omit<NonNullable<ABOUT_QUERYResult>, 'image'> & {
+type AboutData = Omit<NonNullable<ABOUT_QUERY_RESULT>, 'image'> & {
   image?: Parameters<typeof urlFor>[0] | string | null;
 };
 

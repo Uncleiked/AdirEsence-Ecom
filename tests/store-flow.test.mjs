@@ -17,20 +17,27 @@ const adapters = new Map(
       "export const auth=async()=>({userId:globalThis.shopFixture.user?.id}),currentUser=async()=>globalThis.shopFixture.user;",
     "@/sanity/lib/client":
       "export const client=globalThis.shopFixture.db,writeClient=client;",
+    "next/constants":
+      "export const PHASE_PRODUCTION_BUILD='phase-production-build';",
+    "next-sanity/live":
+      "export const defineLive=()=>({sanityFetch: options => globalThis.shopFixture.live(options)});",
     "@/lib/sanity/queries/products":
       "export const PRODUCTS_BY_IDS_QUERY='pieces';",
     "@/lib/sanity/queries/fabrics":
       "export const FABRIC_MATERIALS_QUERY='fabric';",
     "next/cache": "export const revalidatePath=()=>{};",
-    "next/navigation": "export const redirect=()=>{};",
+    "next/navigation": "export const redirect=()=>{},unstable_rethrow=()=>{};",
     "next/headers":
       "export const headers=async()=>new Headers({origin:'https://store.example.com'});",
-    "next/server": "export const NextResponse=Response;",
+    "next/server": "export const NextResponse=Response,connection=async()=>{};",
   }),
 );
 const docs = new Map();
 let initialized;
 const db = {
+  withConfig() {
+    return this;
+  },
   async getDocument(id) {
     return docs.get(id);
   },
@@ -252,7 +259,8 @@ registerHooks({
   resolve(specifier, context, next) {
     if (
       specifier === "./client" &&
-      context.parentURL?.endsWith("/sanity/lib/admin-actions.ts")
+      (context.parentURL?.endsWith("/sanity/lib/admin-actions.ts") ||
+        context.parentURL?.endsWith("/sanity/lib/live.ts"))
     )
       specifier = "@/sanity/lib/client";
     if (adapters.has(specifier))
@@ -311,6 +319,105 @@ const line = {
   alphaSize: "L",
   quantity: 1,
 };
+test("the public catalogue retries once, distinguishes a missing piece from an outage and recovers", async (t) => {
+  const { optionalContent } = await import("../sanity/lib/live.ts");
+  const options = { query: "piece", params: { slug: "cargo" } };
+  const failure = async () => {
+    throw new TypeError("fetch failed");
+  };
+  fx.live = failure;
+  const direct = t.mock.method(db, "fetch", failure);
+  assert.deepEqual(await optionalContent(options), {
+    data: null,
+    unavailable: true,
+  });
+  assert.equal(direct.mock.callCount(), 1);
+  const [query, params, read] = direct.mock.calls[0].arguments;
+  assert.equal(query, options.query);
+  assert.deepEqual(params, options.params);
+  assert.equal(read.perspective, "published");
+  assert.equal(read.useCdn, false);
+  assert.ok(read.signal instanceof AbortSignal);
+  direct.mock.mockImplementation(async () => null);
+  assert.deepEqual(await optionalContent(options), {
+    data: null,
+    unavailable: false,
+  });
+  direct.mock.mockImplementation(async () => product);
+  assert.deepEqual(await optionalContent(options), {
+    data: product,
+    unavailable: false,
+  });
+  fx.live = async () => ({ data: product });
+  assert.deepEqual(await optionalContent(options), {
+    data: product,
+    unavailable: false,
+  });
+  assert.equal(direct.mock.callCount(), 3);
+  delete fx.live;
+});
+
+test("a stock read timeout is different from invalid lines or verified unavailability", async (t) => {
+  const { fetchCartAvailability } = await import("../lib/actions/stock.ts");
+  const check = t.mock.method(db, "fetch", async () => {
+    throw new TypeError("fetch failed");
+  });
+  assert.deepEqual(await fetchCartAvailability([]), { status: "invalid" });
+  assert.equal(check.mock.callCount(), 0);
+  assert.deepEqual(await fetchCartAvailability([line]), {
+    status: "unavailable",
+  });
+  assert.equal(check.mock.callCount(), 1);
+  const options = check.mock.calls[0].arguments[2];
+  assert.equal(options.cache, "no-store");
+  assert.ok(options.signal instanceof AbortSignal);
+  check.mock.restore();
+  const missing = await fetchCartAvailability([line]);
+  assert.equal(missing.status, "verified");
+  assert.equal(missing.lines[0].isOutOfStock, true);
+  docs.set(product._id, product);
+  const recovered = await fetchCartAvailability([line]);
+  assert.equal(recovered.status, "verified");
+  assert.equal(recovered.lines[0].isOutOfStock, false);
+  docs.delete(product._id);
+});
+
+test("visit tracking handles connection failures without replaying uncertain writes", async (t) => {
+  const { POST: record } = await import("../app/api/visits/route.ts");
+  const attempts = [];
+  const commit = t.mock.method(db, "transaction", () => ({
+    createIfNotExists() {
+      return this;
+    },
+    patch() {
+      return this;
+    },
+    async commit(options) {
+      attempts.push(options);
+      throw new Error("timeout");
+    },
+  }));
+  const response = await record(
+    new Request("https://store.example.com/api/visits", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: "https://store.example.com",
+      },
+      body: JSON.stringify({
+        visitor: crypto.randomUUID(),
+        views: 1,
+        clicks: 0,
+      }),
+    }),
+  );
+  assert.equal(response.status, 503);
+  assert.equal(response.headers.get("Retry-After"), "60");
+  assert.equal(attempts.length, 1);
+  assert.ok(attempts[0].signal instanceof AbortSignal);
+  commit.mock.restore();
+});
+
 test("checkout recalculates the quote, price, height and quantity before opening the gateway", async () => {
   docs.set(product._id, product);
   for (const [item, fee, ship] of [
@@ -565,6 +672,9 @@ test("first-party product interest, deduplication and admin workbooks use the sa
   const visitor = crypto.randomUUID();
   const add = {
     visitor,
+    previousDay: null,
+    audience: "guest",
+    channel: "ChatGPT",
     views: 1,
     clicks: 2,
     pieces: [{ slug: "forest-cargo", views: 1, clicks: 1, adds: 1 }],
@@ -574,11 +684,13 @@ test("first-party product interest, deduplication and admin workbooks use the sa
     (await send({ ...add, pieces: [...add.pieces, ...add.pieces] })).status,
     400,
   );
+  assert.equal((await send({ ...add, previousDay: "2999-01-01" })).status, 400);
   assert.equal((await send(add)).status, 204);
   assert.equal(
     (
       await send({
         ...add,
+        audience: "signedIn",
         pieces: [{ slug: "wrong", views: 1, clicks: 2, adds: 1 }],
       })
     ).status,
@@ -586,6 +698,16 @@ test("first-party product interest, deduplication and admin workbooks use the sa
   );
   fx.user = user(OWNER);
   const report = await storeReport(7);
+  assert.equal(report.audience.current.unique, 1);
+  assert.equal(report.audience.current.signedIn, 1);
+  assert.equal(report.audience.current.guests, 0);
+  assert.deepEqual(report.audience.channels, [
+    { name: "ChatGPT", visitors: 1 },
+  ]);
+  const extended = await storeReport("15m");
+  assert.equal(extended.range.key, "15m");
+  assert.equal(extended.audience.current.unique, 1);
+  assert.equal(extended.audience.trend[0].unique, 1);
   assert.equal(report.daily[0].visitors, 1);
   assert.equal(report.daily[0].views, 2);
   assert.equal(report.totals.clicks, 4);
@@ -608,8 +730,84 @@ test("first-party product interest, deduplication and admin workbooks use the sa
     const content = strFromU8(files["xl/worksheets/sheet" + num + ".xml"]);
     assert.ok(content.includes(needle));
     assert.equal(content.includes(visitor), false);
+    if (name === "insights") {
+      for (const [index, title] of [
+        [4, "Previous period"],
+        [5, "Target margin %"],
+        [6, "Product"],
+        [7, "Size"],
+        [8, "ChatGPT"],
+        [9, "Distinct browsers"],
+      ]) {
+        const sheet = strFromU8(files["xl/worksheets/sheet" + index + ".xml"]);
+        assert.ok(sheet.includes(title));
+        assert.equal(sheet.includes(visitor), false);
+        if (index === 6 || index === 7)
+          assert.ok(sheet.includes("Gross profit NGN"));
+      }
+    }
   }
 });
+test("long-range Insights folds each page of visitor records once and exports the same dates", async (t) => {
+  const { storeReport } = await import("../lib/commerce/report.ts");
+  const { GET: download } = await import("../app/api/admin/export/route.ts");
+  const { unzipSync, strFromU8 } = await import("fflate");
+  fx.user = user(OWNER);
+  const original = db.fetch.bind(db);
+  const cursors = [];
+  const page = (first, length, date) =>
+    Array.from({ length }, (_, index) => ({
+      _id: "visits." + String(first + index).padStart(4, "0"),
+      day: date,
+      views: 1,
+      clicks: 0,
+      measured: true,
+      guest: true,
+      channel: "Google",
+    }));
+  t.mock.method(db, "fetch", async (query, params, ...rest) => {
+    if (query.includes('"interest":*')) {
+      assert.equal(params.after, "");
+      return {
+        visits: page(0, 1000, params.until),
+        catalogue: [],
+        orders: [],
+        interest: [],
+      };
+    }
+    if (query.includes('_type=="storeVisit"')) {
+      assert.ok(
+        query.includes("_id > $after") && query.includes("order(_id asc)"),
+      );
+      cursors.push(params.after);
+      if (params.after === "visits.0999") return page(1000, 1000, params.until);
+      assert.equal(params.after, "visits.1999");
+      return page(2000, 3, params.until);
+    }
+    return original(query, params, ...rest);
+  });
+  const report = await storeReport("240m", false);
+  assert.equal(report.range.days, 7305);
+  assert.deepEqual(cursors, ["visits.0999", "visits.1999"]);
+  assert.equal(report.audience.current.unique, 2003);
+  assert.equal(report.audience.channels[0].visitors, 2003);
+  assert.equal(report.totals.views, 2003);
+  assert.equal(report.audience.trend[0].guests, 2003);
+  const res = await download(
+    new Request(
+      "https://store.example.com/api/admin/export?report=insights&days=240m",
+    ),
+  );
+  assert.equal(res.status, 200);
+  const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
+  const xml = (n) => strFromU8(files["xl/worksheets/sheet" + n + ".xml"]);
+  assert.ok(xml(1).includes("Last 20 years"));
+  assert.ok(xml(2).includes(report.range.start));
+  assert.ok(xml(9).includes(report.range.end));
+  assert.ok(xml(8).includes("2003"));
+  assert.ok(!xml(8).includes("visits."));
+});
+
 test("rider updates expire and cannot use GPS without an opted-in drop-off", async () => {
   const { riderLink, sendRiderUpdate } =
     await import("../lib/actions/rider.ts");
@@ -1059,6 +1257,24 @@ test("saving an inventory style links the photograph, stores private cuts and pr
   );
   assert.equal(options.options.find((o) => o.size === "L").price, 25000);
   assert.equal(options.options.find((o) => o.size === "L").kind, "tailored");
+  form.delete("profit");
+  form.set("readyUnitCost", "");
+  form.set("marginPercent", "");
+  await saveProductFromForm(id, form);
+  assert.equal((await pricedOptions(shop, [roll]))[0].cuts.L.price, 25000);
+  form.set("marginPercent", "20");
+  await saveProductFromForm(id, form);
+  const updated = (await pricedOptions(shop, [roll]))[0];
+  assert.equal(updated.cuts.L.price, 22500);
+  assert.equal(updated.cuts["2XL"].price, 30000);
+  assert.equal(docs.get(id).marginPercent, undefined);
+  assert.equal(JSON.stringify(updated).includes("unitCost"), false);
+  form.set("revision", "superseded");
+  await assert.rejects(() => saveProductFromForm(id, form), /product changed/);
+  form.set("revision", "o1");
+  form.set("marginPercent", "100");
+  await assert.rejects(() => saveProductFromForm(id, form), /marginPercent/);
+  form.set("marginPercent", "20");
   roll.enabled = false;
   await assert.rejects(() => saveProductFromForm(id, form), /active fabric/);
 });
@@ -1256,6 +1472,8 @@ test("checkout refuses forged shirts, requires gown height and queues only real 
   );
   assert.equal(order.tailoringStage, "queued");
   assert.equal(order.items[0].heightCm, 173);
+  assert.equal(order.items[0].unitCostAtPurchase, 22000);
+  assert.equal(parcel.unitCost, undefined);
   assert.equal(order.items[0].fulfilment, "custom");
   assert.equal(order.items[0].colour, "Blue");
   assert.equal(order.items[0].customization.fabricUsageCm, 366);
@@ -1381,7 +1599,14 @@ test("admin creates a hidden photographed colour and the paid order only consume
     add.set(key, value);
   fx.user = user(OWNER);
   await assert.rejects(() => createShirtColour(id, add), /photo/);
-  add.set("image", new File(["fixture"], "red.jpg", { type: "image/jpeg" }));
+  add.set("image", new File(["invalid"], "red.jpg", { type: "image/jpeg" }));
+  await assert.rejects(() => createShirtColour(id, add), /valid JPG/);
+  add.set(
+    "image",
+    new File([new Uint8Array([255, 216, 255, 224]), "fixture"], "red.jpg", {
+      type: "image/jpeg",
+    }),
+  );
   await createShirtColour(id, add);
   const child = [...docs.values()].find((p) => p.shirtOriginal?._ref === id);
   assert.equal(child.images[0].asset._ref, "image-red");
@@ -1404,7 +1629,9 @@ test("admin creates a hidden photographed colour and the paid order only consume
     customizationEnabled: "on",
   }))
     edit.set(key, value);
+  edit.set("readyUnitCost", "12500");
   await saveProductFromForm(child._id, edit);
+  assert.equal(docs.get(child._id).readyUnitCost, undefined);
   const published = docs.get(child._id);
   assert.equal(published.catalogVisible, true);
   assert.equal(published.originalMaterial, null);
@@ -1462,6 +1689,8 @@ test("admin creates a hidden photographed colour and the paid order only consume
     (d) => d._type === "order" && d.clerkUserId === "shirt_purchase",
   );
   assert.equal(order.items[0].colour, "Red");
+  assert.equal(order.items[0].unitCostAtPurchase, 12500);
+  assert.doesNotMatch(JSON.stringify(initialized.metadata), /12500|unitCost/);
   assert.equal(order.items[0].fulfilment, "ready");
   assert.equal(order.items[0].heightCm, undefined);
   assert.equal(order.tailoringStage, undefined);

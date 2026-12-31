@@ -1,4 +1,4 @@
-import { BasketIcon } from "@sanity/icons";
+import { BasketIcon } from "@sanity/icons/Basket";
 import { defineArrayMember, defineField, defineType } from "sanity";
 import { ORDER_STATUS_SANITY_LIST } from "@/lib/constants/orderStatus";
 
@@ -192,6 +192,14 @@ export const orderType = defineType({
               type: "number",
               description: "Price at time of purchase",
               validation: (rule) => rule.required(),
+            }),
+            defineField({
+              name: "unitCostAtPurchase",
+              title: "Unit cost at checkout (NGN)",
+              description:
+                "Private cost captured for margin reporting. Empty on older orders or when costs are unknown.",
+              type: "number",
+              readOnly: true,
             }),
             defineField({
               name: "sizing",

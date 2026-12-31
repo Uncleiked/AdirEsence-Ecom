@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { sanityFetch } from "@/sanity/lib/live";
+import { optionalContent } from "@/sanity/lib/live";
 import { CUSTOMER_CARE_PAGE_QUERY } from "@/lib/sanity/queries/storefront";
+import { TrafficPreference } from "./TrafficPreference";
 import { FitChart } from "./SizeGuide";
 import { ProductAccordion } from "@/components/storefront/ProductAccordion";
 import { MotionLink } from "@/components/storefront/MotionLink";
@@ -11,7 +12,7 @@ export async function careMetadata(
   title: string,
   description: string,
 ) {
-  const { data } = await sanityFetch({
+  const { data } = await optionalContent({
     query: CUSTOMER_CARE_PAGE_QUERY,
     params: { page },
   });
@@ -23,11 +24,7 @@ export async function careMetadata(
 }
 
 export type CarePage =
-  | "faq"
-  | "shipping-returns"
-  | "size-guide"
-  | "privacy"
-  | "terms";
+  "faq" | "shipping-returns" | "size-guide" | "privacy" | "terms";
 const defaults: Record<
   CarePage,
   {
@@ -141,7 +138,7 @@ const defaults: Record<
 };
 
 export async function CustomerCarePage({ page }: { page: CarePage }) {
-  const { data: content } = await sanityFetch({
+  const { data: content } = await optionalContent({
     query: CUSTOMER_CARE_PAGE_QUERY,
     params: { page },
   });
@@ -178,18 +175,29 @@ export async function CustomerCarePage({ page }: { page: CarePage }) {
           </div>
         )}
         {page === "privacy" && (
-          <p className="mb-6">
-            We count visits, clicks, product views and bag additions using a
-            daily browser identifier. Only aggregate trends and product details
-            are used for AI analysis. We share delivery locations with our
-            routing service when calculating a route. For courier delivery we
-            share the address and parcel details with Terminal Africa to get a
-            quote, and contact details to arrange collection and delivery.
-            Assigned tailors see garment and fit details for custom work. If you
-            opt in at checkout, we store a rounded drop-off location to compare
-            with rider updates. We show approximate distance, and remove the pin
-            from the order when it closes.
-          </p>
+          <>
+            <h2 className="mb-2 text-xl">Store visits</h2>
+            <p className="mb-3">
+              We count visits, clicks, product views and bag additions. Your
+              browser stores a random ID that changes daily and the date of its
+              previous visit. These help us count returning browsers. We record
+              the previous date, a broad referral source and whether your
+              browser reports a signed-in visit. This counter sends no name,
+              account ID or referring URL. Only aggregate trends and product
+              details are used for AI analysis.
+            </p>
+            <TrafficPreference />
+            <p className="mb-6">
+              We share delivery locations with our routing service when
+              calculating a route. For courier delivery we share the address and
+              parcel details with Terminal Africa to get a quote, and contact
+              details to arrange collection and delivery. Assigned tailors see
+              garment and fit details for custom work. If you opt in at
+              checkout, we store a rounded drop-off location to compare with
+              rider updates. We show approximate distance, and remove the pin
+              from the order when it closes.
+            </p>
+          </>
         )}
         {page === "shipping-returns" && (
           <div className="mb-8 space-y-3">

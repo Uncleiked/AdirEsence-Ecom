@@ -1,4 +1,5 @@
 "use client";
+import { ClerkFailed } from "@clerk/nextjs";
 import { useEffect, type ReactNode } from "react";
 import { CartStoreProvider } from "@/lib/store/cart-store-provider";
 import { ChatStoreProvider } from "@/lib/store/chat-store-provider";
@@ -10,8 +11,8 @@ import { ChatSheet } from "@/components/app/ChatSheet";
 import { Toaster } from "@/components/ui/sonner";
 import { MotionProvider } from "@/components/storefront/MotionProvider";
 import type {
-  ALL_CATEGORIES_QUERYResult,
-  SITE_SETTINGS_QUERYResult,
+  ALL_CATEGORIES_QUERY_RESULT,
+  SITE_SETTINGS_QUERY_RESULT,
 } from "@/sanity.types";
 export function CommerceShell({
   children,
@@ -21,8 +22,8 @@ export function CommerceShell({
 }: {
   children: ReactNode;
   footer: ReactNode;
-  settings: SITE_SETTINGS_QUERYResult;
-  categories: ALL_CATEGORIES_QUERYResult;
+  settings: SITE_SETTINGS_QUERY_RESULT;
+  categories: ALL_CATEGORIES_QUERY_RESULT;
 }) {
   useEffect(() => {
     Promise.resolve(useWishlistStore.persist.rehydrate()).finally(() =>
@@ -37,6 +38,22 @@ export function CommerceShell({
             <AppShell>
               <Header settings={settings} categories={categories} />
               <main id="main-content" tabIndex={-1}>
+                <ClerkFailed>
+                  <div
+                    role="status"
+                    className="sf-width flex flex-wrap items-center gap-x-4 gap-y-2 py-3 text-sm"
+                  >
+                    Sign-in is unavailable. You can still browse and save pieces
+                    in your bag.
+                    <button
+                      type="button"
+                      className="sf-link font-semibold"
+                      onClick={() => window.location.reload()}
+                    >
+                      Retry sign-in
+                    </button>
+                  </div>
+                </ClerkFailed>
                 {children}
               </main>
               {footer}

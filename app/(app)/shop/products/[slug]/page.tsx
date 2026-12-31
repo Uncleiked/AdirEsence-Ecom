@@ -5,7 +5,8 @@ import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { sanityFetch } from "@/sanity/lib/live";
+import { CatalogueUnavailable } from "@/components/storefront/CatalogueUnavailable";
+import { optionalContent } from "@/sanity/lib/live";
 import {
   PRODUCT_BY_SLUG_QUERY,
   RELATED_PRODUCTS_QUERY,
@@ -21,24 +22,26 @@ import { ProductCustomization } from "@/components/storefront/ProductCustomizati
 interface Props {
   params: Promise<{ slug: string }>;
 }
-const getProduct = cache(
-  async (slug: string) =>
-    (await sanityFetch({ query: PRODUCT_BY_SLUG_QUERY, params: { slug } }))
-      .data,
+const getProduct = cache((slug: string) =>
+  optionalContent({ query: PRODUCT_BY_SLUG_QUERY, params: { slug } }),
 );
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
-  const product = await getProduct(slug);
+  const { data: product, unavailable } = await getProduct(slug);
+  if (unavailable)
+    return { title: "Piece temporarily unavailable", robots: { index: false } };
   if (!product) return { title: "Piece not found", robots: { index: false } };
   const title = product.seo?.title || product.name || "Adire piece";
   const description =
     product.seo?.description ||
+    product.description?.trim().slice(0, 155) ||
     `Discover ${product.name} from AdirEssence. Explore photographs, product details and care, choose your fit and shop online.`;
   const metadata = pageMetadata(title, description, `/shop/products/${slug}`);
   const image = product.images?.[0]?.asset?.url;
   return {
     ...metadata,
+    twitter: { ...metadata.twitter, ...(image ? { images: [image] } : {}) },
     openGraph: {
       ...metadata.openGraph,
       ...(image
@@ -50,23 +53,27 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ProductPage({ params }: Props) {
   const { slug } = await params;
-  const product = await getProduct(slug);
+  const { data: product, unavailable } = await getProduct(slug);
+  if (unavailable) return <CatalogueUnavailable piece />;
   if (!product) notFound();
-  const schedule = await getRates()
-    .then(({ config: { readyDays, customMin, customMax } }) => ({
-      readyDays,
-      customMin,
-      customMax,
-    }))
-    .catch(() => undefined);
-  const { data: suggestions } = await sanityFetch({
-    query: RELATED_PRODUCTS_QUERY,
-    params: {
-      id: product._id,
-      categoryId: product.category?._id || "",
-      adireOnly: /adire/i.test(product.name || ""),
-    },
-  });
+  const [schedule, suggestionsResult] = await Promise.all([
+    getRates(AbortSignal.timeout(3500))
+      .then(({ config: { readyDays, customMin, customMax } }) => ({
+        readyDays,
+        customMin,
+        customMax,
+      }))
+      .catch(() => undefined),
+    optionalContent({
+      query: RELATED_PRODUCTS_QUERY,
+      params: {
+        id: product._id,
+        categoryId: product.category?._id || "",
+        adireOnly: /adire/i.test(product.name || ""),
+      },
+    }),
+  ]);
+  const suggestions = suggestionsResult.data ?? [];
   const fabrics = await collectionFabrics([product, ...suggestions]);
   const related = filterCollection(suggestions, fabrics);
   const materials = fabrics(product);
@@ -88,6 +95,10 @@ export default async function ProductPage({ params }: Props) {
             "@graph": [
               {
                 "@type": "Product",
+                "@id": url + "#product",
+                category: product.category?.title || undefined,
+                material: product.material || undefined,
+                color: product.color || undefined,
                 name: product.name,
                 url,
                 image: product.images?.flatMap((image) =>
@@ -95,6 +106,7 @@ export default async function ProductPage({ params }: Props) {
                 ),
                 description:
                   product.seo?.description ||
+                  product.description ||
                   `${product.name} from the AdirEssence collection.`,
                 ...(product.sku ? { sku: product.sku } : {}),
                 brand: { "@type": "Brand", name: "AdirEssence" },
@@ -105,8 +117,13 @@ export default async function ProductPage({ params }: Props) {
                         url,
                         price: offer.low,
                         priceCurrency: "NGN",
+                        seller: {
+                          "@type": "Organization",
+                          "@id": siteUrl("/#organization"),
+                          name: "Adire Essence",
+                        },
                         availability: offer.selected?.available.some(
-                          (o) => o.kind === "ready",
+                          (o) => o.kind === "ready" && o.price === offer.low,
                         )
                           ? "https://schema.org/InStock"
                           : "https://schema.org/PreOrder",

@@ -1,3 +1,4 @@
+import { FeedbackForm } from "@/components/admin/FeedbackForm";
 import { inYards, yardsLeft } from "@/lib/commerce/yardage";
 import { requireAdminAccess } from "@/sanity/lib/auth";
 import { fabricInventory } from "@/lib/commerce/inventory";
@@ -24,7 +25,7 @@ export default async function Fabrics() {
   return (
     <Ops
       title="Fabric inventory"
-      copy="Set the cost of a full bundle for each colour. Enter remaining stock in yards or metres for each dye. Set yards per garment, sewing, packaging and profit in Inventory."
+      copy="Set the cost of a full bundle for each colour. Enter remaining stock in yards or metres for each dye. Set yards per garment, sewing, packaging and target gross margin in Inventory."
     >
       <div className="flex flex-wrap justify-between gap-3 items-center">
         <p>
@@ -37,7 +38,12 @@ export default async function Fabrics() {
         </a>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <form action={addFabric} className={panel}>
+        <FeedbackForm
+          success="Fabric added."
+          resetOnSuccess
+          action={addFabric}
+          className={panel}
+        >
           <h2 className="font-semibold">New material</h2>
           <label className="block">
             Resist technique
@@ -61,8 +67,12 @@ export default async function Fabrics() {
             />
           </label>
           <button className={primary}>Add material</button>
-        </form>
-        <form action={updateCloth} className={panel}>
+        </FeedbackForm>
+        <FeedbackForm
+          success="Fabric colour and balance saved."
+          action={updateCloth}
+          className={panel}
+        >
           <h2 className="font-semibold">New colour</h2>
           <label className="block">
             Material
@@ -94,7 +104,7 @@ export default async function Fabrics() {
           <button disabled={!active.length} className={primary}>
             Add colour
           </button>
-        </form>
+        </FeedbackForm>
       </div>
       {active.map((p) => {
         const rows = materials.filter((m) => m.pattern?._id === p._id);
@@ -111,7 +121,8 @@ export default async function Fabrics() {
               yd
             </summary>
             <div className="flex flex-wrap gap-3 items-end">
-              <form
+              <FeedbackForm
+                success="Fabric name saved."
                 action={renameFabric}
                 className="flex flex-wrap flex-1 gap-2 items-end"
               >
@@ -128,7 +139,7 @@ export default async function Fabrics() {
                   />
                 </label>
                 <button className={primary}>Rename</button>
-              </form>
+              </FeedbackForm>
               <Visibility row={p} material />
             </div>
             {live.map((m) => (
@@ -136,7 +147,8 @@ export default async function Fabrics() {
                 key={m._id}
                 className="flex flex-wrap items-end gap-3 border-t pt-4"
               >
-                <form
+                <FeedbackForm
+                  success="Fabric colour and balance saved."
                   className="flex grow flex-wrap gap-3 items-end"
                   action={updateCloth}
                 >
@@ -164,7 +176,7 @@ export default async function Fabrics() {
                   </label>
                   <Balance m={m} />
                   <button className={primary}>Save</button>
-                </form>
+                </FeedbackForm>
                 <Visibility row={m} />
               </div>
             ))}
@@ -219,7 +231,10 @@ function Visibility({
   material?: boolean;
 }) {
   return (
-    <form action={setClothVisibility}>
+    <FeedbackForm
+      success="Fabric availability updated."
+      action={setClothVisibility}
+    >
       <Revision row={row} />
       <input
         name="kind"
@@ -239,7 +254,7 @@ function Visibility({
       >
         {row.enabled ? "Remove" : "Restore"} {material ? "material" : "colour"}
       </button>
-    </form>
+    </FeedbackForm>
   );
 }
 function Balance({

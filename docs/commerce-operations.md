@@ -44,7 +44,7 @@ Confirm actual carrier costs before accepting an order. Outside Lagos the origin
 | `/tailors` | Review paid custom items and update the order’s shared stage through cutting, sewing and ready. The queue omits delivery addresses and payment details. |
 | `/admin/orders` | Resolve inventory issues, set a delivery date override, add courier and tracking details and update shipping status. A stock conflict after payment flags the order for review without partial stock deductions. |
 | `/shop/orders` | Customers can review their order stages and see delivery estimates. Check the preparation window and transit time saved on the order. Review the settings before busy periods. |
-| `/insights` | Admins can select 7, 14, 30 or 90 days in Lagos time. Visitor counts represent daily browsers, subject to storage and tracking preferences. Clicks cover links, buttons and selection controls. Paid totals include delivery. Product revenue excludes delivery. Buyers are distinct accounts per product. |
+| `/insights` | Admins can choose a Lagos date range from today through 20 years. Distinct browsers, first-day sign-in status and first known sources cover new measurements only. Daily counts include earlier records. See [search visibility and traffic](search-visibility.md) for coverage limits. Clicks cover links, buttons and selection controls. Paid totals include delivery. Product revenue excludes delivery. Buyers are distinct accounts per product. |
 
 ## Protecting older data
 
@@ -57,4 +57,4 @@ Sanity restricts anonymous reads of [documents with dotted IDs](https://www.sani
 
 ## Checks
 
-Use Node 22.18+ or 24+ with the project dependencies. Run `npm run typegen` after schema or GROQ changes, then `npm run typecheck`, `npm run test:operations`, `npm run test:security`, `npm run test:fabrics`, `npm run test:storefront`, `npm run test:ai` and `npm run build`. The operations integration tests run in memory and make no external payment.
+Use Node 24 or at least 22.21 with the project dependencies. Run `npm run typegen` after schema or GROQ changes, then `npm run typecheck`, `npm test`, `npm run lint` and `npm run build`. The operations integration tests run in memory and make no external payment.

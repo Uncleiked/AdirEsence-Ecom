@@ -8,7 +8,7 @@ import { formatPrice } from "@/lib/utils";
 import { productImage } from "@/lib/storefront";
 import { getStockStatus, getStockMessage } from "@/lib/constants/stock";
 import { MATERIAL_VALUES, COLOR_VALUES } from "@/lib/constants/filters";
-import type { AI_SEARCH_PRODUCTS_QUERYResult } from "@/sanity.types";
+import type { AI_SEARCH_PRODUCTS_QUERY_RESULT } from "@/sanity.types";
 import type { SearchProduct } from "@/lib/ai/types";
 
 const productSearchSchema = z.object({
@@ -67,7 +67,7 @@ export const searchProductsTool = tool({
     });
 
     try {
-      const matches = await client.fetch<AI_SEARCH_PRODUCTS_QUERYResult>(
+      const matches = await client.fetch<AI_SEARCH_PRODUCTS_QUERY_RESULT>(
         AI_SEARCH_PRODUCTS_QUERY,
         {
           searchQuery: (query || "").trim().replace(/\bjorts\b/gi, "jort"),

@@ -1,8 +1,10 @@
+import { ProfitPanel } from "./ProfitPanel";
 import Link from "next/link";
 import { ArrowLeft, Download, ArrowUpRight } from "lucide-react";
 import { storeReport } from "@/lib/commerce/report";
 import { getAdminAccess } from "@/sanity/lib/auth";
-import { windowDays } from "@/lib/commerce/insights";
+import { PeriodSelect } from "./PeriodSelect";
+import { Audience } from "./Audience";
 import { formatPrice } from "@/lib/utils";
 import { panel } from "@/components/admin/Operations";
 import { Demand, Outlook, Trends } from "./Charts";
@@ -16,15 +18,27 @@ export default async function Insights({
   searchParams: Promise<{ days?: string }>;
 }) {
   if (!(await getAdminAccess()).authorized) return null;
-  const days = windowDays((await searchParams).days);
-  const { daily, totals, previous, pieces, stages, forecast } =
-    await storeReport(days);
+  const {
+    range,
+    audience,
+    daily,
+    totals,
+    previous,
+    pieces,
+    stages,
+    forecast,
+    profitability,
+    previousProfit,
+    plans,
+  } = await storeReport((await searchParams).days);
+  const { days } = range;
+  const comparison = days === 1 ? "previous day" : "previous " + days + " days";
   const metrics = [
     ["orders", "Paid orders"],
     ["units", "Pieces sold"],
     ["average", "Average order"],
     ["buyers", "Buyers"],
-    ["visitors", "Daily visitors summed"],
+    ["visitors", "Daily visits summed"],
     ["views", "Page views"],
     ["clicks", "All clicks"],
     ["adds", "Bag additions"],
@@ -47,30 +61,15 @@ export default async function Insights({
             Store insights
           </h1>
           <p className="mt-1 text-muted-foreground">
-            {daily.at(-1)?.day} – {daily[0].day} · Lagos time · Today is still
-            in progress
+            {range.start} – {range.end} · Lagos time · Today is still in
+            progress
           </p>
         </div>
         <div className="flex flex-wrap gap-3 items-center">
-          <nav
-            className="flex rounded-lg border p-1"
-            aria-label="Reporting period"
-          >
-            {[7, 14, 30, 90].map((n) => (
-              <Link
-                key={n}
-                className="px-3 py-2 rounded-md font-medium aria-[current=page]:bg-emerald-900 aria-[current=page]:text-white"
-                href={"/insights?days=" + n}
-                aria-label={"Last " + n + " days"}
-                aria-current={n === days ? "page" : undefined}
-              >
-                {n}d
-              </Link>
-            ))}
-          </nav>
+          <PeriodSelect value={range.key} />
           <a
             className="inline-flex items-center justify-center gap-2 rounded-lg border font-semibold px-4 py-3 hover:bg-muted"
-            href={"/api/admin/export?report=insights&days=" + days}
+            href={"/api/admin/export?report=insights&days=" + range.key}
             download
           >
             <Download size={16} />
@@ -86,7 +85,7 @@ export default async function Insights({
               {formatPrice(totals.paid)}
             </p>
             <p className="mt-2 text-emerald-100">
-              {formatPrice(previous.paid)} in the preceding {days} days
+              {formatPrice(previous.paid)} in the {comparison}
             </p>
           </div>
           <div>
@@ -102,11 +101,13 @@ export default async function Insights({
             </p>
           </div>
         </div>
-        <Trends data={daily.slice().reverse()} />
+        <Trends data={audience.trend.slice().reverse()} unit={range.unit} />
       </section>
+      <Audience audience={audience} range={range} />
+      <ProfitPanel data={profitability} prior={previousProfit} plans={plans} />
       <section>
         <h2 className="font-semibold text-lg mb-3">
-          Compared with the previous {days} days
+          Compared with the {comparison}
         </h2>
         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {metrics.map(([key, title]) => {
@@ -140,10 +141,9 @@ export default async function Insights({
           })}
         </dl>
         <p className="text-xs leading-relaxed mt-3 text-muted-foreground">
-          Each browser counts once per day. A returning browser can count on
-          multiple days. All clicks include links, buttons and selectors.
-          Traffic depends on browser preferences and only appears from the day
-          tracking starts.
+          Daily visits count a returning browser again on each active day. All
+          clicks include links, buttons and selectors. Traffic depends on
+          browser preferences and only appears from the day tracking starts.
         </p>
       </section>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -183,7 +183,7 @@ export default async function Insights({
             </p>
           )}
         </section>
-        <Outlook key={days} days={days} forecast={forecast} />
+        <Outlook key={range.key} days={range.key} forecast={forecast} />
       </div>
       <Demand pieces={pieces} />
       <section className={panel}>
@@ -218,14 +218,18 @@ export default async function Insights({
       </section>
       <details className={panel}>
         <summary className="cursor-pointer font-semibold">
-          Daily sales &amp; traffic
+          Sales and traffic by {range.unit}
         </summary>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-right tabular-nums">
+          <table className="w-full min-w-[930px] text-right tabular-nums">
             <thead>
               <tr>
                 <th className="text-left">Date</th>
-                <th>Visitors</th>
+                <th>Distinct browsers</th>
+                <th>Signed in</th>
+                <th>Guests</th>
+                <th>Unknown</th>
+                <th>Daily visits</th>
                 <th>Views</th>
                 <th>Clicks</th>
                 <th>Bag adds</th>
@@ -234,9 +238,16 @@ export default async function Insights({
               </tr>
             </thead>
             <tbody>
-              {daily.map((d) => (
+              {audience.trend.map((d) => (
                 <tr className="border-t" key={d.day}>
-                  <th className="py-2 text-left font-medium">{d.day}</th>
+                  <th className="py-2 text-left font-medium">
+                    {d.day}
+                    {d.day !== d.end ? " – " + d.end : ""}
+                  </th>
+                  <td>{d.unique}</td>
+                  <td>{d.signedIn}</td>
+                  <td>{d.guests}</td>
+                  <td>{d.unknown}</td>
                   <td>{d.visitors}</td>
                   <td>{d.views}</td>
                   <td>{d.clicks}</td>

@@ -1,5 +1,5 @@
 import Image from "@/components/storefront/SanityImage";
-import { sanityFetch } from "@/sanity/lib/live";
+import { optionalContent } from "@/sanity/lib/live";
 import { STOREFRONT_QUERY } from "@/lib/sanity/queries/storefront";
 import { MotionLink } from "@/components/storefront/MotionLink";
 import { ScrollReveal } from "@/components/ui/scroll-reveal";
@@ -11,11 +11,11 @@ export const metadata = pageMetadata(
   "/about",
 );
 export default async function AboutPage() {
-  const { data } = await sanityFetch({ query: STOREFRONT_QUERY });
+  const { data } = await optionalContent({ query: STOREFRONT_QUERY });
   const image =
-    productImage(data.content?.storyImage, 1200) ||
-    data.about?.image ||
-    productImage(data.products[0]?.images?.[0], 1200);
+    productImage(data?.content?.storyImage, 1200) ||
+    data?.about?.image ||
+    productImage(data?.products[0]?.images?.[0], 1200);
   return (
     <>
       <section className="sf-width sf-page-hero">
@@ -25,7 +25,7 @@ export default async function AboutPage() {
           New expression.
         </h1>
         <p>
-          {data.about?.description ||
+          {data?.about?.description ||
             "AdirEssence brings the expressive patterns of Adire into everyday dressing. It is heritage, seen through your own sense of style."}
         </p>
       </section>
@@ -34,7 +34,7 @@ export default async function AboutPage() {
           {image && (
             <Image
               src={image}
-              alt={data.content?.storyImage?.alt || "AdirEssence Adire design"}
+              alt={data?.content?.storyImage?.alt || "AdirEssence Adire design"}
               fill
               sizes="(max-width: 767px) 100vw, 50vw"
               priority

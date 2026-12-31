@@ -1,4 +1,5 @@
 "use server";
+import { FormInputError } from "@/lib/commerce/action-feedback";
 import { measuredStock } from "@/lib/commerce/yardage";
 import { bundleSchema } from "@/lib/commerce/pricing";
 import { costDocument } from "@/lib/commerce/costs";
@@ -38,7 +39,8 @@ async function change(
     { id, type, rev },
     { cache: "no-store" },
   );
-  if (!target) throw Error("Record changed. Reload before editing.");
+  if (!target)
+    throw new FormInputError("Record changed. Reload before editing.");
   await writeClient
     .patch(id)
     .ifRevisionId(rev)
@@ -82,7 +84,8 @@ async function loadOrder(form: FormData, guard = "true") {
     { id, type: "order", rev },
     { cache: "no-store" },
   );
-  if (!order) throw Error("Record changed. Reload before editing.");
+  if (!order)
+    throw new FormInputError("Record changed. Reload before editing.");
   return { id, rev, order };
 }
 async function record(
@@ -108,7 +111,7 @@ async function record(
   revalidatePath("/shop/orders", "layout");
 }
 export async function tailoring(form: FormData) {
-  if (!(await tailorAccess())) throw Error("Access denied");
+  if (!(await tailorAccess())) throw new FormInputError("Access denied");
   const stage = z.enum(stages).parse(text(form, "stage"));
   const target = await loadOrder(form, pendingWork);
   await record(target, stage, { tailoringStage: stage });
@@ -125,7 +128,7 @@ export async function setTracking(form: FormData) {
     stage !== currentStep(target.order) &&
     !form.has("confirmed")
   )
-    throw Error("Confirm the change.");
+    throw new FormInputError("Confirm the change.");
   const url = z
     .union([
       z.literal(""),
@@ -162,7 +165,7 @@ export async function updateRates(form: FormData) {
     new Set(config.areas.map((a) => a.area.toLowerCase())).size !==
       config.areas.length
   )
-    throw Error("A zone was repeated");
+    throw new FormInputError("A zone was repeated");
   await singleton(rateId, text(form, "rev"), {
     config: {
       ...config,
@@ -198,7 +201,7 @@ export async function renameFabric(form: FormData) {
       { id, name },
     )
   )
-    throw Error("This fabric already exists.");
+    throw new FormInputError("This fabric already exists.");
   await change("fabricPattern", form, { name });
   refreshCloth();
 }
@@ -206,7 +209,7 @@ export async function updateCloth(form: FormData) {
   await requireAdminAccess();
   const unit = z.enum(["yd", "m"]).parse(form.get("stockUnit") ?? "m");
   const raw = text(form, "balance") || text(form, "meters");
-  if (!raw) throw Error("Enter the remaining length.");
+  if (!raw) throw new FormInputError("Enter the remaining length.");
   const amount = z.coerce
     .number()
     .min(0)
@@ -228,12 +231,13 @@ export async function updateCloth(form: FormData) {
     '*[_type=="fabricPattern"&&_id==$id&&enabled][0].name',
     { id: patternId },
   );
-  if (!pattern) throw Error("Select a fabric.");
+  if (!pattern) throw new FormInputError("Select a fabric.");
   const exists = await writeClient.fetch<number>(
     'count(*[_type=="fabricMaterial"&&_id!=$id&&pattern._ref==$patternId&&lower(colorName)==lower($colorName)])',
     { patternId, colorName, id },
   );
-  if (exists) throw Error("Update or restore the existing colour instead.");
+  if (exists)
+    throw new FormInputError("Update or restore the existing colour instead.");
   const data = {
     name: pattern + " / " + colorName,
     colorName,
@@ -259,7 +263,7 @@ export async function updateCloth(form: FormData) {
       !doc.enabled ||
       doc.pattern?._ref !== patternId
     )
-      throw Error("Material changed");
+      throw new FormInputError("Material changed");
     tx.patch(id, (p) =>
       p.ifRevisionId(docId.parse(text(form, "rev"))).set(data),
     );
@@ -291,7 +295,7 @@ export async function addFabric(form: FormData) {
       { slug },
     )
   )
-    throw Error("This fabric already exists.");
+    throw new FormInputError("This fabric already exists.");
   await writeClient.create({
     _type: "fabricPattern",
     name,

@@ -9,11 +9,11 @@ import { FloatingJorts } from "@/components/storefront/FloatingJorts";
 import { useStorefrontMotion } from "@/components/storefront/MotionProvider";
 import { productImage } from "@/lib/storefront";
 import type { JortsScene } from "@/components/storefront/jorts-scene";
-import type { STOREFRONT_QUERYResult } from "@/sanity.types";
+import type { STOREFRONT_QUERY_RESULT } from "@/sanity.types";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 type HeroProduct = NonNullable<
-  NonNullable<STOREFRONT_QUERYResult["content"]>["heroProduct"]
+  NonNullable<STOREFRONT_QUERY_RESULT["content"]>["heroProduct"]
 >;
 
 export function HeroSection({

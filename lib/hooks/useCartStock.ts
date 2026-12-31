@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState } from "react";
 import { fetchCartAvailability } from "@/lib/actions/stock";
 import type { CartItem } from "@/lib/store/cart-store";
 
@@ -16,72 +16,88 @@ export interface StockInfo {
 
 export type StockMap = Map<string, StockInfo>;
 
-interface UseCartStockReturn {
+type Check = {
+  items: CartItem[];
   stockMap: StockMap;
-  isLoading: boolean;
-  hasStockIssues: boolean;
-  refetch: () => void;
-}
+  status: "verified" | "invalid" | "unavailable";
+};
 
-/**
- * Fetches current stock levels for cart items
- * Returns stock info map and loading state
- */
-export function useCartStock(items: CartItem[]): UseCartStockReturn {
-  const [stockMap, setStockMap] = useState<StockMap>(new Map());
-  const [isLoading, setIsLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const requestVersion = useRef(0);
+const empty: StockMap = new Map();
 
-  const fetchStock = useCallback(async () => {
-    const version = ++requestVersion.current;
-    if (items.length === 0) {
-      setStockMap(new Map());
-      setFailed(false);
-      setIsLoading(false);
-      return;
-    }
-
-    setIsLoading(true);
-
-    try {
-      const availability = await fetchCartAvailability(items);
-      if (version !== requestVersion.current) return;
-      setStockMap(new Map(availability.map((info) => [info.lineId, info])));
-      setFailed(false);
-    } catch (error) {
-      console.error("Failed to fetch stock:", error);
-      if (version === requestVersion.current) setFailed(true);
-    } finally {
-      if (version === requestVersion.current) setIsLoading(false);
-    }
-  }, [items]);
+export function useCartStock(items: CartItem[], enabled = true) {
+  const [check, setCheck] = useState<Check | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const active = enabled && items.length > 0;
 
   useEffect(() => {
-    const version = requestVersion;
-    fetchStock();
-    const refresh = () => {
-      if (!document.hidden) void fetchStock();
+    if (!active) {
+      setCheck(null);
+      return;
+    }
+    let disposed = false;
+    let busy = false;
+    const unavailable = () =>
+      setCheck({ items, stockMap: empty, status: "unavailable" });
+    const refresh = async () => {
+      if (document.hidden || busy || disposed) return;
+      if (!navigator.onLine) {
+        unavailable();
+        setChecking(false);
+        return;
+      }
+      busy = true;
+      setChecking(true);
+      try {
+        const result = await fetchCartAvailability(items);
+        if (disposed) return;
+        if (!navigator.onLine) return unavailable();
+        setCheck({
+          items,
+          status: result.status,
+          stockMap:
+            result.status === "verified"
+              ? new Map(result.lines.map((info) => [info.lineId, info]))
+              : empty,
+        });
+      } catch {
+        // The connection to Next itself can be interrupted before the action returns.
+        if (!disposed) unavailable();
+      } finally {
+        busy = false;
+        if (!disposed) setChecking(false);
+      }
     };
-    const interval = items.length ? setInterval(refresh, 20_000) : null;
+    void refresh();
+    const interval = window.setInterval(refresh, 20_000);
+    window.addEventListener("online", refresh);
+    window.addEventListener("offline", unavailable);
     window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
-      version.current++;
-      if (interval) clearInterval(interval);
+      disposed = true;
+      window.clearInterval(interval);
+      window.removeEventListener("online", refresh);
+      window.removeEventListener("offline", unavailable);
       window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
     };
-  }, [fetchStock, items.length]);
+  }, [active, items, attempt]);
 
-  const hasStockIssues =
-    failed ||
-    Array.from(stockMap.values()).some(
-      (info) => info.isOutOfStock || info.exceedsStock,
-    );
-
+  // A response for the previous selection must never enable checkout.
+  const current = active && check?.items === items ? check : null;
+  const stockMap = current?.stockMap ?? empty;
   return {
     stockMap,
-    isLoading,
-    hasStockIssues,
-    refetch: fetchStock,
+    isLoading: active && (checking || !current),
+    unavailable: current?.status === "unavailable",
+    invalid: current?.status === "invalid",
+    hasStockIssues:
+      active &&
+      (current?.status !== "verified" ||
+        Array.from(stockMap.values()).some(
+          (info) => info.isOutOfStock || info.exceedsStock || info.priceChanged,
+        )),
+    refetch: () => setAttempt((n) => n + 1),
   };
 }

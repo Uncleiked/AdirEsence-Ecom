@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Loader2, ShoppingBag } from "lucide-react";
+import { Loader2, ShoppingBag } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -16,6 +16,7 @@ import {
 } from "@/lib/store/cart-store-provider";
 import { useCartStock } from "@/lib/hooks/useCartStock";
 import { CartItem } from "./CartItem";
+import { StockNotice } from "./StockNotice";
 import { CartSummary } from "./CartSummary";
 
 export function CartSheet() {
@@ -23,7 +24,8 @@ export function CartSheet() {
   const isOpen = useCartIsOpen();
   const totalItems = useTotalItems();
   const { closeCart } = useCartActions();
-  const { stockMap, isLoading, hasStockIssues } = useCartStock(items);
+  const stock = useCartStock(items, isOpen);
+  const { stockMap, isLoading, hasStockIssues } = stock;
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && closeCart()}>
@@ -53,15 +55,7 @@ export function CartSheet() {
           </div>
         ) : (
           <>
-            {/* Stock Issues Banner */}
-            {hasStockIssues && !isLoading && (
-              <div className="flex items-center gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-800 dark:border-orange-800 dark:bg-orange-950/50 dark:text-orange-200">
-                <AlertTriangle className="h-4 w-4 shrink-0" />
-                <span>
-                  Some items have stock issues. Please review before checkout.
-                </span>
-              </div>
-            )}
+            <StockNotice stock={stock} />
 
             {/* Cart Items */}
             <div className="flex-1 overflow-y-auto px-5">
@@ -77,7 +71,11 @@ export function CartSheet() {
             </div>
 
             {/* Summary */}
-            <CartSummary hasStockIssues={hasStockIssues} />
+            <CartSummary
+              hasStockIssues={hasStockIssues}
+              checking={isLoading}
+              unavailable={stock.unavailable}
+            />
           </>
         )}
       </SheetContent>

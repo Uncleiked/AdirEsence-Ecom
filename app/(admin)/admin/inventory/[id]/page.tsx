@@ -1,3 +1,5 @@
+import { ReadyPricing } from "@/components/admin/ReadyPricing";
+import { FeedbackForm } from "@/components/admin/FeedbackForm";
 import { ProductFabric } from "@/components/admin/ProductFabric";
 import { yardsLeft } from "@/lib/commerce/yardage";
 import { ShirtColours } from "@/components/admin/ShirtColours";
@@ -93,7 +95,8 @@ export default async function ProductDetailPage({
             <summary className="cursor-pointer py-2 px-3 text-sm text-rose-700">
               Delete…
             </summary>
-            <form
+            <FeedbackForm
+              success="Product deleted."
               action={deleteAction}
               className="absolute left-0 sm:left-auto sm:right-0 top-full z-20 w-52 space-y-3 bg-background p-4 shadow-xl border rounded-lg text-sm"
             >
@@ -110,13 +113,17 @@ export default async function ProductDetailPage({
                 <Trash2 className="h-4 w-4" />
                 Delete
               </Button>
-            </form>
+            </FeedbackForm>
           </details>
         </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3 lg:gap-8">
-        <form action={saveAction} className="min-w-0 space-y-6 lg:col-span-2">
+        <FeedbackForm
+          success="Product saved."
+          action={saveAction}
+          className="min-w-0 space-y-6 lg:col-span-2"
+        >
           <input type="hidden" name="revision" value={product._rev} />
           <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
             <h2 className="mb-4 font-semibold text-zinc-900 dark:text-zinc-100">
@@ -157,22 +164,11 @@ export default async function ProductDetailPage({
             <h2 className="mb-4 font-semibold text-zinc-900 dark:text-zinc-100">
               Pricing & Inventory
             </h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="price">
-                  Base price for ready stock (₦, 0 disables ready sales)
-                </Label>
-                <Input
-                  id="price"
-                  name="price"
-                  type="number"
-                  min="0"
-                  step="1"
-                  defaultValue={product.price ?? 0}
-                  required
-                />
-              </div>
-            </div>
+            <ReadyPricing
+              key={product._rev}
+              price={product.price ?? 0}
+              cost={style?.readyUnitCost}
+            />
           </section>
 
           <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
@@ -269,17 +265,12 @@ export default async function ProductDetailPage({
                     : undefined
                 }
                 style={{
-                  yards:
-                    style?.yards ??
-                    (product.fabricRequiredMeters
-                      ? Number(
-                          (product.fabricRequiredMeters / 0.9144).toFixed(2),
-                        )
-                      : undefined),
+                  yards: style?.yards ?? undefined,
                   cuts: style?.cuts,
                   tailoring: style?.tailoring,
                   packaging: style?.packaging,
                   profit: style?.profit,
+                  marginPercent: style?.marginPercent,
                 }}
                 materialId={photo?._id}
                 images={product.images || []}
@@ -358,7 +349,7 @@ export default async function ProductDetailPage({
           <Button type="submit" size="lg">
             Save product
           </Button>
-        </form>
+        </FeedbackForm>
 
         <aside className="min-w-0 space-y-6">
           {shirt && <ShirtColours product={product} />}
@@ -380,7 +371,8 @@ export default async function ProductDetailPage({
                       />
                     )}
                   </div>
-                  <form
+                  <FeedbackForm
+                    success="Photo removed."
                     action={removeProductImage.bind(
                       null,
                       product._id,
@@ -400,7 +392,7 @@ export default async function ProductDetailPage({
                     >
                       Remove
                     </Button>
-                  </form>
+                  </FeedbackForm>
                 </div>
               ))}
             </div>
@@ -411,13 +403,23 @@ export default async function ProductDetailPage({
                   Add the replacement before removing the last photo.
                 </p>
               )}
-            <form action={uploadAction} className="mt-4 space-y-3">
-              <Input name="image" type="file" accept="image/*" required />
+            <FeedbackForm
+              success="Photo uploaded."
+              resetOnSuccess
+              action={uploadAction}
+              className="mt-4 space-y-3"
+            >
+              <Input
+                name="image"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                required
+              />
               <Button type="submit" variant="outline" className="w-full">
                 <Upload className="h-4 w-4" />
                 Upload image
               </Button>
-            </form>
+            </FeedbackForm>
           </section>
 
           <section className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">

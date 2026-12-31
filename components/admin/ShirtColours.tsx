@@ -1,3 +1,4 @@
+import { FeedbackForm } from "@/components/admin/FeedbackForm";
 import Link from "next/link";
 import Image from "next/image";
 import { COLORS } from "@/lib/constants/filters";
@@ -61,7 +62,8 @@ export function ShirtColours({ product: p }: { product: AdminProductDetail }) {
         </Link>
       ))}
       {!p.shirtOriginalId && !!colours.length && (
-        <form
+        <FeedbackForm
+          success="Shirt colour created."
           action={createShirtColour.bind(null, p._id)}
           className="grid min-w-0 gap-3"
         >
@@ -132,7 +134,7 @@ export function ShirtColours({ product: p }: { product: AdminProductDetail }) {
             Review the copied price, add more sizes if needed, then tick Visible
             in shop and save.
           </p>
-        </form>
+        </FeedbackForm>
       )}
     </section>
   );

@@ -172,6 +172,7 @@ export const paystackOrderItemSchema = z
     name: requiredText("Product name", 200),
     quantity: z.number().int().positive().max(100),
     unitPrice: z.number().finite().nonnegative(),
+    unitCost: z.number().int().min(0).max(100_000_000).optional(),
     shippingGrams: z.number().int().min(1).max(50000).optional(),
     hsCode: z
       .string()

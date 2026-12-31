@@ -1,12 +1,18 @@
 import type { MetadataRoute } from "next";
 import { client } from "@/sanity/lib/client";
 import { SITEMAP_PRODUCTS_QUERY } from "@/lib/sanity/queries/storefront";
+import { collectionCopy } from "@/lib/commerce/shop-search";
+import { groupFor } from "@/lib/commerce/categories";
+import { styleGuides } from "@/lib/commerce/style-guides";
 import { siteUrl } from "@/lib/seo";
 export const revalidate = 3600;
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const pages: MetadataRoute.Sitemap = [
     "/",
     "/shop",
+    "/shop?view=all",
+    "/adire",
+    ...styleGuides.map((g) => "/adire/" + g.slug),
     "/about",
     "/contact",
     "/size-guide",
@@ -20,8 +26,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
   try {
     const products = await client.fetch(SITEMAP_PRODUCTS_QUERY);
+    const categories = new Set(
+      products
+        .flatMap((p) => [p.category, groupFor(p.category)?.slug])
+        .filter((s): s is string => !!s && Object.hasOwn(collectionCopy, s)),
+    );
     return [
       ...pages,
+      ...Array.from(categories, (slug) => ({
+        url: siteUrl("/shop?category=" + slug),
+        changeFrequency: "weekly" as const,
+      })),
       ...products
         .filter((p) => p.slug)
         .map((p) => ({
