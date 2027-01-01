@@ -2,6 +2,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { quoteDestination } from "@/lib/commerce/quotes";
 import { parcelForCart } from "@/lib/commerce/parcel";
+import { atDispatch } from "@/lib/commerce/delivery-mode";
 import { terminalMode } from "@/lib/commerce/terminal";
 import {
   checkoutItemsSchema,
@@ -30,7 +31,7 @@ export async function deliveryQuote(data: unknown, cart?: unknown) {
   if (!parsed.success) return { error: "Check your delivery address." };
   try {
     const items = checkoutItemsSchema.safeParse(cart);
-    if (terminalMode() !== "off" && !items.success)
+    if ((atDispatch() || terminalMode() !== "off") && !items.success)
       return { error: "Check the pieces in your bag." };
     const lines = items.success ? await parcelForCart(items.data) : [];
     return await quoteDestination(parsed.data, lines);

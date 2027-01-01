@@ -3,7 +3,6 @@
 import { garmentPolicy } from "@/lib/commerce/garment-policy";
 import { createHash } from "node:crypto";
 import { auth, currentUser } from "@clerk/nextjs/server";
-import { headers } from "next/headers";
 import { client, writeClient } from "@/sanity/lib/client";
 import { shirtLabel } from "@/lib/customization/purchase";
 import { PRODUCTS_BY_IDS_QUERY } from "@/lib/sanity/queries/products";
@@ -22,9 +21,9 @@ import {
   type Supply,
 } from "@/lib/commerce/stock";
 import { takeRateLimit } from "@/lib/security/rate-limit";
-import { resolveCheckoutBaseUrl } from "@/lib/payments/app-url";
 import {
   initializePaystackTransaction,
+  getBaseUrl,
   verifyPaystackTransaction,
 } from "@/lib/payments/paystack";
 import {
@@ -72,6 +71,8 @@ interface CheckoutProduct
 }
 
 interface StoredOrder {
+  deliveryAtDispatch?: boolean;
+  shippingFee?: number;
   orderNumber?: string | null;
   clerkUserId?: string | null;
   email?: string | null;
@@ -96,19 +97,6 @@ interface StoredOrder {
 
 interface StoredProduct {
   name?: string | null;
-}
-
-async function getBaseUrl(): Promise<string> {
-  const requestHeaders = await headers();
-
-  return resolveCheckoutBaseUrl({
-    configuredUrl: process.env.NEXT_PUBLIC_BASE_URL,
-    requestOrigin: requestHeaders.get("origin"),
-    forwardedHost:
-      requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host"),
-    forwardedProto: requestHeaders.get("x-forwarded-proto"),
-    vercelUrl: process.env.VERCEL_URL,
-  });
 }
 
 async function getOrCreateCustomer(
@@ -140,6 +128,7 @@ export async function createCheckoutSession(
   address: CheckoutAddress,
   confirmedFee: number,
   confirmedService?: string,
+  acceptsDeliveryLater = false,
 ): Promise<CheckoutResult> {
   try {
     const [{ userId }, user] = await Promise.all([auth(), currentUser()]);
@@ -323,7 +312,24 @@ export async function createCheckoutSession(
     const mode = terminalMode();
     const delivery = await quoteDestination(parsedAddress, orderItems);
     if (!delivery.quote) return { success: false, error: delivery.error };
-    if (delivery.quote.service && !contact(parsedAddress))
+    if (delivery.quote.atDispatch) {
+      if (acceptsDeliveryLater !== true)
+        return {
+          success: false,
+          error: "Confirm that delivery is paid separately when packed.",
+        };
+      if (
+        !/^\+[1-9]\d{7,14}$/.test(
+          parsedAddress.phone.replace(/[()\s.-]/g, ""),
+        ) ||
+        parsedAddress.name.split(/\s+/).length < 2
+      )
+        return {
+          success: false,
+          error:
+            "Enter first and last names and a phone number with country code.",
+        };
+    } else if (delivery.quote.service && !contact(parsedAddress))
       return {
         success: false,
         error:
@@ -375,13 +381,15 @@ export async function createCheckoutSession(
       shippingFee,
       deliveryDays: delivery.quote.days,
       workingDays: true,
-      ...(delivery.quote.service && (mode === "live" || mode === "sandbox")
-        ? {
-            terminalService: delivery.quote.service,
-            terminalMode: mode,
-            courierName: delivery.quote.carrier,
-          }
-        : {}),
+      ...(delivery.quote.atDispatch
+        ? { deliveryAtDispatch: true as const }
+        : delivery.quote.service && (mode === "live" || mode === "sandbox")
+          ? {
+              terminalService: delivery.quote.service,
+              terminalMode: mode,
+              courierName: delivery.quote.carrier,
+            }
+          : {}),
       deliveryCalculation:
         delivery.quote.method + " · " + delivery.quote.calculation,
       readyDays: delivery.quote.readyDays,
@@ -422,6 +430,7 @@ export async function getCheckoutSession(sessionId: string) {
 
     if (
       typeof sessionId !== "string" ||
+      sessionId.startsWith("DLV-") ||
       sessionId.length > 200 ||
       !/^[A-Za-z0-9.=-]+$/.test(sessionId)
     ) {
@@ -486,7 +495,12 @@ export async function getCheckoutSession(sessionId: string) {
         orderStatus: order.status,
         customerEmail: order.email,
         customerName: order.address?.name || "",
-        amountTotal: Math.round((order.total ?? 0) * 100),
+        deliveryAtDispatch: order.deliveryAtDispatch,
+        amountTotal: Math.round(
+          ((order.total ?? 0) -
+            (order.deliveryAtDispatch ? order.shippingFee || 0 : 0)) *
+            100,
+        ),
         paymentStatus: paidStatuses.has(order.status ?? "") ? "paid" : "unpaid",
         shippingAddress: {
           name: order.address?.name || "",

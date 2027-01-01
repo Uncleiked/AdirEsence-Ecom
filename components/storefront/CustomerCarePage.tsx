@@ -48,7 +48,7 @@ const defaults: Record<
       },
       {
         heading: "How do I pay?",
-        body: "Prices are shown in Nigerian naira. Sign in at checkout, enter your delivery details and continue to Paystack to complete your payment. The final total includes the delivery charge for your address.",
+        body: "Prices are shown in Nigerian naira. Sign in at checkout, enter your delivery details and continue to Paystack to complete your payment. If checkout shows separate delivery, pay for the pieces first and choose delivery in My orders when packed.",
       },
       {
         heading: "Where can I see my order?",
@@ -56,7 +56,7 @@ const defaults: Record<
       },
       {
         heading: "How is delivery calculated?",
-        body: "When courier quotes are active, your delivery charge depends on the parcel and destination. Otherwise we use distance estimates in Lagos and regional prices elsewhere. Check the total before paying.",
+        body: "Delivery depends on the parcel and destination. If billed separately, any area estimate is for planning only. Once packed, you can pay our quote in My orders or book and pay a courier directly.",
       },
       {
         heading: "How do I request a return or get help?",
@@ -71,7 +71,7 @@ const defaults: Record<
     sections: [
       {
         heading: "Delivery information",
-        body: "Shipping is calculated at checkout from the delivery address you enter. Review the delivery fee and total before continuing to payment. For a time-sensitive order, contact us before purchasing to confirm delivery arrangements.",
+        body: "Checkout shows whether you pay delivery now or separately. For separate delivery, open My orders when your parcel is ready. Pay our quote with Paystack or select your own rider. For your own rider, wait for pickup instructions, book in your courier app, then register the rider and share the collection code only with them. For a time-sensitive order, contact us before purchasing to confirm delivery arrangements.",
       },
       {
         heading: "Following your order",
@@ -127,7 +127,7 @@ const defaults: Record<
       },
       {
         heading: "Prices and checkout",
-        body: "Prices are shown in Nigerian naira. Delivery is calculated from your address at checkout. The complete total is shown before payment, and availability is checked again when you continue to checkout.",
+        body: "Prices are in Nigerian naira. Checkout shows the amount due today and whether delivery is separate. If it is, choose a store quote or arrange and pay your own courier in My orders.",
       },
       {
         heading: "Order assistance and returns",
@@ -190,12 +190,13 @@ export async function CustomerCarePage({ page }: { page: CarePage }) {
             <p className="mb-6">
               We share delivery locations with our routing service when
               calculating a route. For courier delivery we share the address and
-              parcel details with Terminal Africa to get a quote, and contact
-              details to arrange collection and delivery. Assigned tailors see
-              garment and fit details for custom work. If you opt in at
-              checkout, we store a rounded drop-off location to compare with
-              rider updates. We show approximate distance, and remove the pin
-              from the order when it closes.
+              parcel and contact details with our selected delivery service,
+              which may include Shipbubble, Bolt Send, inDrive or Terminal
+              Africa, for rates and collection. Assigned tailors see garment and
+              fit details for custom work. If you opt in at checkout, we store a
+              rounded drop-off location to compare with rider updates. We show
+              approximate distance, and remove the pin from the order when it
+              closes.
             </p>
           </>
         )}
@@ -205,10 +206,10 @@ export async function CustomerCarePage({ page }: { page: CarePage }) {
             <p>
               We ship to supported destinations across Africa. International
               deliveries may incur duties or local fees on arrival. Check your
-              address at checkout for a quote in naira. For Lagos, select your
-              exact neighbourhood. Contact us if your area needs a confirmed
-              rate. The estimate at checkout includes extra transit days. Orders
-              with any tailored piece ship together after tailoring. Allow 5–7
+              address at checkout. For Lagos, enter your exact neighbourhood.
+              Contact us if your area needs a confirmed rate. When delivery is
+              billed separately, preparation times exclude transit. Orders with
+              any tailored piece ship together after tailoring. Allow 5–7
               working days for sewing, or 7–10 and occasionally up to 14 in busy
               periods. Check the current window at checkout.
             </p>

@@ -146,6 +146,29 @@ const db = {
         .filter(Boolean);
     if (query.includes("siteSettings"))
       return { shippingRestOfNigeria: 1000, shippingAfrica: 2000 };
+    if (query.includes("clerkUserId==$user && status==")) {
+      assert.match(query, /deliveryAtDispatch==true/);
+      return [...docs.values()]
+        .filter(
+          (d) =>
+            d.clerkUserId === params.user &&
+            d.deliveryAtDispatch &&
+            d.status === "paid" &&
+            d.packageStage === "packed" &&
+            !d.deliveryPaymentId &&
+            !d.deliveryBill?.paidAt &&
+            (!d.deliveryChoice ||
+              d.deliveryBill?.id ||
+              (d.deliveryChoice === "rider" &&
+                d.riderPickup?.instructions &&
+                !d.riderPickup?.reference)),
+        )
+        .map((d) => ({
+          _id: d._id,
+          expires: d.deliveryBill?.expiresAt,
+          pickup: d.deliveryChoice === "rider",
+        }));
+    }
     if (query.includes("clerkUserId==$clerkUserId")) {
       assert.ok(params.clerkUserId);
       return docs.get(params.id)?.clerkUserId === params.clerkUserId
@@ -240,6 +263,8 @@ const fx = (globalThis.shopFixture = { db, user: user(email) });
 process.env.PAYSTACK_SECRET_KEY = "sk_test_offline";
 process.env.NEXT_PUBLIC_BASE_URL = "https://store.example.com";
 delete process.env.GOOGLE_ROUTES_API_KEY;
+// Original checkout tests explicitly exercise the legacy store and Terminal paths.
+process.env.DELIVERY_PROVIDER = "legacy";
 delete process.env.TERMINAL_MODE;
 delete process.env.TERMINAL_SECRET_KEY;
 delete process.env.SANITY_API_WRITE_TOKEN;
@@ -833,6 +858,57 @@ test("rider updates expire and cannot use GPS without an opted-in drop-off", asy
   assert.equal((await sendRiderUpdate(token, manual)).ok, false);
 });
 
+test("courier city directory checks sign-in and state, returning only city names", async (t) => {
+  const { GET } = await import("../app/api/delivery/cities/route.ts");
+  const save = globalThis.fetch;
+  const originalUser = fx.user;
+  t.after(() => {
+    globalThis.fetch = save;
+    fx.user = originalUser;
+    delete process.env.TERMINAL_MODE;
+    delete process.env.TERMINAL_SECRET_KEY;
+  });
+  process.env.TERMINAL_MODE = "sandbox";
+  process.env.TERMINAL_SECRET_KEY = "fake-test-only";
+  let calls = 0;
+  globalThis.fetch = async (url, req) => {
+    calls++;
+    assert.equal(req.method, "GET");
+    assert.equal(req.headers.Authorization, "Bearer fake-test-only");
+    assert.equal(
+      url,
+      "https://sandbox.terminal.africa/v1/cities?country_code=NG&state_code=LA",
+    );
+    return Response.json({
+      status: true,
+      data: [
+        { name: "Ikeja", countryCode: "NG", stateCode: "LA", id: "hidden" },
+        { name: "Gbagada", countryCode: "NG", stateCode: "LA" },
+        { name: "Gbagada" },
+      ],
+    });
+  };
+  const lookup = (state) =>
+    GET(
+      new Request(
+        "https://store.example.com/api/delivery/cities?state=" +
+          encodeURIComponent(state),
+      ),
+    );
+  fx.user = null;
+  assert.equal((await lookup("Lagos")).status, 401);
+  fx.user = user(email);
+  assert.equal((await lookup("Lagos&state_code=OG")).status, 400);
+  assert.equal(calls, 0);
+  assert.deepEqual(await (await lookup("Lagos")).json(), ["Gbagada", "Ikeja"]);
+  assert.equal(calls, 1);
+  globalThis.fetch = async () =>
+    Response.json({ status: false, message: "private" }, { status: 403 });
+  const failure = await lookup("Lagos");
+  assert.equal(failure.status, 503);
+  assert.equal(await failure.text(), "");
+});
+
 test("priced custom order travels from a server quote to signed Paystack and Terminal events with one wallet debit", async (t) => {
   const { deliveryQuote } = await import("../lib/actions/delivery.ts");
   const {
@@ -856,6 +932,8 @@ test("priced custom order travels from a server quote to signed Paystack and Ter
   });
   process.env.TERMINAL_MODE = "sandbox";
   process.env.TERMINAL_SECRET_KEY = "fake-test-only";
+  let previewOnly = false;
+  let rejectedAddress;
   let charge = 0,
     price = 7200,
     state = "confirmed",
@@ -864,14 +942,10 @@ test("priced custom order travels from a server quote to signed Paystack and Ter
     calls = 0;
   const service = {
     carrier_name: "Test Express",
-    rate_id: "RT-A",
     carrier_slug: "express",
     currency: "NGN",
     delivery_eta: 2880,
     pickup_options: [{ type: "pickup" }],
-    pickup_address: "AD-A",
-    delivery_address: "AD-B",
-    parcel: "PC-1",
   };
   globalThis.fetch = async (url, req) => {
     if (url.startsWith("https://api.paystack.co/")) return save(url, req);
@@ -879,6 +953,12 @@ test("priced custom order travels from a server quote to signed Paystack and Ter
     assert.equal(req.headers.Authorization, "Bearer fake-test-only");
     const body = req.body && JSON.parse(req.body);
     const ok = (data) => Response.json({ status: true, data });
+    if (url.endsWith("/cities?country_code=NG&state_code=LA"))
+      return ok([
+        { name: "Ikeja", countryCode: "NG", stateCode: "LA", id: "hidden" },
+        { name: "Gbagada", countryCode: "NG", stateCode: "LA" },
+        { name: "Gbagada" },
+      ]);
     if (url.endsWith("/packaging")) {
       profileCalls++;
       return ok({ packaging_id: "PA-1" });
@@ -890,7 +970,25 @@ test("priced custom order travels from a server quote to signed Paystack and Ter
     if (url.endsWith("/rates/shipment/quotes")) {
       last = body;
       calls++;
-      return ok(price ? [{ ...service, amount: price }] : []);
+      if (rejectedAddress)
+        return Response.json(
+          {
+            status: false,
+            message:
+              rejectedAddress + " Address - Invalid city, private details",
+          },
+          { status: 400 },
+        );
+      const ids =
+        body.persist_data && !previewOnly
+          ? {
+              rate_id: "RT-A",
+              pickup_address: "AD-A",
+              delivery_address: "AD-B",
+              parcel: "PC-1",
+            }
+          : { id: "rate_preview" };
+      return ok(price ? [{ ...service, ...ids, amount: price }] : []);
     }
     if (url.endsWith("/shipments")) {
       assert.equal(body.shipment_purpose, "commercial");
@@ -932,7 +1030,14 @@ test("priced custom order travels from a server quote to signed Paystack and Ter
   fx.user = user(email);
   await assert.rejects(() => saveShippingProfile(form));
   fx.user = user(OWNER);
+  form.set("city", "Unlisted pickup");
+  assert.equal((await saveShippingProfile(form)).ok, false);
+  assert.equal(profileCalls, 0);
+  form.set("city", "Ifako-Gbagada");
   assert.equal((await saveShippingProfile(form)).ok, true);
+  assert.equal(docs.get(profileId()).config.sender.city, "Gbagada");
+  // Simulate a collection profile saved before the directory was added.
+  docs.get(profileId()).config.sender.city = "Ifako-Gbagada";
   assert.equal(
     (await connectShippingUpdates(docs.get(profileId())._rev)).ok,
     true,
@@ -1040,6 +1145,33 @@ test("priced custom order travels from a server quote to signed Paystack and Ter
     alphaSize: "L",
     lineId: createCartLineId("cut", undefined, "L", customization, 166),
   };
+  const local = {
+    line1: address.line1,
+    country: "NG",
+    state: "Lagos",
+    city: "Lagos Gbagada",
+    postcode: "100234",
+  };
+  assert.match(
+    (await deliveryQuote({ ...local, postcode: "100" }, [piece])).error,
+    /six-digit/,
+  );
+  assert.equal(calls, 0);
+  assert.equal((await deliveryQuote(local, [piece])).quote?.fee, 7200);
+  assert.equal(last.pickup_address.city, "Gbagada");
+  assert.equal(last.pickup_address.line1, "12 Example Street, Ifako-Gbagada");
+  assert.equal(last.delivery_address.city, "Gbagada");
+  assert.equal(last.delivery_address.line1, address.line1);
+  assert.equal(last.persist_data, false);
+  rejectedAddress = "Pickup";
+  const pickupError = (await deliveryQuote(local, [piece])).error;
+  assert.match(pickupError, /store’s pickup address/);
+  assert.doesNotMatch(pickupError, /private details/);
+  rejectedAddress = "Delivery";
+  const cityError = (await deliveryQuote(local, [piece])).error;
+  assert.match(cityError, /delivery city/);
+  assert.doesNotMatch(cityError, /private details/);
+  rejectedAddress = undefined;
   assert.ok((await deliveryQuote(destination, [smaller])).quote);
   assert.ok((await deliveryQuote(destination, [piece, smaller])).error);
   const quoted = await deliveryQuote(destination, [piece]);
@@ -1117,6 +1249,10 @@ test("priced custom order travels from a server quote to signed Paystack and Ter
   const review = await arrangeCourier(id, rev);
   assert.equal(review.preview.fee, 7900);
   const approve = { approved: true, fee: 7900, service: ref };
+  previewOnly = true;
+  assert.equal((await arrangeCourier(id, rev, approve)).ok, false);
+  assert.equal(charge, 0);
+  previewOnly = false;
   price = 8500;
   const delta = await arrangeCourier(id, rev, approve);
   assert.equal(delta.preview.fee, 8500);
@@ -1696,4 +1832,461 @@ test("admin creates a hidden photographed colour and the paid order only consume
   assert.equal(order.tailoringStage, undefined);
   assert.equal(docs.get(child._id).sizeStock.sizeS, 0);
   assert.equal(docs.get(id).stock, 3);
+});
+
+test("dispatch checkout requires consent, separates two verified payments and preserves the made-to-order stock", async (t) => {
+  const { manageDispatch, payDelivery } =
+    await import("../lib/actions/dispatch-rates.ts");
+  const { deliveryQuote } = await import("../lib/actions/delivery.ts");
+  const { setTracking } = await import("../lib/actions/operations.ts");
+  const { GET } = await import("../app/api/paystack/callback/route.ts");
+  const { getPaystackOrderIdentity } =
+    await import("../lib/payments/paystack-reference.ts");
+  const oldFetch = globalThis.fetch;
+  t.after(() => {
+    process.env.DELIVERY_PROVIDER = "legacy";
+    delete process.env.TERMINAL_MODE;
+    globalThis.fetch = oldFetch;
+  });
+  process.env.DELIVERY_PROVIDER = "dispatch";
+  process.env.TERMINAL_MODE = "sandbox";
+  fx.user = { ...user(email), id: "customer_dispatch" };
+  docs.set(product._id, { ...product, sizeStock: { sizeL: 2 } });
+  const destination = { ...address, name: "Example Buyer", city: "Gbagada" };
+  const { country, state, city, line1, postcode } = destination;
+  const { quote } = await deliveryQuote(
+    { country, state, city, line1, postcode },
+    [line],
+  );
+  assert.equal(quote.atDispatch, true);
+  assert.equal(quote.fee, 0);
+  assert.ok(quote.estimate > 0);
+  assert.equal(quote.tailored, true);
+  assert.equal(
+    (await createCheckoutSession([line], destination, 0, quote.service))
+      .success,
+    false,
+  );
+  assert.equal(
+    (await createCheckoutSession([line], destination, 0, "fake", true)).success,
+    false,
+  );
+  const checkout = await createCheckoutSession(
+    [line],
+    destination,
+    0,
+    quote.service,
+    true,
+  );
+  assert.ok(checkout.success, checkout.error);
+  assert.equal(initialized.amount, 6000000);
+  const { orderId: id } = getPaystackOrderIdentity(initialized.reference);
+  const deliver = async (data) => {
+    const payload = JSON.stringify({ event: "charge.success", data });
+    const signature = createHmac("sha512", process.env.PAYSTACK_SECRET_KEY)
+      .update(payload)
+      .digest("hex");
+    return POST(
+      new Request("https://store.example.com/webhook/paystack", {
+        method: "POST",
+        headers: { "x-paystack-signature": signature },
+        body: payload,
+      }),
+    );
+  };
+  const receipt = () => ({
+    ...initialized,
+    status: "success",
+    customer: { email },
+  });
+  const count = () =>
+    [...docs.values()].filter((d) => d._type === "order").length;
+  const before = count();
+  assert.equal((await deliver(receipt())).status, 200);
+  const order = () => docs.get(id);
+  order()._rev = "fresh";
+  assert.equal(order().total, 60000);
+  assert.equal(order().deliveryAtDispatch, true);
+  assert.equal(order().terminalService, undefined);
+  const admin = (action, fields = {}) =>
+    manageDispatch(id, order()._rev, { action, ...fields });
+  const fare = { carrier: "Bolt Send", fee: 6400, eta: "Today" };
+  await assert.rejects(() => admin("manual", fare));
+  fx.user = user(OWNER);
+  assert.equal((await admin("manual", fare)).ok, false);
+  const form = new FormData();
+  form.set("id", id);
+  const stage = (next) => {
+    form.set("stage", next);
+    form.set("rev", order()._rev);
+    return setTracking(form);
+  };
+  form.set("stage", "ready");
+  form.set("rev", order()._rev);
+  await tailoring(form);
+  await stage("packed");
+  await assert.rejects(() => stage("shipped"));
+  assert.equal((await admin("manual", { ...fare, fee: 0 })).ok, false);
+  const published = await admin("manual", fare);
+  assert.ok(published.ok, published.message);
+  const bill = () => order().deliveryBill;
+  fx.user = { ...user(email), id: "another_user" };
+  assert.ok((await payDelivery(id, bill().id)).error);
+  fx.user = { ...user(email), id: "customer_dispatch" };
+  assert.ok((await payDelivery(id, "stale")).error);
+  const original = bill().expiresAt;
+  bill().expiresAt = new Date(0).toISOString();
+  assert.ok((await payDelivery(id, bill().id)).error);
+  bill().expiresAt = original;
+  const payment = await payDelivery(id, bill().id);
+  assert.ok(payment.url, payment.error);
+  const ref = initialized.reference;
+  assert.equal(initialized.amount, 640000);
+  assert.ok(ref.startsWith("DLV-"));
+  assert.equal((await payDelivery(id, bill().id)).url, payment.url);
+  assert.equal(initialized.reference, ref);
+  fx.user = user(OWNER);
+  assert.equal((await admin("withdraw")).ok, false);
+  await assert.rejects(() => stage("shipped"));
+  assert.equal((await deliver({ ...receipt(), amount: 100 })).status, 400);
+  assert.equal(
+    (await deliver({ ...receipt(), customer: { email: "other@example.com" } }))
+      .status,
+    500,
+  );
+  assert.equal(order().shippingFee, 0);
+  const paymentReceipt = receipt();
+  fx.user = { ...user(email), id: "customer_dispatch" };
+  globalThis.fetch = async (url) => {
+    assert.equal(url, "https://api.paystack.co/transaction/verify/" + ref);
+    return Response.json({ status: true, data: paymentReceipt });
+  };
+  const redirect = await GET(
+    new Request(
+      "https://store.example.com/api/paystack/callback?reference=" + ref,
+    ),
+  );
+  assert.equal(
+    new URL(redirect.headers.get("Location")).pathname,
+    "/shop/orders/" + id,
+  );
+  assert.equal((await deliver(paymentReceipt)).status, 200);
+  assert.equal((await deliver(paymentReceipt)).status, 200);
+  assert.equal(count(), before + 1);
+  assert.equal(order().total, 66400);
+  assert.equal(order().shippingFee, 6400);
+  assert.ok(bill().paidAt);
+  assert.ok((await payDelivery(id, bill().id)).error);
+  assert.equal(docs.get(product._id).sizeStock.sizeL, 1);
+  fx.user = user(OWNER);
+  await stage("shipped");
+  assert.equal(order().status, "shipped");
+});
+
+test("Shipbubble checks Lagos date, exact NGN pickup service and claims a booking only once, even after a timeout", async (t) => {
+  const { pickupWindow, shipbubbleStatus } =
+    await import("../lib/commerce/shipbubble.ts");
+  const { manageDispatch } = await import("../lib/actions/dispatch-rates.ts");
+  assert.deepEqual(pickupWindow(Date.parse("2027-01-01T17:00:00Z")), {
+    min: "2027-01-02",
+    max: "2027-01-08",
+  });
+  const save = globalThis.fetch;
+  const keys = {
+    SHIPBUBBLE_API_KEY: "sb_sandbox_fixture",
+    SHIPBUBBLE_PICKUP_ADDRESS: "Test pickup, Ifako-Gbagada, Lagos, Nigeria",
+    SHIPBUBBLE_PICKUP_NAME: "Test Shop",
+    SHIPBUBBLE_PICKUP_EMAIL: "sender@example.com",
+    SHIPBUBBLE_PICKUP_PHONE: "+2348000000000",
+  };
+  t.after(() => {
+    globalThis.fetch = save;
+    for (const key of Object.keys(keys)) delete process.env[key];
+  });
+  Object.assign(process.env, keys);
+  process.env.SHIPBUBBLE_API_KEY = "sb_prod_fixture";
+  assert.equal(shipbubbleStatus(), "mismatch");
+  Object.assign(process.env, keys);
+  fx.user = { ...user(OWNER), id: "dispatch_manager" };
+  const id = "order.paystack." + "f".repeat(64);
+  docs.set(id, {
+    _id: id,
+    _type: "order",
+    _rev: "a",
+    status: "paid",
+    paymentProvider: "paystack",
+    paymentId: "first",
+    deliveryAtDispatch: true,
+    deliveryEnvironment: "test",
+    shippingFee: 0,
+    packageStage: "packed",
+    items: [{ productName: "Shirt", priceAtPurchase: 34000, quantity: 2 }],
+    address: { ...address, name: "Test Buyer" },
+  });
+  const order = () => docs.get(id);
+  const admin = (action, fields = {}) =>
+    manageDispatch(id, order()._rev, { action, ...fields });
+  const parcel = {
+    kg: 1.5,
+    length: 32,
+    width: 23,
+    height: 12,
+    date: pickupWindow().min,
+  };
+  let debits = 0;
+  const reply = (data) => Response.json({ status: "success", data });
+  let timeout = false;
+  globalThis.fetch = async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    assert.equal(opts.headers.Authorization, "Bearer sb_sandbox_fixture");
+    assert.ok(url.startsWith("https://api.shipbubble.com/v1/shipping/"));
+    if (url.endsWith("/address/validate"))
+      return reply({
+        formatted_address: body.address,
+        address_code: body.email === keys.SHIPBUBBLE_PICKUP_EMAIL ? 101 : 202,
+        country_code: "NG",
+        state_code: "LA",
+      });
+    if (url.endsWith("/fetch_rates")) {
+      assert.equal(body.sender_address_code, 101);
+      assert.equal(body.reciever_address_code, 202);
+      assert.equal(body.category_id, 98246239);
+      assert.equal(body.package_items[0].unit_weight, "0.75");
+      assert.equal(body.package_items[0].unit_amount, "34000");
+      assert.equal(body.package_dimension.length, 32);
+      const r = {
+        courier_id: 12,
+        service_code: "verified",
+        courier_name: "Rider",
+        total: 6400.25,
+        rate_card_amount: 6100,
+        service_type: "pickup",
+        currency: "NGN",
+      };
+      return reply({
+        request_token: "private",
+        couriers: [
+          { ...r, service_type: "dropoff" },
+          { ...r, currency: "USD" },
+          { ...r, total: true },
+          { ...r, total: "9500.00" },
+          r,
+        ],
+      });
+    }
+    assert.ok(url.endsWith("/labels"));
+    assert.deepEqual(body, {
+      request_token: "private",
+      courier_id: "12",
+      service_code: "verified",
+    });
+    debits++;
+    if (timeout) throw Error("Network timeout");
+    return reply({
+      order_id: "SB-124",
+      payment: { currency: "NGN", shipping_fee: 6400.25, status: "completed" },
+      tracking_url: "https://track.shipbubble.com/SB-124",
+    });
+  };
+  assert.equal(
+    (await admin("compare", { parcel: { ...parcel, date: "2020-01-01" } })).ok,
+    false,
+  );
+  const rates = await admin("compare", { parcel });
+  assert.ok(rates.ok, rates.message);
+  assert.equal(order().courierBatch.offers.length, 2);
+  assert.equal((await admin("offer", { index: 0, fee: 10 })).ok, true);
+  assert.equal(order().deliveryBill.fee, 6401);
+  const approve = () => admin("book", { approved: true, fee: 6401 });
+  assert.equal((await approve()).ok, false);
+  order().shippingFee = 6401;
+  order().deliveryPaymentId = "delivery";
+  order().deliveryBill.paidAt = new Date().toISOString();
+  assert.equal((await admin("book", { approved: true, fee: 2000 })).ok, false);
+  assert.equal(debits, 0);
+  const packed = structuredClone(order());
+  const booked = await approve();
+  assert.ok(booked.ok, booked.message);
+  assert.equal(order().trackingCode, "SB-124");
+  assert.equal(order().courierBooking, "booked");
+  assert.equal((await approve()).ok, false);
+  assert.equal(debits, 1);
+  timeout = true;
+  docs.set(id, packed);
+  assert.equal((await approve()).ok, false);
+  assert.equal(order().courierBooking, "booking");
+  assert.equal((await approve()).ok, false);
+  assert.equal(debits, 2);
+});
+
+test("Packed orders allow customer-paid collection with a verified rider, zero delivery charge and no store booking", async (t) => {
+  const { manageDispatch, chooseDelivery, payDelivery } =
+    await import("../lib/actions/dispatch-rates.ts");
+  const { setTracking } = await import("../lib/actions/operations.ts");
+  const { GET } = await import("../app/api/delivery/notice/route.ts");
+  const { atDispatch } = await import("../lib/commerce/delivery-mode.ts");
+  const previous = process.env.DELIVERY_PROVIDER;
+  delete process.env.DELIVERY_PROVIDER;
+  const id = "order.paystack." + "a".repeat(64);
+  const buyer = { ...user(email), id: "collection_buyer" };
+  const manager = { ...user(OWNER), id: "collection_manager" };
+  const old = fx.user;
+  const prior = initialized;
+  t.after(() => {
+    docs.delete(id);
+    fx.user = old;
+    process.env.DELIVERY_PROVIDER = previous;
+  });
+  assert.equal(atDispatch(), true);
+  docs.set(id, {
+    _id: id,
+    _type: "order",
+    _rev: "pack",
+    status: "paid",
+    paymentProvider: "paystack",
+    paymentId: "clothing",
+    clerkUserId: buyer.id,
+    deliveryAtDispatch: true,
+    deliveryEnvironment: "test",
+    shippingFee: 0,
+    total: 60000,
+    items: [{ fulfilment: "custom" }],
+    tailoringStage: "sewing",
+  });
+  const current = () => docs.get(id);
+  const choose = (action, extra = {}) =>
+    chooseDelivery(id, current()._rev, { action, ...extra });
+  const admin = (action, extra = {}) =>
+    manageDispatch(id, current()._rev, { action, ...extra });
+  const stage = (next, code = "") => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries({
+      id,
+      rev: current()._rev,
+      stage: next,
+      pickupCode: code,
+      confirmed: "on",
+    }))
+      f.set(k, v);
+    return setTracking(f);
+  };
+  fx.user = null;
+  assert.equal((await GET()).status, 401);
+  fx.user = buyer;
+  assert.equal((await choose("rider")).ok, false);
+  assert.equal((await GET()).status, 204);
+  current().tailoringStage = "ready";
+  fx.user = manager;
+  await stage("packed");
+  assert.equal((await choose("rider")).ok, false);
+  assert.equal((await GET()).status, 204);
+  fx.user = buyer;
+  const notice = await GET();
+  assert.match(notice.headers.get("Cache-Control"), /private, no-store/);
+  assert.equal((await notice.json()).href, "/shop/orders/" + id);
+  assert.ok((await choose("store")).ok);
+  assert.equal((await GET()).status, 204);
+  const stale = current()._rev;
+  fx.user = manager;
+  const fare = { carrier: "GIG Logistics", fee: 7350, eta: "Tomorrow" };
+  assert.ok((await admin("manual", fare)).ok);
+  const original = current().deliveryBill.id;
+  fx.user = buyer;
+  assert.match((await (await GET()).json()).message, /quote is ready/);
+  assert.equal(
+    (await chooseDelivery(id, stale, { action: "rider" })).ok,
+    false,
+  );
+  assert.ok((await choose("rider")).ok);
+  assert.equal(current().deliveryBill, null);
+  assert.ok((await payDelivery(id, original)).error);
+  const details = {
+    carrier: "inDrive",
+    riderName: "Test Rider",
+    reference: "REG-123",
+  };
+  assert.equal((await choose("assign", details)).ok, false);
+  fx.user = manager;
+  assert.equal((await admin("manual", fare)).ok, false);
+  await assert.rejects(() => stage("shipped"));
+  assert.ok(
+    (await admin("pickup", { instructions: "Test collection point, 3 pm" })).ok,
+  );
+  fx.user = buyer;
+  const info = await (await GET()).json();
+  assert.match(info.message, /pickup instructions/);
+  assert.doesNotMatch(JSON.stringify(info), /Test collection point/);
+  assert.ok((await choose("assign", details)).ok);
+  assert.match(current().pickupCode, /^[0-9]{6}$/);
+  assert.equal((await GET()).status, 204);
+  assert.equal((await choose("store")).ok, false);
+  assert.equal((await choose("release")).ok, false);
+  assert.equal((await choose("assign", details)).ok, false);
+  assert.ok((await choose("release", { cancelled: true })).ok);
+  assert.equal(current().pickupCode, null);
+  assert.ok((await choose("assign", { ...details, carrier: "Speedaf" })).ok);
+  const code = current().pickupCode;
+  fx.user = manager;
+  await assert.rejects(() => stage("shipped", "000000"), /code/);
+  assert.equal(current().status, "paid");
+  await stage("shipped", code);
+  assert.equal(current().courierName, "Speedaf");
+  assert.equal(current().status, "shipped");
+  assert.equal(current().pickupCode, null);
+  assert.equal(current().riderPickup, null);
+  assert.equal(current().shippingFee, 0);
+  assert.equal(current().total, 60000);
+  assert.equal(initialized, prior);
+  await stage("delivered");
+  fx.user = buyer;
+  assert.equal((await choose("store")).ok, false);
+});
+
+test("Delivery choices respect payment and booking locks, and allow an expired quote to be replaced", async (t) => {
+  const { chooseDelivery } = await import("../lib/actions/dispatch-rates.ts");
+  const prior = fx.user;
+  const id = "order.paystack." + "b".repeat(64);
+  const fresh = {
+    _id: id,
+    _type: "order",
+    _rev: "1",
+    deliveryEnvironment: "test",
+    deliveryAtDispatch: true,
+    clerkUserId: "buyer_locked",
+    status: "paid",
+    paymentId: "first",
+    paymentProvider: "paystack",
+    shippingFee: 0,
+    packageStage: "packed",
+    items: [{ fulfilment: "ready" }],
+  };
+  fx.user = { ...user(email), id: fresh.clerkUserId };
+  t.after(() => {
+    docs.delete(id);
+    fx.user = prior;
+  });
+  for (const lock of [
+    { deliveryPaymentId: "pending" },
+    { deliveryBill: { paidAt: "paid" } },
+    { courierBooking: "booking" },
+    { courierBooking: "review" },
+    { deliveryAtDispatch: false },
+    { deliveryEnvironment: "live" },
+    { status: "cancelled" },
+    { status: "shipped" },
+  ]) {
+    docs.set(id, { ...fresh, ...lock });
+    assert.equal(
+      (await chooseDelivery(id, "1", { action: "rider" })).ok,
+      false,
+    );
+  }
+  docs.set(id, {
+    ...fresh,
+    deliveryChoice: "store",
+    deliveryBill: { expiresAt: new Date(0).toISOString() },
+  });
+  assert.ok((await chooseDelivery(id, "1", { action: "store" })).ok);
+  assert.equal(docs.get(id).deliveryBill, null);
+  assert.equal(docs.get(id).deliveryChoice, "store");
 });

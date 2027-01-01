@@ -1,4 +1,6 @@
-# Dispatch from Ifako-Gbagada without your own rider
+# Legacy checkout dispatch from Ifako-Gbagada
+
+For `DELIVERY_PROVIDER=dispatch`, follow [Shipbubble and manual delivery after packing](dispatch-delivery.md). The rest of this page describes `legacy` mode.
 
 **Use Terminal Africa for doorstep pickup.** Keep a direct courier account as backup. Start with routes where a driver can collect from your actual address and deliver to the recipient. Your team still has to pack the order, approve the fee, hand the parcel over and handle exceptions.
 

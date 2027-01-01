@@ -94,7 +94,7 @@ export const styleGuides = [
       ],
       [
         "Shopping for someone in Nigeria?",
-        "Ask for their measurements and compare them with the chart for that piece. Check whether it needs tailoring. At checkout, use the recipient’s delivery address to see which services and fees are available before paying.",
+        "Ask for their measurements and compare them with the chart for that piece. Check whether it needs tailoring. Enter their delivery address and check whether delivery is billed separately after packing.",
         "/shipping-returns",
         "Check delivery and returns",
       ],

@@ -5,6 +5,7 @@ import { CartStoreProvider } from "@/lib/store/cart-store-provider";
 import { ChatStoreProvider } from "@/lib/store/chat-store-provider";
 import { useWishlistStore } from "@/lib/store/wishlist-store";
 import { Header } from "@/components/app/Header";
+import { DeliveryNotice } from "@/components/app/DeliveryNotice";
 import { AppShell } from "@/components/app/AppShell";
 import { CartSheet } from "@/components/app/CartSheet";
 import { ChatSheet } from "@/components/app/ChatSheet";
@@ -38,6 +39,7 @@ export function CommerceShell({
             <AppShell>
               <Header settings={settings} categories={categories} />
               <main id="main-content" tabIndex={-1}>
+                <DeliveryNotice />
                 <ClerkFailed>
                   <div
                     role="status"

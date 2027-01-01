@@ -132,7 +132,7 @@ export function ProductInfo({
       <p className="sf-product-note">
         <Truck aria-hidden="true" />
         <span>
-          Shipping calculated at checkout.{" "}
+          Check delivery terms at checkout.{" "}
           <Link
             href="/shipping-returns"
             className="underline underline-offset-2"
@@ -211,7 +211,7 @@ export function ProductInfo({
         <ProductAccordion title="Shipping & returns">
           <p>
             {product.shippingInformation ||
-              "Delivery charges are calculated at checkout using your delivery address."}
+              "Checkout shows when delivery is billed. If charged separately, pay our quote or arrange your own rider in My orders after packing."}
           </p>
           <p className="mt-3">
             {product.returnsInformation ||

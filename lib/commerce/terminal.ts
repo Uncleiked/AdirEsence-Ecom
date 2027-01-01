@@ -5,10 +5,16 @@ import {
   settingsSchema,
   phoneNumber,
   offers,
+  courierAddress,
   parcelItems,
   type ParcelLine,
 } from "./terminal-rates";
-import type { Destination, Quote, Rates } from "./delivery";
+import {
+  stateCodes,
+  type Destination,
+  type Quote,
+  type Rates,
+} from "./delivery";
 import type { CheckoutAddress } from "@/lib/validation/checkout";
 export function terminalMode() {
   const mode = process.env.TERMINAL_MODE?.trim();
@@ -48,6 +54,27 @@ export async function courierCheckout(signal?: AbortSignal) {
   if (mode === "invalid") return true;
   return (await shippingSettings(signal))?.enabled === true;
 }
+class CourierQuoteError extends Error {}
+
+// Return specific instructions without forwarding contact details or provider diagnostics.
+function quoteError(status: number, payload: unknown) {
+  const result = z.object({ message: z.string() }).safeParse(payload);
+  const message = result.success ? result.data.message : "";
+  if (status === 401 || status === 403)
+    return "The store needs to check its courier connection. Contact us before paying.";
+  if (status === 429)
+    return "The courier is busy. Wait a minute before requesting another quote.";
+  if (/^pickup address\b/i.test(message))
+    return "The courier couldn’t verify the store’s pickup address. Contact us so we can correct it.";
+  if (/^delivery address\b/i.test(message)) {
+    if (/invalid city/i.test(message))
+      return "The courier doesn’t recognise this delivery city. Check the state and city, and put your neighbourhood in the street address.";
+    return "The courier couldn’t verify your address. Check the street, city, state and postcode.";
+  }
+  return "The courier couldn’t return a rate. Retry or contact us before paying.";
+}
+
+const quotePath = "/rates/shipment/quotes";
 export async function terminal(path: string, body?: unknown): Promise<unknown> {
   const mode = terminalMode();
   if (!terminalReady()) throw Error("Check the courier environment.");
@@ -63,13 +90,41 @@ export async function terminal(path: string, body?: unknown): Promise<unknown> {
     },
     body: body ? JSON.stringify(body) : undefined,
     redirect: "error",
-    cache: "no-store",
+    // Only the public city names are reusable. Rates and shipments must always be fresh.
+    ...(!body && path.startsWith("/cities?")
+      ? { next: { revalidate: 86400 } }
+      : { cache: "no-store" as const }),
     signal: AbortSignal.timeout(13000),
   });
+  const payload: unknown = await res.json().catch(() => null);
+  if (
+    path === quotePath &&
+    (!res.ok ||
+      !z.object({ status: z.literal(true) }).safeParse(payload).success)
+  )
+    throw new CourierQuoteError(quoteError(res.status, payload));
   if (!res.ok) throw Error("Courier request failed.");
-  return z
-    .object({ status: z.literal(true), data: z.unknown() })
-    .parse(await res.json()).data;
+  return z.object({ status: z.literal(true), data: z.unknown() }).parse(payload)
+    .data;
+}
+
+export async function terminalCities(state: string) {
+  if (!Object.hasOwn(stateCodes, state)) throw Error("Unknown state.");
+  const code = stateCodes[state];
+  const data = await terminal("/cities?country_code=NG&state_code=" + code);
+  const cities = z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(100),
+        countryCode: z.literal("NG").optional(),
+        stateCode: z.literal(code).optional(),
+      }),
+    )
+    .min(1)
+    .parse(data);
+  return [...new Set(cities.map((city) => city.name))].sort((a, b) =>
+    a.localeCompare(b, "en"),
+  );
 }
 export function contact(a: CheckoutAddress) {
   const [first_name, ...rest] = a.name.trim().split(/\s+/);
@@ -94,20 +149,24 @@ export async function terminalRates(
     throw Error("Missing courier settings or postcode.");
   const { sender, maxGrams, packaging } = profile.config;
   const items = parcelItems(lines, maxGrams);
-  if (!items) return [];
+  if (!items)
+    throw new CourierQuoteError(
+      "This bag exceeds the store’s parcel limit or needs a weight check. Contact us before paying.",
+    );
   const receiver = booking ? contact(booking) : undefined;
   if (booking && !receiver) throw Error("Check recipient details.");
-  const data = await terminal("/rates/shipment/quotes", {
+  const delivery = courierAddress(address);
+  const data = await terminal(quotePath, {
     currency: "NGN",
     cash_on_delivery: false,
     persist_data: !!booking,
     pickup_address: sender,
     delivery_address: {
-      country: address.country,
-      state: address.state,
-      city: address.city,
-      line1: address.line1,
-      zip: address.postcode,
+      country: delivery.country,
+      state: delivery.state,
+      city: delivery.city,
+      line1: delivery.line1,
+      zip: delivery.postcode,
       ...receiver,
     },
     parcel: {
@@ -117,7 +176,7 @@ export async function terminalRates(
       items,
     },
   });
-  return offers(data);
+  return offers(data, !!booking);
 }
 export async function carrierQuote(
   address: Destination,
@@ -131,6 +190,8 @@ export async function carrierQuote(
     };
   if (!address.postcode.trim())
     return { error: "Add the delivery postcode for a courier quote." };
+  if (address.country === "NG" && !/^\d{6}$/.test(address.postcode))
+    return { error: "Enter the six-digit postcode for your delivery address." };
   if (!parcelItems(lines, 50000))
     return {
       error: "This bag needs a parcel weight check. Contact us before paying.",
@@ -161,10 +222,11 @@ export async function carrierQuote(
         tailored: lines.some((l) => l.fulfilment === "custom"),
       },
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof CourierQuoteError) return { error: error.message };
     return {
       error:
-        "Courier rates are unavailable. Retry or contact us before paying.",
+        "We couldn’t reach the courier. Check your connection and retry, or contact us before paying.",
     };
   }
 }

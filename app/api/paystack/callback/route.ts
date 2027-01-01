@@ -1,3 +1,4 @@
+import { deliveryOrderId, settleDelivery } from "@/lib/payments/delivery";
 import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 import {
@@ -29,11 +30,15 @@ export async function GET(request: Request) {
     });
   }
 
+  const deliveryId = deliveryOrderId(reference);
+  const deliveryReturn = () =>
+    redirectTo(request, "/shop/orders/" + deliveryId, {});
   let verification: unknown;
   try {
     verification = await verifyPaystackTransaction(reference);
   } catch (error) {
     console.error("Paystack callback verification failed", error);
+    if (deliveryId) return deliveryReturn();
     return redirectTo(request, "/shop/declined", {
       reference,
       status: "verification_failed",
@@ -44,6 +49,7 @@ export async function GET(request: Request) {
     paystackSuccessfulTransactionSchema.safeParse(verification);
 
   if (!verifiedTransaction.success) {
+    if (deliveryId) return deliveryReturn();
     const returnedStatus =
       typeof verification === "object" &&
       verification !== null &&
@@ -76,6 +82,16 @@ export async function GET(request: Request) {
     });
   }
 
+  if (deliveryId) {
+    try {
+      await settleDelivery(verifiedTransaction.data);
+    } catch {
+      console.error(
+        "Delivery verification needs a webhook retry or admin review.",
+      );
+    }
+    return deliveryReturn();
+  }
   try {
     await fulfillPaidOrder(verifiedTransaction.data);
   } catch (error) {

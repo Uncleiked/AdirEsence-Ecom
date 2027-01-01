@@ -28,7 +28,8 @@ Review the [launch checklist](docs/launch-checklist.md) for shirt photos, counts
 - [Set up a style and price each cut](docs/colour-and-pattern-customization.md)
 - [Sizes, fit and height by category](docs/garment-sizing-architecture.md)
 - [Payment, privacy and operational checks](docs/commerce-operations.md)
-- [Run delivery without a fleet](docs/delivery-playbook.md) and [connect Terminal Africa](docs/terminal-africa-setup.md)
+- [Set up Shipbubble, manual riders and delivery payments after packing](docs/dispatch-delivery.md)
+- [Legacy delivery playbook](docs/delivery-playbook.md) and [Terminal Africa setup](docs/terminal-africa-setup.md)
 
 ## Public pages
 

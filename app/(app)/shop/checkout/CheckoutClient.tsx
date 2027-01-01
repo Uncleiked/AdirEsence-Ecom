@@ -23,17 +23,20 @@ import { useCartStock } from "@/lib/hooks/useCartStock";
 import { createCheckoutSession } from "@/lib/actions/checkout";
 import { ProductSizingDetails } from "@/components/app/ProductSizingDetails";
 import { deliveryQuote } from "@/lib/actions/delivery";
+import { CourierCitySelect } from "@/components/app/CourierCitySelect";
 import { states, countries, type Quote } from "@/lib/commerce/delivery";
 export function CheckoutClient({
   testMode,
   areas,
   routes,
   courier = false,
+  deferred = false,
 }: {
   testMode: boolean;
   areas: string[];
   routes: boolean;
   courier?: boolean;
+  deferred?: boolean;
 }) {
   const router = useRouter();
   const items = useCartItems();
@@ -62,8 +65,11 @@ export function CheckoutClient({
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [paymentError, setPaymentError] = useState<string | null>(null);
 
+  const [acceptedKey, accept] = useState("");
   const [retry, refresh] = useState(0);
   const { country, state, city, line1, postcode } = formData;
+  const nigeriaCourier = courier && country === "NG";
+  const postcodeIncomplete = nigeriaCourier && !/^\d{6}$/.test(postcode.trim());
   const [result, setResult] = useState<{
     key: string;
     quote?: Quote;
@@ -83,11 +89,19 @@ export function CheckoutClient({
     line1.trim() &&
     city.trim() &&
     state.trim() &&
-    (!courier || postcode.trim())
+    (!courier || (postcode.trim() && !postcodeIncomplete))
   );
   useEffect(() => {
     if (!ready) return;
     let stale = false;
+    const deadline = setTimeout(() => {
+      stale = true;
+      setResult({
+        key,
+        error:
+          "The delivery quote took too long. Retry or contact us before paying.",
+      });
+    }, 30000);
     const timer = setTimeout(
       () => {
         deliveryQuote({ country, state, city, line1, postcode }, items)
@@ -97,16 +111,19 @@ export function CheckoutClient({
           .catch(() => {
             if (!stale)
               setResult({ key, error: "Delivery quote failed. Try again." });
-          });
+          })
+          .finally(() => clearTimeout(deadline));
       },
       courier ? 950 : 600,
     );
     return () => {
       stale = true;
       clearTimeout(timer);
+      clearTimeout(deadline);
     };
   }, [key, country, state, city, line1, postcode, ready, items, courier]);
-  const quote = result?.key === key ? result.quote : undefined;
+  const quote = ready && result?.key === key ? result.quote : undefined;
+  const needsConsent = quote?.atDispatch && acceptedKey !== key;
   const total = subtotal + (quote?.fee || 0);
 
   const handleInputChange = (
@@ -117,6 +134,7 @@ export function CheckoutClient({
       ["line1", "state", "line2", "country", "city", "postcode"].includes(name)
     ) {
       attempt.current++;
+      accept("");
       setPin(undefined);
       locate("");
     }
@@ -148,15 +166,19 @@ export function CheckoutClient({
     if (!formData.state.trim()) errors.state = "State/Region is required";
     if (!formData.country) errors.country = "Country is required";
 
-    if (courier) {
+    if (courier || deferred) {
       if (formData.name.trim().split(/\s+/).length < 2)
         errors.name = "Enter first and last names for delivery";
       if (!/^\+[1-9]\d{7,14}$/.test(formData.phone.replace(/[()\s.-]/g, "")))
         errors.phone = "Include the country code, e.g. +234";
-      if (!formData.postcode.trim())
+      if (courier && !formData.postcode.trim())
         errors.postcode = "Enter a delivery postcode";
+      else if (postcodeIncomplete)
+        errors.postcode = "Enter a six-digit postcode";
     }
     setFormErrors(errors);
+    const firstError = Object.keys(errors)[0];
+    if (firstError) document.getElementById(firstError)?.focus();
     return Object.keys(errors).length === 0;
   };
 
@@ -171,7 +193,8 @@ export function CheckoutClient({
       return;
     }
 
-    if (!quote || isPending || isStockLoading || hasStockIssues) return;
+    if (!quote || needsConsent || isPending || isStockLoading || hasStockIssues)
+      return;
     startTransition(async () => {
       try {
         const result = await createCheckoutSession(
@@ -179,6 +202,7 @@ export function CheckoutClient({
           { ...formData, dropoff: pin },
           quote.fee,
           quote.service,
+          quote.atDispatch && acceptedKey === key,
         );
         if (result.success && result.url) {
           // Redirect to gateway checkout url
@@ -342,7 +366,11 @@ export function CheckoutClient({
                   id="line1"
                   name="line1"
                   type="text"
-                  placeholder="Plot 12, Victoria Island"
+                  placeholder={
+                    nigeriaCourier
+                      ? "House number, street and neighbourhood"
+                      : "Street and number"
+                  }
                   autoComplete="address-line1"
                   value={formData.line1}
                   onChange={handleInputChange}
@@ -454,10 +482,16 @@ export function CheckoutClient({
                     htmlFor="city"
                     className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400"
                   >
-                    {lagos ? "Neighbourhood" : "City"}{" "}
+                    {lagos && !courier ? "Neighbourhood" : "City"}{" "}
                     <span className="text-red-500">*</span>
                   </Label>
-                  {lagos && !routes && !courier ? (
+                  {nigeriaCourier ? (
+                    <CourierCitySelect
+                      state={state}
+                      value={city}
+                      onChange={handleInputChange}
+                    />
+                  ) : lagos && !routes && !deferred ? (
                     <select
                       id="city"
                       name="city"
@@ -485,7 +519,7 @@ export function CheckoutClient({
                       className={`rounded-lg ${formErrors.city ? "border-red-500 focus-visible:ring-red-500" : ""}`}
                     />
                   )}
-                  {lagos && (
+                  {lagos && !courier && (
                     <>
                       <datalist id="lagos-areas">
                         {areas.map((a) => (
@@ -493,10 +527,16 @@ export function CheckoutClient({
                         ))}
                       </datalist>
                       <p className="text-xs">
-                        Select your exact area, e.g. Lekki Phase 1 or Ajah.{" "}
-                        <Link href="/contact" className="underline">
-                          Area missing? Request a rate.
-                        </Link>
+                        {deferred ? (
+                          "Enter your neighbourhood, e.g. Ifako-Gbagada."
+                        ) : (
+                          <>
+                            Select your exact area, e.g. Lekki Phase 1 or Ajah.{" "}
+                            <Link href="/contact" className="underline">
+                              Area missing? Request a rate.
+                            </Link>
+                          </>
+                        )}
                       </p>
                     </>
                   )}
@@ -518,15 +558,18 @@ export function CheckoutClient({
                     id="postcode"
                     name="postcode"
                     type="text"
-                    placeholder="100001"
+                    inputMode={nigeriaCourier ? "numeric" : "text"}
+                    placeholder={nigeriaCourier ? "6 digits" : "Postcode"}
                     autoComplete="postal-code"
                     value={formData.postcode}
                     onChange={handleInputChange}
                     className={`rounded-lg ${formErrors.postcode ? "border-red-500 focus-visible:ring-red-500" : ""}`}
                   />
-                  {formErrors.postcode && (
+                  {(formErrors.postcode ||
+                    (postcodeIncomplete && postcode.length > 0)) && (
                     <p className="text-xs text-red-500 font-medium">
-                      {formErrors.postcode}
+                      {formErrors.postcode ||
+                        "Enter the six-digit postcode for this address."}
                     </p>
                   )}
                 </div>
@@ -661,7 +704,13 @@ export function CheckoutClient({
                 <span className="text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
                   Delivery
                 </span>
-                <strong>{quote ? formatPrice(quote.fee) : "Pending"}</strong>
+                <strong>
+                  {quote?.atDispatch || (deferred && !quote)
+                    ? "Decide when ready"
+                    : quote
+                      ? formatPrice(quote.fee)
+                      : "Pending"}
+                </strong>
               </div>
               <div
                 aria-live="polite"
@@ -672,13 +721,19 @@ export function CheckoutClient({
                     ? quote.method
                     : !ready
                       ? courier
-                        ? "Enter your address and postcode for a courier quote."
-                        : "Enter your full delivery address for a quote."
+                        ? nigeriaCourier
+                          ? "Enter your street, select a state and city, and add your six-digit postcode for a quote."
+                          : "Enter your address and postcode for a courier quote."
+                        : deferred
+                          ? "Enter your address. You pay only for the clothes today. Choose delivery when your order is ready."
+                          : "Enter your full delivery address for a quote."
                       : result?.key === key
                         ? result.error
-                        : "Calculating delivery…"}
+                        : deferred
+                          ? "Checking your order…"
+                          : "Calculating delivery…"}
                 </p>
-                {ready && quote && (
+                {ready && quote && !quote.atDispatch && (
                   <button
                     type="button"
                     className="underline text-sm"
@@ -704,6 +759,12 @@ export function CheckoutClient({
                 {quote && (
                   <p>
                     <strong className="block mb-2">{quote.calculation}</strong>
+                    {quote.atDispatch && !!quote.estimate && (
+                      <span className="block mb-2">
+                        Area estimate only · {formatPrice(quote.estimate)}. The
+                        actual fee may change.
+                      </span>
+                    )}
                     {quote.tailored ? (
                       <>
                         Your order ships together. Allow {quote.customMin}–
@@ -729,7 +790,7 @@ export function CheckoutClient({
                       : quote.days
                         ? "Allow " + quote.days + " extra days in transit."
                         : ""}
-                    {quote.service && (
+                    {quote.service && !quote.atDispatch && (
                       <span className="mt-1 block">
                         Lowest eligible pickup rate. We check it again before
                         payment.
@@ -738,10 +799,28 @@ export function CheckoutClient({
                   </p>
                 )}
                 <p>
-                  You pay for the pieces plus delivery. We cover Paystack
-                  processing fees. African addresses only. Payments are in NGN.
-                  To pay with OPay, choose Bank, then OPay if available.
+                  {quote?.atDispatch || (deferred && !quote)
+                    ? "We share your contact and address with the delivery provider to get rates and arrange pickup. International duties may apply."
+                    : "You pay for the pieces plus delivery."}{" "}
+                  We cover Paystack processing fees. African addresses only.
+                  Payments are in NGN. To pay with OPay, choose Bank, then OPay
+                  if available.
                 </p>
+                {quote?.atDispatch && (
+                  <label className="flex items-start gap-3 border-t border-emerald-700/30 pt-3 font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="mt-1 size-4 shrink-0 accent-emerald-800"
+                      checked={acceptedKey === key}
+                      onChange={(event) =>
+                        accept(event.target.checked ? key : "")
+                      }
+                    />
+                    I understand that today’s payment covers my pieces only.
+                    When the parcel is ready, I’ll pay the store’s delivery
+                    quote or arrange and pay my own rider.
+                  </label>
+                )}
                 {testMode && (
                   <p className="font-bold text-amber-700">Test payments only</p>
                 )}
@@ -749,10 +828,16 @@ export function CheckoutClient({
               <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 pt-4">
                 <div className="flex justify-between text-base font-bold">
                   <span className="text-zinc-900 dark:text-zinc-100">
-                    Total
+                    {quote?.atDispatch || (deferred && !quote)
+                      ? "Due today"
+                      : "Total"}
                   </span>
                   <span className="text-zinc-900 dark:text-zinc-100 text-lg">
-                    {quote ? formatPrice(total) : "Awaiting quote"}
+                    {quote
+                      ? formatPrice(total)
+                      : deferred
+                        ? formatPrice(subtotal)
+                        : "Awaiting quote"}
                   </span>
                 </div>
               </div>
@@ -764,6 +849,7 @@ export function CheckoutClient({
                 onClick={handleCheckoutSubmit}
                 disabled={
                   !quote ||
+                  needsConsent ||
                   hasStockIssues ||
                   isStockLoading ||
                   isPending ||
@@ -782,7 +868,9 @@ export function CheckoutClient({
                     <CreditCard className="mr-2 h-5 w-5" />
                     {quote
                       ? "Pay " + formatPrice(total) + " with Paystack"
-                      : "Awaiting delivery quote"}
+                      : deferred
+                        ? "Complete delivery details"
+                        : "Awaiting delivery quote"}
                   </>
                 )}
               </Button>

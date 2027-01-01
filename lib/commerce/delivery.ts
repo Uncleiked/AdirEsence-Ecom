@@ -1,9 +1,46 @@
 import { z } from "zod";
 import { AFRICAN_COUNTRIES, isAfricanCountry } from "../constants/payment.ts";
-export const states =
-  "Abia|Adamawa|Akwa Ibom|Anambra|Bauchi|Bayelsa|Benue|Borno|Cross River|Delta|Ebonyi|Edo|Ekiti|Enugu|FCT Abuja|Gombe|Imo|Jigawa|Kaduna|Kano|Katsina|Kebbi|Kogi|Kwara|Lagos|Nasarawa|Niger|Ogun|Ondo|Osun|Oyo|Plateau|Rivers|Sokoto|Taraba|Yobe|Zamfara".split(
-    "|",
-  );
+// The labels are also store-rate zone keys. Terminal's Nigerian directory uses ISO codes.
+export const stateCodes: Readonly<Record<string, string>> = {
+  Abia: "AB",
+  Adamawa: "AD",
+  "Akwa Ibom": "AK",
+  Anambra: "AN",
+  Bauchi: "BA",
+  Bayelsa: "BY",
+  Benue: "BE",
+  Borno: "BO",
+  "Cross River": "CR",
+  Delta: "DE",
+  Ebonyi: "EB",
+  Edo: "ED",
+  Ekiti: "EK",
+  Enugu: "EN",
+  "FCT Abuja": "FC",
+  Gombe: "GO",
+  Imo: "IM",
+  Jigawa: "JI",
+  Kaduna: "KD",
+  Kano: "KN",
+  Katsina: "KT",
+  Kebbi: "KE",
+  Kogi: "KO",
+  Kwara: "KW",
+  Lagos: "LA",
+  Nasarawa: "NA",
+  Niger: "NI",
+  Ogun: "OG",
+  Ondo: "ON",
+  Osun: "OS",
+  Oyo: "OY",
+  Plateau: "PL",
+  Rivers: "RI",
+  Sokoto: "SO",
+  Taraba: "TA",
+  Yobe: "YO",
+  Zamfara: "ZA",
+};
+export const states = Object.keys(stateCodes);
 export const countries = AFRICAN_COUNTRIES.map((code) => ({
   code,
   name: new Intl.DisplayNames(["en"], { type: "region" }).of(code) || code,
@@ -61,6 +98,8 @@ export type Destination = {
   postcode: string;
 };
 export type Quote = {
+  atDispatch?: boolean;
+  estimate?: number;
   service?: string;
   carrier?: string;
   transit?: string;

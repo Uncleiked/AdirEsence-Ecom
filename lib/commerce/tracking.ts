@@ -19,6 +19,16 @@ export const labels = {
 } as const;
 export type Step = keyof typeof labels;
 export type Timeline = {
+  deliveryChoice?: string | null;
+  riderPickup?: {
+    instructions?: string | null;
+    reference?: string | null;
+    carrier?: string | null;
+  } | null;
+  deliveryAtDispatch?: boolean | null;
+  deliveryBill?: { paidAt?: string | null; source?: string | null } | null;
+  deliveryPaymentId?: string | null;
+  courierBooking?: string | null;
   terminalService?: string | null;
   terminalShipmentId?: string | null;
   workingDays?: boolean | null;
@@ -57,7 +67,7 @@ export function estimate(o: Timeline) {
     let t = d;
     if (custom && o.workingDays) {
       // The day after payment is the first possible workday. Lagos is UTC+1 year-round.
-      for (let n = 0; n < days; ) {
+      for (let n = 0; n < days;) {
         t += 86400000;
         const weekday = new Date(t + 3600000).getUTCDay();
         if (weekday !== 0 && weekday !== 6) n++;
@@ -65,8 +75,25 @@ export function estimate(o: Timeline) {
     } else t += days * 86400000;
     return fmt(t + (o.deliveryDays || 0) * 86400000);
   };
+  if (
+    o.deliveryAtDispatch &&
+    o.status === "paid" &&
+    o.packageStage === "packed"
+  ) {
+    if (o.deliveryChoice === "rider")
+      return o.riderPickup?.reference
+        ? "Rider expected"
+        : o.riderPickup?.instructions
+          ? "Book your rider"
+          : "Awaiting pickup details";
+    if (o.deliveryBill?.paidAt) return "Pickup pending";
+    if (o.deliveryBill) return "Review delivery";
+    return o.deliveryChoice === "store" ? "Quote requested" : "Choose delivery";
+  }
   if (o.estimatedDate && Number.isFinite(Date.parse(o.estimatedDate)))
     return fmt(Date.parse(o.estimatedDate));
+  if (o.deliveryAtDispatch && o.status === "shipped")
+    return "Courier update pending";
   if (!Number.isFinite(d)) return "Awaiting an update";
   return custom
     ? date(o.customMin ?? 7) + " – " + date(o.customMax ?? 14)
@@ -127,6 +154,29 @@ export function dispatchOptions(o: Timeline): Step[] {
   if (step === "queued" || step === "cutting" || step === "sewing")
     return [step, "cancelled"];
   if (o.terminalShipmentId) return [step];
+  if (o.deliveryAtDispatch) {
+    if (o.courierBooking === "booking" || o.courierBooking === "review")
+      return [step];
+    if (o.deliveryChoice === "rider") {
+      if (o.deliveryPaymentId || o.deliveryBill || o.courierBooking)
+        return [step];
+      return step === "packed" && o.riderPickup?.reference
+        ? ["packed", "shipped", "cancelled"]
+        : [step, "cancelled"];
+    }
+    if (o.deliveryChoice === "store" && !o.deliveryBill && !o.deliveryPaymentId)
+      return [step, "cancelled"];
+    if (o.deliveryBill?.paidAt) {
+      const booked =
+        o.deliveryBill.source !== "shipbubble" || o.courierBooking === "booked";
+      return step === "packed" && booked
+        ? ["packed", "shipped", "cancelled"]
+        : [step, "cancelled"];
+    }
+    if (o.deliveryPaymentId) return [step];
+    if (o.deliveryBill) return [step, "cancelled"];
+    return [...new Set<Step>([step, "packing", "packed", "cancelled"])];
+  }
   const options: Step[] = [step, "packing", "packed", "cancelled"];
   if (!o.terminalService) options.splice(3, 0, "shipped");
   return [...new Set(options)];

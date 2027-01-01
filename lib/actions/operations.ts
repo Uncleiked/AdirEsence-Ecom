@@ -79,8 +79,10 @@ export async function changeTeam(form: FormData) {
 async function loadOrder(form: FormData, guard = "true") {
   const id = docId.parse(text(form, "id")),
     rev = docId.parse(text(form, "rev"));
-  const order = await writeClient.fetch<Timeline | null>(
-    `*[_type==$type&&_id==$id&&_rev==$rev&&(${guard})][0]{status,terminalShipmentId,terminalService,tailoringStage,packageStage,trackingEvents,items[]{fulfilment,customization{materialId}}}`,
+  const order = await writeClient.fetch<
+    (Timeline & { pickupCode?: string }) | null
+  >(
+    `*[_type==$type&&_id==$id&&_rev==$rev&&(${guard})][0]{status,deliveryAtDispatch,deliveryChoice,riderPickup{reference,carrier},pickupCode,deliveryBill{source,paidAt},deliveryPaymentId,courierBooking,terminalShipmentId,terminalService,tailoringStage,packageStage,trackingEvents,items[]{fulfilment,customization{materialId}}}`,
     { id, type: "order", rev },
     { cache: "no-store" },
   );
@@ -121,6 +123,18 @@ export async function setTracking(form: FormData) {
   const target = await loadOrder(form);
   const stage = text(form, "stage") as Step;
   const patch = dispatchUpdate(target.order, stage);
+  const handover =
+    target.order.deliveryChoice === "rider" &&
+    target.order.status === "paid" &&
+    stage === "shipped";
+  if (
+    handover &&
+    (!target.order.pickupCode ||
+      text(form, "pickupCode") !== target.order.pickupCode)
+  )
+    throw new FormInputError(
+      "Check the collection code before handing over the parcel.",
+    );
   if (
     (stage === "cancelled" ||
       stage === "delivered" ||
@@ -144,11 +158,17 @@ export async function setTracking(form: FormData) {
     .parse(text(form, "trackingUrl"));
   await record(target, stage, {
     ...patch,
+    ...(target.order.deliveryChoice === "rider" &&
+    (handover || stage === "cancelled")
+      ? { pickupCode: null, riderPickup: null }
+      : {}),
     ...(target.order.terminalShipmentId && stage === "delivered"
       ? { carrierStatus: "Delivery confirmed by the store." }
       : {}),
     trackingCode: z.string().max(100).parse(text(form, "trackingCode")) || null,
-    courierName: z.string().max(80).parse(text(form, "courierName")) || null,
+    courierName: handover
+      ? target.order.riderPickup?.carrier
+      : z.string().max(80).parse(text(form, "courierName")) || null,
     trackingUrl: url || null,
     publicNote: z.string().max(260).parse(text(form, "publicNote")) || null,
     estimatedDate:

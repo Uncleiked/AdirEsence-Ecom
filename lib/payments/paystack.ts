@@ -1,4 +1,6 @@
 import "server-only";
+import { headers } from "next/headers";
+import { resolveCheckoutBaseUrl } from "./app-url";
 import { writeClient } from "@/sanity/lib/client";
 import { getPaystackOrderIdentity } from "./paystack-reference";
 
@@ -53,12 +55,6 @@ export async function initializePaystackTransaction({
   authorizationUrl: string;
   reference: string;
 }> {
-  const secretKey = process.env.PAYSTACK_SECRET_KEY;
-
-  if (!secretKey) {
-    throw new Error("PAYSTACK_SECRET_KEY is not configured");
-  }
-
   const snapshot = paystackCheckoutMetadataSchema.parse(metadata);
   if (
     snapshot.expectedAmountKobo !== amountKobo ||
@@ -66,8 +62,62 @@ export async function initializePaystackTransaction({
   )
     throw Error("Inconsistent checkout");
   const reference = `PAY-${Date.now().toString(36).toUpperCase()}-${randomUUID().replaceAll("-", "")}`;
+  const authorizationUrl = await startHostedPayment({
+    email,
+    amountKobo,
+    reference,
+    baseUrl,
+    fields: gatewayFields(snapshot),
+    cancelPath: "/shop/declined",
+  });
+  const { referenceHash } = getPaystackOrderIdentity(reference);
+  await writeClient.create({
+    _id: "checkout." + referenceHash,
+    _type: "pendingCheckout",
+    snapshot: JSON.stringify(snapshot),
+  });
+  return {
+    authorizationUrl,
+    reference,
+  };
+}
+
+export async function getBaseUrl(): Promise<string> {
+  const requestHeaders = await headers();
+
+  return resolveCheckoutBaseUrl({
+    configuredUrl: process.env.NEXT_PUBLIC_BASE_URL,
+    requestOrigin: requestHeaders.get("origin"),
+    forwardedHost:
+      requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host"),
+    forwardedProto: requestHeaders.get("x-forwarded-proto"),
+    vercelUrl: process.env.VERCEL_URL,
+  });
+}
+
+export async function startHostedPayment({
+  email,
+  amountKobo,
+  reference,
+  baseUrl,
+  fields,
+  cancelPath,
+}: {
+  email: string;
+  amountKobo: number;
+  reference: string;
+  baseUrl: string;
+  fields: ReturnType<typeof gatewayFields>;
+  cancelPath: string;
+}) {
+  const secretKey = process.env.PAYSTACK_SECRET_KEY;
+
+  if (!secretKey) {
+    throw new Error("PAYSTACK_SECRET_KEY is not configured");
+  }
+
   const callbackUrl = new URL("/api/paystack/callback", baseUrl);
-  const cancelUrl = new URL("/shop/declined", baseUrl);
+  const cancelUrl = new URL(cancelPath, baseUrl);
   cancelUrl.searchParams.set("reference", reference);
 
   const response = await fetch(
@@ -85,7 +135,7 @@ export async function initializePaystackTransaction({
         reference,
         callback_url: callbackUrl.toString(),
         metadata: {
-          ...gatewayFields(snapshot),
+          ...fields,
           cancel_action: cancelUrl.toString(),
         },
       }),
@@ -114,16 +164,7 @@ export async function initializePaystackTransaction({
     throw new Error("Paystack returned an unexpected transaction reference");
   }
 
-  const { referenceHash } = getPaystackOrderIdentity(reference);
-  await writeClient.create({
-    _id: "checkout." + referenceHash,
-    _type: "pendingCheckout",
-    snapshot: JSON.stringify(snapshot),
-  });
-  return {
-    authorizationUrl: result.data.data.authorization_url,
-    reference,
-  };
+  return result.data.data.authorization_url;
 }
 
 export async function verifyPaystackTransaction(

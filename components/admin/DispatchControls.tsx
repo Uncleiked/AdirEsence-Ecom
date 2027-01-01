@@ -25,6 +25,10 @@ export function DispatchControls({
   const current = currentStep(order),
     options = dispatchOptions(order);
   const [stage, select] = useState<Step>(current);
+  const handover =
+    order.deliveryChoice === "rider" &&
+    current === "packed" &&
+    stage === "shipped";
   const confirm =
     stage !== current &&
     (stage === "cancelled" ||
@@ -57,9 +61,17 @@ export function DispatchControls({
           start(async () => {
             try {
               await setTracking(data);
-              report("Tracking saved.");
+              report(
+                handover
+                  ? "Code verified. Rider collection recorded."
+                  : "Tracking saved.",
+              );
             } catch {
-              report("Check the fields or reload to get the latest order.");
+              report(
+                handover
+                  ? "Handover unconfirmed. Keep the parcel and check the code and latest rider details."
+                  : "Check the fields or reload to get the latest order.",
+              );
             }
           });
         }}
@@ -105,6 +117,7 @@ export function DispatchControls({
             <input
               className={field}
               name="courierName"
+              readOnly={handover}
               maxLength={80}
               defaultValue={order.courierName || ""}
             />
@@ -141,6 +154,24 @@ export function DispatchControls({
             />
           </label>
         </div>
+        {handover && (
+          <label className="block text-sm font-semibold">
+            Rider’s collection code
+            <input
+              name="pickupCode"
+              required
+              autoComplete="off"
+              inputMode="numeric"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              className={field}
+            />
+            <span className="text-xs font-normal">
+              Ask the assigned rider for the six digits. Release the parcel only
+              after verification succeeds.
+            </span>
+          </label>
+        )}
         {confirm && (
           <label className="flex items-center gap-2 text-sm">
             <input key={stage} required type="checkbox" name="confirmed" />
@@ -152,7 +183,7 @@ export function DispatchControls({
           </label>
         )}
         <button disabled={busy} className={primary}>
-          Save tracking
+          {handover ? "Verify code and confirm collection" : "Save tracking"}
         </button>
       </form>
       {order.status === "shipped" && (

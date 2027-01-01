@@ -6,6 +6,7 @@ import {
   gatewayReceiptSchema,
   readCheckoutSnapshot,
 } from "@/lib/payments/paystack-validation";
+import { paymentEnvironment } from "./delivery";
 import { getPaystackOrderIdentity } from "@/lib/payments/paystack-reference";
 import { FABRIC_MATERIALS_QUERY } from "@/lib/sanity/queries/fabrics";
 import type { FabricMaterial } from "@/lib/customization/fabrics";
@@ -173,6 +174,10 @@ export async function fulfillPaidOrder(
       paymentId: reference,
       paymentProvider: "paystack",
       deliveryDays: metadata.deliveryDays || 0,
+      deliveryAtDispatch: metadata.deliveryAtDispatch,
+      deliveryEnvironment: metadata.deliveryAtDispatch
+        ? paymentEnvironment()
+        : undefined,
       deliveryCalculation: metadata.deliveryCalculation,
       workingDays: metadata.workingDays,
       terminalService: metadata.terminalService,

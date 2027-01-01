@@ -195,6 +195,7 @@ export const paystackCheckoutMetadataSchema = z
     sanityCustomerId: requiredText("Customer ID", 200),
     items: z.array(paystackOrderItemSchema).min(1).max(50),
     shippingFee: z.number().finite().nonnegative(),
+    deliveryAtDispatch: z.literal(true).optional(),
     deliveryCalculation: z.string().max(500).optional(),
     workingDays: z.boolean().optional(),
     terminalService: z.string().min(1).max(300).optional(),

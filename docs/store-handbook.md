@@ -8,7 +8,7 @@ Start with the [launch checklist](launch-checklist.md). Use this handbook to lis
 | Record a roll or correct its balance | `/admin/fabrics` | [How to measure and cost a roll](colour-and-pattern-customization.md#set-up-a-style) |
 | Confirm fit and length | `/size-guide` | [Body ranges and size rules](garment-sizing-architecture.md) |
 | Test payment safely | `/shop/checkout` | [Paystack setup](paystack-sanity.md) and [test checklist](commerce-operations.md#before-opening-checkout) |
-| Dispatch without a rider on staff | `/admin/delivery` | [Delivery playbook](delivery-playbook.md) and [Terminal setup](terminal-africa-setup.md) |
+| Dispatch without a rider on staff | `/admin/delivery` | [Shipbubble and manual couriers](dispatch-delivery.md) or [legacy delivery](delivery-playbook.md) |
 | Supervise a paid order | `/admin/orders` | [Tracking and rider workflow](commerce-operations.md#tracking-and-rider-updates) |
 | Give a tailor access | `/admin/team` | [Workshop instructions](#tailor-access-and-workshop) |
 | Understand demand | `/insights` | [Metrics and decisions](#insights-and-exports) |
@@ -32,7 +32,7 @@ Start with the [launch checklist](launch-checklist.md). Use this handbook to lis
 | Wishlist `/wishlist` | Revisit favourites saved in the current browser. Clearing local storage can remove saved pieces. |
 | Bag | Check quantity, size, colour, height, price and availability. Remove and reselect a piece to change a fit. The same design can appear on separate lines with different selections. Adding to the bag does not reserve fabric. |
 | Help | Use `/size-guide`, `/faq`, `/shipping-returns`, `/privacy`, `/terms`, `/about` and `/contact`. The shopping assistant can look for real products and, when signed in, check the shopper’s own orders. Verify final selections on the product page. |
-| Checkout `/shop/checkout` | Sign in, review the order, provide contact and delivery details, review the quote and continue to Paystack. The shopper may share a delivery pin for proximity updates. The typed destination determines the fee. |
+| Checkout `/shop/checkout` | Sign in, review the order and enter contact and delivery details. With delivery after packing, agree to pay for the pieces now and delivery later. In legacy mode, review the combined quote. |
 | Orders `/shop/orders` | Open an order to review items, totals, progress, delivery estimate, tracking link and public notes. Use the same account used at checkout. |
 
 ### How the picker behaves
@@ -46,7 +46,7 @@ Start with the [launch checklist](launch-checklist.md). Use this handbook to lis
 
 ### Checkout and payment
 
-Enter an accurate street, city, state or region, country and phone. Courier quotes also require a postcode and international phone format. The store accepts supported African shipping destinations and displays naira prices. Products plus delivery equal the amount sent to Paystack. The store covers processing fees. Available payment channels, including OPay where enabled, depend on Paystack and the merchant account.
+Enter an accurate street, city, state or region, country and phone with country code. Supply a postcode where required. The store accepts supported African shipping destinations and displays naira prices. In [dispatch mode](dispatch-delivery.md), customers pay for clothes first. When the parcel is packed, a website notice directs them to My orders to pay a store quote through Paystack or arrange and pay their own courier. Staff verify a collection code for buyer-arranged riders. Legacy checkout collects both amounts together. The store covers processing fees. Available channels depend on Paystack and the merchant account.
 
 A changed price, insufficient balance or invalid selection must be corrected before payment. After redirect, wait for verification. If a charge went through but confirmation is missing, check **My orders** and ask the store to reconcile the payment reference before paying again. A cancelled or failed payment does not constitute a paid order.
 
@@ -73,7 +73,7 @@ Use [the product examples](colour-and-pattern-customization.md) for a one-off Go
 1. Search `/admin/orders` by number or email and filter by status. Open the order. Check payment, size, height, selected dye, quantities and delivery details. Keep customer data inside authorised tools.
 2. **Stock check** means a paid order needs attention. Compare the payment reference and physical stock. Resolve the discrepancy and agree any change with the buyer before releasing it. Avoid a second deduction. For a changed address, recheck price and courier eligibility. Editing a store record cannot redirect an already booked shipment by itself.
 3. **Payment received** leads to **Being packed** for ready orders. Custom work passes through the workshop first. Mixed bags wait for all custom lines. Once packed, move to **Awaiting pickup**.
-4. Follow the [dispatch checklist](delivery-playbook.md#for-every-paid-order). Save carrier, tracking code and HTTPS link where applicable. Use public notes for safe customer updates. Set a revised arrival date if needed. Estimates combine preparation and transit. Custom work can use weekdays. Check holidays and unusual closures manually.
+4. Follow the [dispatch checklist](dispatch-delivery.md) or [legacy checklist](delivery-playbook.md#for-every-paid-order). Save the carrier, tracking code and HTTPS link where applicable. Use public notes for safe updates. Check holidays and closures manually.
 5. Review **With carrier**, **Rider nearby** when reported and **Delivered**. Detail pages refresh about every 12 seconds while visible. Lists and the workshop refresh roughly every 25 seconds. For a delayed update use the carrier’s tracking record and shipment sync. Document any cancellation, return or refund. Reconcile refunds, restocking and courier fees separately.
 
 The optional `/rider` link is private and specific to one delivery. At the carrier stage, share it only with the assigned rider. The rider can send a manual ETA or consent to location sharing when the buyer pinned the address. Links expire after eight hours and can be replaced or revoked. A third-party courier may use only its own tracking system. [Location and expiry details](commerce-operations.md#tracking-and-rider-updates)

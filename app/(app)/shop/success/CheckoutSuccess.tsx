@@ -16,6 +16,7 @@ interface CheckoutSuccessProps {
     customerName?: string | null;
     amountTotal?: number | null;
     paymentStatus: string;
+    deliveryAtDispatch?: boolean;
     shippingAddress?: {
       line1?: string | null;
       line2?: string | null;
@@ -51,11 +52,25 @@ export function CheckoutSuccess({ session }: CheckoutSuccessProps) {
         </h1>
         <p className="mt-2 text-zinc-600 dark:text-zinc-400">
           Order <span className="font-semibold">{session.orderNumber}</span> has
-          been recorded. A confirmation will be sent to{" "}
+          been recorded for{" "}
           <span className="font-medium">{session.customerEmail}</span>.
         </p>
       </div>
 
+      {session.deliveryAtDispatch && (
+        <p className="mt-5 rounded-xl border p-4 text-sm">
+          You’ve paid for your pieces. We’ll notify you in My orders when your
+          parcel is ready. You can pay our delivery quote through Paystack or
+          arrange and pay your own rider.{" "}
+          <Link
+            className="underline font-semibold"
+            href={"/shop/orders/" + session.id}
+          >
+            Check delivery in My orders
+          </Link>
+          .
+        </p>
+      )}
       {hasInventoryIssue && (
         <div className="mt-8 flex gap-3 rounded-lg border border-orange-300 bg-orange-50 p-4 text-sm text-orange-950 dark:border-orange-800 dark:bg-orange-950/30 dark:text-orange-100">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />

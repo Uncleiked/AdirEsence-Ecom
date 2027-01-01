@@ -33,7 +33,7 @@ export function CartSummary({
         <span>{formatPrice(totalPrice)}</span>
       </div>
       <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-        Delivery is calculated at checkout
+        Delivery is extra. Check payment timing at checkout.
       </p>
       <div className="mt-4">
         {checking || hasStockIssues ? (

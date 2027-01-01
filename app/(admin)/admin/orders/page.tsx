@@ -140,6 +140,23 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
                           {labels[currentStep(order)]}
                         </span>
                       </Badge>
+                      {order.deliveryAtDispatch &&
+                        order.status === "paid" &&
+                        order.packageStage === "packed" && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {order.deliveryChoice === "rider"
+                              ? order.riderAssigned
+                                ? "Verify rider code"
+                                : order.pickupPosted
+                                  ? "Awaiting buyer’s rider"
+                                  : "Send pickup instructions"
+                              : order.quotePosted
+                                ? "Store delivery"
+                                : order.deliveryChoice === "store"
+                                  ? "Quote requested"
+                                  : "Ready to quote"}
+                          </p>
+                        )}
                     </TableCell>
                     <TableCell className="hidden md:table-cell">
                       {formatDate(order.createdAt, "long", "—")}

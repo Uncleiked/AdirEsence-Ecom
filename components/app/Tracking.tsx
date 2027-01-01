@@ -64,7 +64,15 @@ export function Tracking({
         </div>
         {ongoing && step !== "inventory_issue" && (
           <div className="sm:text-right">
-            <p className="text-xs text-emerald-100">Estimated arrival</p>
+            <p className="text-xs text-emerald-100">
+              {order.deliveryAtDispatch &&
+              order.status === "paid" &&
+              (!order.estimatedDate || order.packageStage === "packed")
+                ? order.packageStage === "packed"
+                  ? "Next step"
+                  : "Estimated preparation"
+                : "Estimated arrival"}
+            </p>
             <p className="text-xl font-medium">
               {update?.minutes
                 ? "About " + update.minutes + " min"
@@ -76,6 +84,11 @@ export function Tracking({
         )}
       </header>
       <div className="p-5 space-y-5 sm:p-6">
+        {order.deliveryChoice === "rider" && order.status === "shipped" && (
+          <p className="text-sm font-medium" role="status">
+            Collection code verified. The buyer’s rider collected the parcel.
+          </p>
+        )}
         {order.carrierStatus && (
           <p className="text-sm font-medium" role="status">
             {order.carrierStatus}

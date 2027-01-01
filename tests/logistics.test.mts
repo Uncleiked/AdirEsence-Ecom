@@ -7,7 +7,86 @@ import {
   stepsFor,
   dispatchOptions,
 } from "../lib/commerce/tracking.ts";
-import { offers, parcelItems } from "../lib/commerce/terminal-rates.ts";
+import {
+  courierAddress,
+  offers,
+  parcelItems,
+} from "../lib/commerce/terminal-rates.ts";
+
+test("only courier addresses translate Gbagada aliases, retaining the neighbourhood", () => {
+  const original = {
+    country: "NG",
+    state: "Lagos",
+    line1: "12 Example Street",
+    city: "Ifako-Gbagada",
+  };
+  for (const city of [
+    "Ifako Gbagada",
+    "Ifako-Gbagada",
+    "Lagos Gbagada",
+    "gbagada, Lagos",
+  ]) {
+    const out = courierAddress({ ...original, city });
+    assert.equal(out.city, "Gbagada");
+    assert.equal(
+      out.line1,
+      city.startsWith("Ifako")
+        ? "12 Example Street, Ifako-Gbagada"
+        : original.line1,
+    );
+    assert.deepEqual(courierAddress(out), out);
+  }
+  assert.equal(original.city, "Ifako-Gbagada");
+  const detailed = "1 Example Street, Ifako Gbagada";
+  assert.equal(
+    courierAddress({ ...original, line1: detailed }).line1,
+    detailed,
+  );
+  for (const city of ["Ifako", "Ifako-Ijaiye", "Ibeju Lekki", "Lagos Island"]) {
+    assert.equal(courierAddress({ ...original, city }).city, city);
+  }
+  assert.equal(
+    courierAddress({ ...original, state: "Ogun" }).city,
+    original.city,
+  );
+  assert.equal(
+    courierAddress({ ...original, country: "GH" }).city,
+    original.city,
+  );
+  assert.equal(
+    courierAddress({ ...original, state: "FCT Abuja", city: "Abuja" }).state,
+    "Abuja",
+  );
+});
+
+test("temporary Terminal quotes can price checkout but never identify a saved pickup", () => {
+  const preview = {
+    id: "rate_123Abc",
+    amount: 2500.2,
+    carrier_name: "Test Carrier",
+    currency: "NGN",
+    pickup_options: [{ type: "pickup" }],
+    delivery_eta: 1440,
+  };
+  const rows = [
+    preview,
+    { ...preview, id: "wrong" },
+    { ...preview, id: undefined },
+    { ...preview, rate_id: "" },
+    { ...preview, currency: "USD" },
+    { ...preview, dropoff_required: true },
+    { ...preview, pickup_options: [{ type: "dropoff" }] },
+  ];
+  const priced = offers(rows);
+  assert.equal(priced.length, 1);
+  assert.equal(priced[0].fee, 2501);
+  assert.equal(priced[0].rateId, undefined);
+  assert.deepEqual(offers(rows, true), []);
+  const [saved] = offers([{ ...preview, rate_id: "RT-real" }], true);
+  assert.equal(saved.service, priced[0].service);
+  assert.equal(saved.rateId, "RT-real");
+});
+
 test("bundle price scales with consumption, fixed costs stay private, incomplete prices fail closed", () => {
   const style = { yards: 3, tailoring: 5000, packaging: 1000, profit: 7000 };
   const batch = { bundleYards: 6, bundlePrice: 24000 };

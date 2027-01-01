@@ -1,10 +1,30 @@
 # Set up Terminal Africa for Adire Essence
 
+This is the legacy checkout integration. For `DELIVERY_PROVIDER=dispatch`, use the [delivery after packing guide](dispatch-delivery.md).
+
 Terminal Africa lets the shop request delivery prices from several couriers using one account. Its [carrier list for Nigerian merchants](https://docs.terminal.africa/tship/miscallaneous/carriers-available) includes GIG Logistics, Fez, Kwik, DHL Express and FedEx. The [shipment API](https://docs.terminal.africa/tship/ship-with-code) covers quotes, pickup and tracking. Each carrier decides which addresses and parcels it will serve.
 
 Read the [delivery playbook](delivery-playbook.md) for the provider comparison, pilot checklist, parcel handover and manual backup.
 
-**Keep courier quotes off while setting up.** Check the stored fees or pause unsupported destinations before accepting orders. Installing this code does not change any prices or spend money. The checkout switch is separate for sandbox and live.
+## Fix an existing Gbagada checkout
+
+If you already have a Terminal test profile, start here. You can check the fee without making a payment, funding a wallet or booking a rider.
+
+1. **Load the new code.** For localhost, stop the dev server with Ctrl+C, run `npm.cmd run dev` from the project folder and refresh the checkout tab. For a hosted shop, deploy the updated code to the correct Vercel project and open that deployment. A change on localhost does not update the public shop.
+2. **Check the environment.** Sign in as an admin and open [local delivery settings](http://localhost:3000/admin/delivery) or the [deployed delivery settings](https://www.adiressence.store/admin/delivery). For a test, look for **Sandbox · test shipments** and **Paystack · Test key**. If a key is missing or the two modes differ, follow section 2. The test label is expected in the sandbox.
+3. **Check collection.** Expand **Terminal Africa → Collection and packaging**. For a pickup in Ifako-Gbagada, select **Gbagada** as **Pickup city**. Keep the house number, street and Ifako-Gbagada in the street field. Verify the real six-digit pickup postcode and contact details. The store recognises the old Ifako-Gbagada spelling automatically. Choose **Save collection profile** to store the standard city on your next edit. Leave accurate package measurements unchanged.
+4. **Check the bag.** In `/admin/inventory`, check **Weight per piece (g)** on every item. The combined quantity × weight must fit **Maximum contents (g)**. In delivery settings, look for **Checkout · Courier quotes**. If you see **Store rates** and want to enable Terminal, first verify the parcel and weights, then tick the confirmation and choose **Use courier rates at checkout**. If courier quotes are already active, leave the switch alone.
+5. **Try the customer form.** Sign in, add the items and open [local checkout](http://localhost:3000/shop/checkout). Use the full street and neighbourhood. For a delivery in Ifako-Gbagada or Soluyi in Gbagada, choose **Nigeria → Lagos → Gbagada** and enter the delivery address’s actual six-digit postcode. Choose **Ifako** or **Ifako-Ijaiye** only for those specific destinations. Use the sender's postcode only if it is also correct for the recipient.
+6. **Verify the result.** The summary should show a carrier, delivery fee, transit time and total. Changing state clears the city. Changing city, street, postcode or cart requires a fresh quote. Enter a full name, email and phone including the country code before payment. You can stop once the fee appears. A quote does not dispatch a rider.
+7. **Prepare production separately.** After testing, follow section 5. Sandbox profiles, packages and tracking connections do not transfer to live mode. Do not switch to live keys to troubleshoot test rates.
+
+### Why the city matters
+
+Terminal Africa publishes [states](https://docs.terminal.africa/tship/miscallaneous/states) and [cities](https://docs.terminal.africa/tship/miscallaneous/cities). An invalid pickup city can block all customers, even when the destination is correct. In courier mode the Nigerian city menu comes from the selected state. The editable Lagos neighbourhood list is used for store estimates. The integration sends the detailed street separately. For international deliveries, use the carrier’s region and city spelling.
+
+The [quote API](https://docs.terminal.africa/tship/rate/get-quotes-for-shipment) can return a temporary `id` for a price preview. The shop checks the fee and service again before Paystack. Staff booking requires a new persistent `rate_id` and saved parcel and address IDs. Temporary IDs cannot book a pickup.
+
+For a **new account**, keep courier quotes off until setup is complete. Check the stored fees or pause unsupported destinations before accepting orders. The checkout switch is separate for sandbox and live.
 
 ## 1. Create a merchant account
 
@@ -33,7 +53,7 @@ NEXT_PUBLIC_BASE_URL=https://staging.example.com
 
 ## 3. Enter accurate collection and clothing details
 
-1. Under **Terminal Africa → Collection and packaging**, enter the pickup contact's first and last names, email, international phone number starting with +234, exact street and number, city or area in Lagos, and the actual six-digit postcode for your Ifako-Gbagada address.
+1. Under **Terminal Africa → Collection and packaging**, enter the pickup contact's first and last names, email, international phone number starting with +234, exact street, number and neighbourhood. Choose **Gbagada** from **Pickup city** for Ifako-Gbagada. Use the actual six-digit postcode for the pickup point.
 2. Measure the parcel as it travels. Use the external length, width and height in **centimetres**, empty packaging mass in **kilograms**, and maximum garment contents in **grams**. A 50 g mailer is 0.05 kg. Set a conservative limit so the items fit. The current checkout supports one package per order.
 3. Choose the type, enter a name and click **Save collection profile**. The shop [registers the packaging](https://docs.terminal.africa/tship/packaging/create-packaging) and shows its ID. Saving a changed package creates a new packaging record. Saving a profile does not book a pickup.
 4. In `/admin/inventory`, open each purchasable style. Save **Weight per piece (g)** using one finished item without its mailer. Use a verified 4 or 6 digit **Customs HS code** for international items where applicable. Check the [parcel item fields](https://docs.terminal.africa/tship/miscallaneous/parcel-item). Use accurate names, weights and declarations. Confirm any destination-specific paperwork with the carrier before promising delivery.
@@ -82,6 +102,12 @@ Changing the bundle cost to ₦36,000 makes the 3-yard piece ₦30,000. Customer
 
 | What you see | Next step |
 | --- | --- |
+| No city menu for Nigeria | Select a state. Check that **Courier quotes** is active. If you still see the old Lagos neighbourhood list, check the deployed version and refresh the page. |
+| Cities unavailable | Choose **Retry city list**. If your session expired, sign in again. If it persists, check the server connection, matching Terminal and Paystack modes and the Terminal key in the active environment. |
+| Store pickup address rejected | The admin should review the collection city, contact, postcode and street in **Collection and packaging**. Customers should keep their own address unchanged. |
+| Delivery city rejected or missing | Select the correct state and a city the courier serves. Include the neighbourhood in the street address. Contact the store if your destination is missing. Never choose an unrelated city to get a price. |
+| Calculating delivery | Wait for the quote. After 30 seconds the page offers a retry. Check the connection and retry once. If several addresses fail, check Terminal credentials, pickup details and carrier access. |
+| Test payments only | The server is using a Paystack test key. For real orders complete section 5 in the production deployment. |
 | No quote | Check the pickup profile, enabled couriers, product weights, package limit, spelling, postcode and supported service. Try **Refresh rate**. |
 | A booking times out or shows a draft | Look up the saved shipment ID in Terminal and use **Sync shipment**. Check the wallet and complete or resolve the existing shipment in Terminal. Avoid creating a second booking. |
 | Priority collection failed | Check Terminal's instructions for that shipment. The main booking can remain active even if a rider was unavailable. |

@@ -659,7 +659,16 @@ export async function updateOrderAddressFromForm(
 
   const current = await writeClient.getDocument<{
     terminalShipmentId?: string;
+    deliveryBill?: unknown;
+    deliveryChoice?: string;
+    deliveryPaymentId?: string;
   }>(id);
+  if (current?.deliveryChoice === "rider")
+    throw new FormInputError("This buyer is arranging collection directly.");
+  if (current?.deliveryBill || current?.deliveryPaymentId)
+    throw new FormInputError(
+      "This address is locked for a delivery quote. Withdraw an unpaid quote before editing.",
+    );
   if (current?._type !== "order" || current.terminalShipmentId)
     throw new FormInputError("Address cannot be changed after booking.");
   if (!current._rev || current._rev !== formText(formData, "rev"))
@@ -685,7 +694,7 @@ export async function updateOrderAddressFromForm(
   await writeClient
     .patch(id)
     .ifRevisionId(formText(formData, "rev"))
-    .unset(["address.dropoff"])
+    .unset(["address.dropoff", "courierBatch"])
     .set({
       "address.name": address.name,
       "address.line1": address.line1,

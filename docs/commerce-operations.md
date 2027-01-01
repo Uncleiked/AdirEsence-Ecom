@@ -1,6 +1,6 @@
 # AdirEssence store operations
 
-For courier quotes and pickups, follow the [Terminal Africa setup guide](terminal-africa-setup.md). The shop keeps its store rates until you enable courier quotes in admin.
+Follow [delivery after packing](dispatch-delivery.md) for Shipbubble and manual couriers. In `legacy` mode the store uses its own rates or [Terminal Africa](terminal-africa-setup.md), depending on the admin settings.
 
 ## Before opening checkout
 
@@ -28,7 +28,7 @@ Product tracking counts link clicks, detail views and bag additions separately f
 
 ## Delivery and fulfilment
 
-For live courier prices, staff enable the checkout switch after setting up the [Terminal Africa account](terminal-africa-setup.md). Each shipment needs a weight and a supported route. Staff approve the wallet charge once the order is packed. Unavailable quotes pause payment.
+For `DELIVERY_PROVIDER=dispatch` (the default), take payment for the pieces first. When packed, [post a quote or send pickup instructions](dispatch-delivery.md). Verify payment before booking store delivery. For buyer-arranged pickup verify the collection code at handover and leave delivery payment to the buyer and rider. In `legacy` mode only, enabling Terminal Africa requires a supported route and weights. Unavailable Terminal quotes pause checkout.
 
 ### Store rates
 

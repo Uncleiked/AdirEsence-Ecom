@@ -10,6 +10,9 @@ export const ORDERS_BY_USER_QUERY = defineQuery(`*[
 ] | order(createdAt desc) {
   _id,
   orderNumber,
+    deliveryAtDispatch,deliveryChoice, deliveryBill{paidAt,expiresAt},
+    "paymentStarted":defined(deliveryPaymentId),
+    "pickupPosted":defined(riderPickup.instructions),"riderAssigned":defined(riderPickup.reference),
   total,
   status,
   createdAt,
@@ -30,6 +33,11 @@ export const ORDER_BY_ID_QUERY = defineQuery(`*[
   _id,
   orderNumber,
   clerkUserId,
+    _rev,deliveryAtDispatch,deliveryChoice, deliveryBill{id,carrier,fee,eta,expiresAt,paidAt,source},
+    "paymentStarted":defined(deliveryPaymentId),
+    status=="paid" && deliveryChoice=="rider" && packageStage=="packed" => {
+      riderPickup{instructions,carrier,riderName,reference},pickupCode
+    },
   deliveryCalculation,trackingUrl,courierName,publicNote,trackingUpdatedAt,trackingEvents[]{stage,at},
   workingDays,carrierStatus,readyDays,customMin,customMax,packageStage,deliveryDays, tailoringStage, trackingCode, estimatedDate,
   email,

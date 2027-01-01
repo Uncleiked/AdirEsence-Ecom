@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { settleDelivery } from "@/lib/payments/delivery";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
@@ -91,7 +92,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    await fulfillPaidOrder(event.data.data);
+    if (event.data.data.reference.startsWith("DLV-"))
+      await settleDelivery(event.data.data);
+    else await fulfillPaidOrder(event.data.data);
     return NextResponse.json({ received: true });
   } catch (error) {
     console.error(

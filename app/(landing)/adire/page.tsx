@@ -83,7 +83,7 @@ const questions = [
   ],
   [
     "Can I get Adire delivered to my address?",
-    "Enter your delivery country and address at checkout to check the available service and fee before you pay. Ordering for an event? Check the lead time for your size and contact us if you need it by a specific day.",
+    "Check payment timing at checkout. When delivery is separate, pay our quote or arrange and pay your own rider in My orders once your parcel is packed. Ordering for an event? Contact us first to confirm timing.",
     "/shipping-returns",
     "Read about delivery and returns",
   ],

@@ -79,6 +79,12 @@ export interface AdminProductDetail extends AdminProductSummary {
 }
 
 export interface AdminOrderSummary {
+  pickupPosted?: boolean;
+  riderAssigned?: boolean;
+  quotePosted?: boolean;
+  deliveryChoice?: import("@/lib/commerce/delivery-payment").DeliveryChoice;
+  deliveryAtDispatch?: boolean;
+  riderPickup?: import("@/lib/commerce/delivery-payment").RiderPickup;
   workingDays?: boolean;
   carrierStatus?: string;
   packageStage?: string;
@@ -93,6 +99,26 @@ export interface AdminOrderSummary {
 }
 
 export interface AdminOrderDetail extends AdminOrderSummary {
+  deliveryPaymentId?: string;
+  deliveryEnvironment?: string;
+  deliveryBill?: import("@/lib/commerce/delivery-payment").DeliveryBill;
+  courierBooking?: string;
+  courierCost?: number;
+  courierIndex?: number;
+  courierBatch?: {
+    from: string;
+    to: string;
+    expiresAt: string;
+    mode: string;
+    parcel: import("@/lib/commerce/shipbubble").PackedParcel;
+    offers: {
+      carrier: string;
+      fee: number;
+      cost: number;
+      eta: string;
+      pickup: string;
+    }[];
+  };
   terminalService?: string;
   terminalMode?: string;
   terminalShipmentId?: string;
@@ -176,7 +202,8 @@ const PRODUCT_SUMMARY_PROJECTION = groq`{
   "imageUrl": images[0].asset->url
 }`;
 
-const ORDER_SUMMARY_PROJECTION = groq`{ workingDays,carrierStatus, packageStage,tailoringStage,
+const ORDER_SUMMARY_PROJECTION = groq`{ workingDays,carrierStatus, packageStage,tailoringStage,deliveryChoice,deliveryAtDispatch,
+  "pickupPosted":defined(riderPickup.instructions),"riderAssigned":defined(riderPickup.reference),"quotePosted":defined(deliveryBill.id),
   _id,
   orderNumber,
   email,
@@ -277,6 +304,8 @@ export async function getOrderById(
 
   return writeClient.fetch<AdminOrderDetail | null>(
     groq`*[_type == "order" && _id == $id][0]{
+    deliveryAtDispatch,deliveryChoice,riderPickup{instructions,carrier,riderName,reference},deliveryPaymentId,deliveryEnvironment,deliveryBill,courierBooking,courierCost,courierIndex,
+      courierBatch{from,to,mode,expiresAt,parcel,offers[]{carrier,fee,cost,eta,pickup}},
       _id,_rev,workingDays,carrierStatus,terminalService,terminalMode,terminalShipmentId,terminalAmount,terminalState,tailoringStage,trackingCode,estimatedDate,deliveryDays,readyDays,customMin,customMax,deliveryCalculation,trackingUrl,courierName,publicNote,packageStage,trackingUpdatedAt,trackingEvents[]{stage,at},
       orderNumber,
       email,

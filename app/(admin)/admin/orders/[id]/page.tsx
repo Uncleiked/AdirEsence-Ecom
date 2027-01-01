@@ -1,3 +1,7 @@
+import { DispatchRates } from "@/components/admin/DispatchRates";
+import { quoteActive } from "@/lib/commerce/delivery-payment";
+import { paymentEnvironment } from "@/lib/payments/delivery";
+import { pickupWindow, shipbubbleStatus } from "@/lib/commerce/shipbubble";
 import { FeedbackForm } from "@/components/admin/FeedbackForm";
 import { BookShipment } from "@/components/admin/BookShipment";
 import { DispatchControls } from "@/components/admin/DispatchControls";
@@ -76,6 +80,35 @@ export default async function OrderDetailPage({
         </div>
       </div>
       <Tracking order={order} rider={rider} />
+      {order.deliveryAtDispatch &&
+        order.status === "paid" &&
+        (order.deliveryEnvironment !== paymentEnvironment() ? (
+          <p role="alert">
+            Open this order in the matching Paystack environment before
+            preparing delivery.
+          </p>
+        ) : (
+          <DispatchRates
+            id={order._id}
+            rev={order._rev}
+            packed={order.packageStage === "packed"}
+            choice={order.deliveryChoice}
+            pickup={order.riderPickup}
+            mode={shipbubbleStatus()}
+            dates={pickupWindow()}
+            bill={order.deliveryBill}
+            batch={order.courierBatch}
+            selectedIndex={order.courierIndex}
+            booking={order.courierBooking}
+            cost={order.courierCost}
+            reference={order.deliveryPaymentId}
+            expired={
+              !quoteActive(
+                order.deliveryBill?.expiresAt || order.courierBatch?.expiresAt,
+              )
+            }
+          />
+        ))}
       {order.terminalService && order.status !== "cancelled" && (
         <BookShipment
           key={"booking" + order._rev}
@@ -97,6 +130,12 @@ export default async function OrderDetailPage({
           _rev: order._rev,
           status: order.status,
           terminalService: order.terminalService,
+          deliveryAtDispatch: order.deliveryAtDispatch,
+          deliveryChoice: order.deliveryChoice,
+          riderPickup: order.riderPickup,
+          deliveryBill: order.deliveryBill,
+          deliveryPaymentId: order.deliveryPaymentId,
+          courierBooking: order.courierBooking,
           terminalShipmentId: order.terminalShipmentId,
           packageStage: order.packageStage,
           tailoringStage:
@@ -220,7 +259,13 @@ export default async function OrderDetailPage({
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-500">Shipping</span>
-                <span>{formatPrice(order.shippingFee)}</span>
+                <span>
+                  {order.deliveryChoice === "rider"
+                    ? "Buyer pays rider directly"
+                    : order.deliveryAtDispatch && !order.deliveryBill?.paidAt
+                      ? "Billed separately"
+                      : formatPrice(order.shippingFee)}
+                </span>
               </div>
               {(order.serviceCharge ?? 0) > 0 && (
                 <div className="flex justify-between">
@@ -229,7 +274,7 @@ export default async function OrderDetailPage({
                 </div>
               )}
               <div className="flex justify-between border-t border-zinc-200 pt-3 text-base font-semibold dark:border-zinc-800">
-                <span>Total</span>
+                <span>{order.deliveryAtDispatch ? "Total paid" : "Total"}</span>
                 <span>{formatPrice(order.total)}</span>
               </div>
             </div>
@@ -247,6 +292,11 @@ export default async function OrderDetailPage({
             <p className="mt-4 break-all text-sm">
               {order.email ?? "No email"}
             </p>
+            {order.deliveryPaymentId && (
+              <p className="mt-2 break-all text-xs text-muted-foreground">
+                Delivery · {order.deliveryPaymentId}
+              </p>
+            )}
             {order.paymentId && (
               <p className="mt-2 break-all text-xs text-zinc-500">
                 {order.paymentProvider === "paystack" ? "Paystack" : "Payment"}:{" "}
@@ -268,9 +318,24 @@ export default async function OrderDetailPage({
               className="mt-4 space-y-3"
             >
               <fieldset
-                disabled={!!order.terminalShipmentId}
+                disabled={
+                  !!order.terminalShipmentId ||
+                  !!order.deliveryBill ||
+                  order.deliveryChoice === "rider"
+                }
                 className="space-y-3"
               >
+                {order.deliveryChoice === "rider" && (
+                  <p className="text-sm">
+                    The buyer is arranging collection. Give the parcel only to
+                    their confirmed rider.
+                  </p>
+                )}
+                {order.deliveryBill && (
+                  <p className="text-sm">
+                    Address locked for this delivery quote.
+                  </p>
+                )}
                 {order.terminalShipmentId && (
                   <p className="text-sm">
                     Contact the courier for address changes after booking.
@@ -278,8 +343,8 @@ export default async function OrderDetailPage({
                 )}
                 <Revision row={order} />
                 <p className="text-xs text-muted-foreground">
-                  Saving an address clears the original drop-off pin. The paid
-                  fare will stay the same.
+                  Saving an address clears the original drop-off pin and any
+                  unissued courier rates.
                 </p>
                 {addressFields.map((field) => (
                   <div key={field.name} className="space-y-1">

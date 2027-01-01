@@ -1,4 +1,5 @@
 import "server-only";
+import { atDispatch } from "./delivery-mode";
 import { carrierQuote, courierCheckout } from "./terminal";
 import type { ParcelLine } from "./terminal-rates";
 import { writeClient } from "@/sanity/lib/client";
@@ -77,6 +78,29 @@ export async function quoteDestination(
   const error = validateDestination(destination);
   if (error) return { error };
   const { config } = await getRates();
+  if (atDispatch()) {
+    // Only show a planning estimate for a known Lagos area. Never invoice a fallback fare.
+    const estimate =
+      destination.country === "NG" && destination.state === "Lagos"
+        ? calculateQuote(destination, config)?.fee
+        : undefined;
+    return {
+      quote: {
+        atDispatch: true,
+        service: "dispatch-v1",
+        fee: 0,
+        days: 0,
+        estimate,
+        method: "Choose delivery when your order is ready",
+        calculation:
+          "We’ll notify you in My orders when packed. Review our courier quote and pay through Paystack, or book and pay your own rider.",
+        tailored: lines.some((l) => l.fulfilment === "custom"),
+        readyDays: config.readyDays,
+        customMin: config.customMin,
+        customMax: config.customMax,
+      },
+    };
+  }
   if (await courierCheckout()) return carrierQuote(destination, config, lines);
   const quote = calculateQuote(
     destination,

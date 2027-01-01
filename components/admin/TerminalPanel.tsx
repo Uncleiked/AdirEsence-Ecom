@@ -8,6 +8,7 @@ import {
   connectShippingUpdates,
 } from "@/lib/actions/terminal";
 import type { ShippingSettings } from "@/lib/commerce/terminal-rates";
+import { CourierCitySelect } from "@/components/app/CourierCitySelect";
 import { panel, field, primary } from "./Operations";
 export function TerminalPanel({
   mode,
@@ -27,6 +28,7 @@ export function TerminalPanel({
   const [msg, tell] = useState("");
   const router = useRouter();
   const config = profile?.config;
+  const [city, setCity] = useState(config?.sender.city ?? "");
   function send(form?: FormData | boolean) {
     tell("");
     start(async () => {
@@ -120,7 +122,6 @@ export function TerminalPanel({
                     "email",
                     "phone",
                     "line1",
-                    "city",
                     "zip",
                   ] as const
                 ).map((k, i) => (
@@ -131,8 +132,7 @@ export function TerminalPanel({
                         "Last name",
                         "Contact email",
                         "Phone with +234",
-                        "Street and number",
-                        "City or area",
+                        "Street, number and neighbourhood",
                         "6-digit postcode",
                       ][i]
                     }
@@ -142,14 +142,20 @@ export function TerminalPanel({
                       required
                       type={k === "email" ? "email" : "text"}
                       maxLength={k === "email" ? 254 : k === "line1" ? 180 : 70}
-                      defaultValue={
-                        config?.sender[k] ??
-                        (k === "city" ? "Ifako-Gbagada" : "")
-                      }
+                      defaultValue={config?.sender[k] ?? ""}
                       placeholder={k === "phone" ? "+234…" : ""}
                     />
                   </label>
                 ))}
+                <div className="sm:col-span-2">
+                  <label htmlFor="city">Pickup city</label>
+                  <CourierCitySelect
+                    state="Lagos"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    pickup
+                  />
+                </div>
               </fieldset>
               <fieldset className="grid gap-3 sm:grid-cols-2 text-sm">
                 <legend className="mb-2 font-medium">Shipping parcel</legend>

@@ -1,5 +1,6 @@
 import { OrderRefresh } from "@/components/app/OrderRefresh";
 import { currentStep, labels, estimate } from "@/lib/commerce/tracking";
+import { quoteActive } from "@/lib/commerce/delivery-payment";
 import Link from "next/link";
 import { auth } from "@clerk/nextjs/server";
 import { ArrowLeft, ArrowRight, Package } from "lucide-react";
@@ -70,6 +71,11 @@ export default async function OrdersPage() {
         {orders.map((order) => {
           const status = getOrderStatus(order.status);
           const StatusIcon = status.icon;
+          const packed =
+            order.deliveryAtDispatch &&
+            order.status === "paid" &&
+            order.packageStage === "packed";
+          const showDeliveryStatus = packed && !order.deliveryBill?.paidAt;
           const images = (order.itemImages ?? []).filter(
             (url): url is string => url !== null,
           );
@@ -80,7 +86,26 @@ export default async function OrdersPage() {
               href={`/shop/orders/${order._id}`}
               className="group block rounded-xl border border-zinc-200 bg-white transition-all hover:border-zinc-300 hover:shadow-lg dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700"
             >
-              <div className="flex gap-5 p-5">
+              {showDeliveryStatus && (
+                <p className="rounded-t-xl bg-emerald-950 px-5 py-3 text-sm font-medium text-white">
+                  {order.paymentStarted
+                    ? "Delivery payment started · Check payment"
+                    : order.deliveryChoice === "rider"
+                      ? order.riderAssigned
+                        ? "Rider assigned · View collection code"
+                        : order.pickupPosted
+                          ? "Pickup details ready · Add your rider"
+                          : "Pickup details requested"
+                      : order.deliveryBill
+                        ? quoteActive(order.deliveryBill.expiresAt)
+                          ? "Delivery quote ready · Review options"
+                          : "Quote expired · Check your order"
+                        : order.deliveryChoice === "store"
+                          ? "Delivery quote requested"
+                          : "Order ready · Choose delivery"}
+                </p>
+              )}
+              <div className="flex flex-wrap gap-5 p-5">
                 {/* Left: Product Images Stack */}
                 <StackedProductImages
                   images={images}
@@ -89,18 +114,26 @@ export default async function OrdersPage() {
                 />
 
                 {/* Right: Order Details */}
-                <div className="flex min-w-0 flex-1 flex-col justify-between">
+                <div className="flex min-w-0 flex-1 basis-60 flex-col justify-between">
                   {/* Top: Order Info + Status */}
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-semibold text-zinc-900 dark:text-zinc-100">
                         Order #{formatOrderNumber(order.orderNumber)}
-                        <span className="block pt-1 text-xs font-normal">
-                          {["shipped", "paid"].includes(order.status || "")
-                            ? "Estimated delivery · "
-                            : ""}
-                          {estimate(order)}
-                        </span>
+                        {!showDeliveryStatus && (
+                          <span className="block pt-1 text-xs font-normal">
+                            {!packed &&
+                              ["shipped", "paid"].includes(
+                                order.status || "",
+                              ) &&
+                              (order.deliveryAtDispatch && !order.estimatedDate
+                                ? order.status === "paid"
+                                  ? "Estimated preparation · "
+                                  : ""
+                                : "Estimated delivery · ")}
+                            {estimate(order)}
+                          </span>
+                        )}
                       </p>
                       <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">
                         {formatDate(order.createdAt)}

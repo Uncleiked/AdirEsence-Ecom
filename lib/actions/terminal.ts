@@ -8,6 +8,7 @@ import {
   terminalMode,
   terminalReady,
   terminal,
+  terminalCities,
   terminalRates,
   shippingSettings,
   contact,
@@ -71,6 +72,8 @@ export async function saveShippingProfile(form: FormData) {
   const current = await shippingSettings();
   if (input.rev !== (current?.rev || ""))
     return failure("Reload to see the current setup before saving.");
+  const issue = await pickupCityIssue(sender.data.city);
+  if (issue) return failure(issue);
   try {
     const same =
       current &&
@@ -106,11 +109,23 @@ export async function saveShippingProfile(form: FormData) {
     );
   }
 }
+async function pickupCityIssue(city: string) {
+  try {
+    if (!(await terminalCities("Lagos")).includes(city))
+      return "Select a listed pickup city in Collection and packaging. Put the neighbourhood in the street address.";
+  } catch {
+    return "Couldn’t verify the pickup city with Terminal Africa. Check your courier credentials and retry.";
+  }
+}
 export async function setCourierCheckout(rev: string, enabled: boolean) {
   await access();
   const profile = await shippingSettings();
   if (!profile || profile.rev !== rev || typeof enabled !== "boolean")
     return failure("Reload to check your collection profile.");
+  if (enabled) {
+    const issue = await pickupCityIssue(profile.config.sender.city);
+    if (issue) return failure(issue);
+  }
   await writeClient
     .patch(profileId())
     .ifRevisionId(rev)
@@ -257,7 +272,7 @@ export async function arrangeCourier(
           ? "The quote changed. Review the price and carrier again."
           : "Check the packed parcel and current price before booking.",
       };
-    if (!rate.from || !rate.to || !rate.parcel)
+    if (!rate.rateId || !rate.from || !rate.to || !rate.parcel)
       return failure(
         "Terminal did not return saved parcel details. Check this shipment in Terminal.",
       );

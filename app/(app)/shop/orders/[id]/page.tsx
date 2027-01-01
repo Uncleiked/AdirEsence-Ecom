@@ -1,4 +1,6 @@
 ﻿import { riderFor } from "@/lib/commerce/dispatch";
+import { DeliveryPayment } from "@/components/app/DeliveryPayment";
+import { quoteActive } from "@/lib/commerce/delivery-payment";
 import { labels, currentStep } from "@/lib/commerce/tracking";
 import { Tracking } from "@/components/app/Tracking";
 import { notFound } from "next/navigation";
@@ -65,6 +67,25 @@ export default async function OrderDetailPage({ params }: OrderPageProps) {
       </div>
 
       <Tracking order={order} rider={await riderFor(order)} />
+      {order.deliveryAtDispatch && order.status === "paid" && (
+        <DeliveryPayment
+          key={JSON.stringify([
+            order._id,
+            order.deliveryBill?.id,
+            order.riderPickup?.instructions,
+            order.paymentStarted,
+          ])}
+          id={order._id}
+          rev={order._rev}
+          packed={order.packageStage === "packed"}
+          choice={order.deliveryChoice}
+          pickup={order.riderPickup}
+          code={order.pickupCode}
+          paymentStarted={order.paymentStarted}
+          bill={order.deliveryBill}
+          expired={!quoteActive(order.deliveryBill?.expiresAt)}
+        />
+      )}
       <div className="grid gap-8 lg:grid-cols-5">
         {/* Order Items */}
         <div className="lg:col-span-3">
@@ -173,7 +194,13 @@ export default async function OrderDetailPage({ params }: OrderPageProps) {
               </div>
               <div className="flex justify-between text-sm">
                 <span>Delivery</span>
-                <span>{formatPrice(order.shippingFee || 0)}</span>
+                <span>
+                  {order.deliveryChoice === "rider"
+                    ? "Pay rider directly"
+                    : order.deliveryAtDispatch && !order.deliveryBill?.paidAt
+                      ? "Billed separately"
+                      : formatPrice(order.shippingFee || 0)}
+                </span>
               </div>
               {!!order.serviceCharge && (
                 <div className="flex justify-between text-sm">
@@ -184,7 +211,7 @@ export default async function OrderDetailPage({ params }: OrderPageProps) {
               <div className="border-t border-zinc-200 pt-3 dark:border-zinc-800">
                 <div className="flex justify-between font-semibold">
                   <span className="text-zinc-900 dark:text-zinc-100">
-                    Total
+                    {order.deliveryAtDispatch ? "Total paid" : "Total"}
                   </span>
                   <span className="text-zinc-900 dark:text-zinc-100">
                     {formatPrice(order.total)}

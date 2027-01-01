@@ -1,7 +1,9 @@
 import { z } from "zod";
 const code = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/);
+const previewId = z.string().regex(/^rate_[A-Za-z0-9_-]{1,95}$/);
 const rate = z.object({
-  rate_id: code,
+  id: z.unknown().optional(),
+  rate_id: code.optional(),
   carrier_name: z.string().trim().min(1).max(80),
   carrier_slug: z.string().optional(),
   carrier_reference: z.string().optional(),
@@ -43,20 +45,23 @@ export type Offer = {
   description: string;
   transit: string;
   days: number;
-  rateId: string;
+  rateId?: string;
   pickup?: "pickup" | "priority_pickup";
   from?: string;
   to?: string;
   parcel?: string;
 };
 const naira = (n: number) => "₦" + n.toLocaleString("en-NG");
-export function offers(data: unknown): Offer[] {
+export function offers(data: unknown, requireSavedRate = false): Offer[] {
   if (!Array.isArray(data)) return [];
   const results: Offer[] = [];
   for (const row of data) {
     const v = rate.safeParse(row);
     if (!v.success || v.data.used || v.data.cash_on_delivery) continue;
     const r = v.data;
+    // Non-persistent quotes can have only a temporary id. Never use that id for pickup.
+    if (!r.rate_id && (requireSavedRate || !previewId.safeParse(r.id).success))
+      continue;
     // Never silently sell a drop-off or a pickup which needs a separate scheduling flow.
     const options = r.pickup_options;
     const regular =
@@ -170,20 +175,44 @@ export const boxSchema = z.object({
   weight_unit: z.literal("kg"),
 });
 export const phoneNumber = /^\+[1-9]\d{7,14}$/;
-export const profileSchema = z.object({
-  first_name: z.string().trim().min(1).max(70),
-  last_name: z.string().trim().min(1).max(70),
-  email: z.string().email().max(254),
-  phone: z.string().regex(phoneNumber),
-  line1: z.string().trim().min(5).max(180),
-  city: z.string().trim().min(2).max(70),
-  zip: z
-    .string()
+
+// Translate legacy address fields only at the courier boundary. Store fares use
+// the original neighbourhood, and Ifako and Ifako-Ijaiye are separate cities.
+export function courierAddress<
+  T extends { country: string; state: string; city: string; line1: string },
+>(address: T): T {
+  if (address.country !== "NG") return address;
+  if (address.state === "FCT Abuja") return { ...address, state: "Abuja" };
+  if (address.state !== "Lagos") return address;
+  const city = address.city
     .trim()
-    .regex(/^\d{6}$/),
-  state: z.literal("Lagos"),
-  country: z.literal("NG"),
-});
+    .toLowerCase()
+    .replace(/[\s,-]+/g, " ");
+  if (!/^(?:lagos )?(?:ifako )?gbagada(?: lagos)?$/.test(city)) return address;
+  const addArea = city.includes("ifako") && !/\bifako\b/i.test(address.line1);
+  return {
+    ...address,
+    city: "Gbagada",
+    line1: addArea ? address.line1 + ", Ifako-Gbagada" : address.line1,
+  };
+}
+
+export const profileSchema = z
+  .object({
+    first_name: z.string().trim().min(1).max(70),
+    last_name: z.string().trim().min(1).max(70),
+    email: z.string().email().max(254),
+    phone: z.string().regex(phoneNumber),
+    line1: z.string().trim().min(5).max(180),
+    city: z.string().trim().min(2).max(70),
+    zip: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/),
+    state: z.literal("Lagos"),
+    country: z.literal("NG"),
+  })
+  .transform(courierAddress);
 export const settingsSchema = z.object({
   sender: profileSchema,
   box: boxSchema,
